@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Sellbird CLI — simple commands to install, setup, run, and manage Sellbird."""
 
 import argparse
@@ -1082,18 +1083,6 @@ def cmd_sending(args):
     asyncio.run(_run())
 
 
-def _carry_over_from_harvey():
-    """Move a Harvey-era install's files to their new names and say so once."""
-    import sellbird
-    from sellbird.legacy import migrate_files
-    notes = migrate_files()
-    if sellbird.LEGACY_ENV:
-        notes.append("Using your HARVEY_* settings as "
-                     + ", ".join(sellbird.LEGACY_ENV)
-                     + ". Rename them when convenient.")
-    for note in notes:
-        print(f"Sellbird (formerly Harvey): {note}", file=sys.stderr)
-
 
 def cmd_import(args):
     """Bring a CSV of people in. They land in People; nobody is emailed."""
@@ -1586,7 +1575,6 @@ def main():
         sub.set_defaults(func=configure(sub))
 
     args = parser.parse_args()
-    _carry_over_from_harvey()
     args._project_root = project_root
 
     # Fill the home folder before any command. Silent: a command's stdout may

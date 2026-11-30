@@ -1,3 +1,4 @@
+/* Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md). */
 /* ══════════════════════════════════════════════════════════════
    Sellbird: dashboard styles
 
@@ -1108,12 +1109,6 @@ table.clip td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 a.btn, a.btn:hover { text-decoration: none; }
 .warmup-actions .form-input { flex: 1 1 200px; min-height: 36px; min-width: 0; }
 
-/* "Harvey is now Sellbird", once after an upgrade (loadRenameNotice). */
-.rename-card { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-4); }
-.rename-card h3 { margin: 0 0 4px; }
-.rename-card p { margin: 0; }
-.rename-actions { display: flex; gap: 8px; flex-shrink: 0; }
-@container app (max-width: 700px) { .rename-card { flex-direction: column; align-items: flex-start; } }
 
 
 /* Your company */

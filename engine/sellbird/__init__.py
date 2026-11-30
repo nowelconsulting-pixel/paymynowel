@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Sellbird — the open-source outreach platform that runs on your Claude or Codex subscription."""
 
 import sys
@@ -15,9 +16,3 @@ if sys.version_info < (3, 11):  # pragma: no cover - version guard
         f"    rm -rf .venv && $(brew --prefix)/bin/python3.13 -m venv .venv\n"
         f"    source .venv/bin/activate && pip install -e ."
     )
-
-# Sellbird used to be called Harvey. Honour HARVEY_* settings before any
-# module reads its SELLBIRD_* counterpart at import time (see sellbird/legacy.py).
-from sellbird.legacy import adopt_legacy_env  # noqa: E402
-
-LEGACY_ENV = adopt_legacy_env()

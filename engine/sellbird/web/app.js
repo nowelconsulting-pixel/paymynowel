@@ -1,3 +1,4 @@
+/* Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md). */
 let currentTab = 'today';
 let companyDrill = false;      // true while viewing a single company's contacts
 let _companies = [], _prospects = [], _campaigns = [];
@@ -1047,28 +1048,6 @@ async function loadRuns() {
 }
 
 // ── Setup checklist (lives on Today, and disappears once it's done) ──
-
-// Shown once after an upgrade from Harvey moved this install's files.
-async function loadRenameNotice() {
-  const el = document.getElementById('today-renamed');
-  if (!el) return;
-  const data = await api('/api/rename-notice');
-  if (!data || !data.show) { el.innerHTML = ''; return; }
-  el.innerHTML =
-    '<div class="card rename-card">' +
-      '<div><h3>Harvey is now Sellbird</h3>' +
-        '<p class="muted">Same project, new name. Your settings, data and sign-in came with you. ' +
-        'The <code>harvey</code> command still works for now; use <code>sellbird</code> from here on.</p></div>' +
-      '<div class="rename-actions">' +
-        '<a class="btn btn-ghost" href="https://github.com/ethanplusai/sellbird#upgrading-from-harvey" target="_blank" rel="noopener">What changed</a>' +
-        '<button class="btn btn-secondary" onclick="dismissRenameNotice()">Got it</button>' +
-      '</div></div>';
-}
-
-async function dismissRenameNotice() {
-  document.getElementById('today-renamed').innerHTML = '';
-  await api('/api/rename-notice/dismiss', {method: 'POST'});
-}
 
 async function loadSetupStatus() {
   const el = document.getElementById('today-setup');
@@ -5694,7 +5673,6 @@ async function loadTodayPage() {
   // The first time, the panels wait for all three answers and appear
   // together, so nothing on screen moves as each one arrives.
   if (secs && !secs.dataset.ready) secs.classList.add('pending');
-  loadRenameNotice();
   loadTrend();
   await Promise.all([loadToday(), loadSetupStatus(), loadTodayActivity()]);
   if (secs) { secs.dataset.ready = '1'; secs.classList.remove('pending'); }

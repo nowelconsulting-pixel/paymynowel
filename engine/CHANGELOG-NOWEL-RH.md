@@ -4,3 +4,4 @@ Exigence de l'AGPL-3.0 (§ 5 a) : les versions modifiées portent une mention vi
 
 | Date | Phase | Modification | Référence |
 |---|---|---|---|
+| 2026-11-30 | 1 | Retrait de `legacy.py`, du paquet `harvey/`, de la commande `harvey`, de la reprise des variables `HARVEY_*` et de l'avis « Harvey is now Sellbird » | Inventaire n° 42 (Retirer) |
