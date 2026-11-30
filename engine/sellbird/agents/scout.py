@@ -6,12 +6,10 @@ analyzes, scores, and personalizes data that Python already found.
 This avoids model-level refusals when asking Claude to research
 real people/companies.
 
-Search backends (in priority order):
-1. SERP API (Serper.dev) — if SERPER_API_KEY is set, reliable and fast
-2. TinyFish Search API — if TINYFISH_API_KEY is set (free, 30 searches a minute)
-3. DuckDuckGo HTML — free, no rate limiting, good fallback
-4. Bing — free, less aggressive than Google
-5. Google — aggressive rate limiting, used last
+Search backend: Serper (SERP API, SERPER_API_KEY) only. NOWEL RH : la
+lecture directe des pages de résultats DuckDuckGo, Bing et Google est retirée
+(Q1 du 30/11/2026 : conditions d'utilisation) ; l'adaptateur TinyFish reste
+dans le code mais est désactivé (Q4 : une seule source active, serper).
 
 Each cycle runs 2-3 queries max to avoid rate limits. Queries are
 tracked in the DB so they spread across heartbeat cycles.
@@ -32,7 +30,7 @@ import logging
 import random
 import re
 from datetime import datetime, timezone
-from urllib.parse import parse_qs, quote_plus, urlparse
+from urllib.parse import quote_plus, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -387,7 +385,7 @@ class Scout:
         """Search the web using the best available backend.
 
         Returns list of (url, snippet) tuples.
-        Tries backends in order: Serper API → TinyFish Search API → DuckDuckGo → Bing → Google.
+        NOWEL RH : Serper uniquement (Q1 et Q4) ; sans clé, aucune recherche.
         """
         if self._queries_this_cycle >= MAX_QUERIES_PER_CYCLE:
             logger.info("Scout: Query limit reached for this cycle. Will continue next cycle.")
@@ -400,17 +398,10 @@ class Scout:
             await asyncio.sleep(random.uniform(*SEARCH_DELAY))
 
         serper_key = getattr(self.env, "serper_api_key", "") or ""
-        tinyfish_key = getattr(self.env, "tinyfish_api_key", "") or ""
         backends = []
         if serper_key:
             backends.append(lambda: self._search_serper(query, serper_key))
-        if tinyfish_key:
-            backends.append(lambda: self._search_tinyfish(query, tinyfish_key))
-        backends.extend([
-            lambda: self._search_duckduckgo(query),
-            lambda: self._search_bing(query),
-            lambda: self._search_google(query),
-        ])
+        # TinyFish (_search_tinyfish) : gardé dans le code, désactivé (Q4).
 
         for backend in backends:
             try:
@@ -493,94 +484,6 @@ class Scout:
             snippet = item.get("snippet", "") or ""
             if url:
                 results.append((url, snippet))
-        return results[:MAX_RESULTS_PER_QUERY]
-
-    async def _search_duckduckgo(self, query: str) -> list[tuple[str, str]]:
-        """Search via DuckDuckGo HTML — free, no rate limiting."""
-        url = f"https://html.duckduckgo.com/html/?q={quote_plus(query)}"
-        resp = await self._fetch(url)
-        if resp is None:
-            return []
-
-        soup = self._safe_soup(resp.text)
-        if soup is None:
-            return []
-
-        results = []
-        for result in soup.select(".result"):
-            link = result.select_one(".result__a")
-            snippet_el = result.select_one(".result__snippet")
-            if not (link and link.get("href")):
-                continue
-            href = self._attr_str(link.get("href"))
-            # DDG wraps URLs in a redirect — extract the real URL.
-            if "uddg=" in href:
-                try:
-                    params = parse_qs(urlparse(href).query)
-                    real = params.get("uddg", [])
-                    if real:
-                        href = real[0]
-                except Exception:
-                    pass
-            snippet = snippet_el.get_text().strip() if snippet_el else ""
-            if href.startswith("http"):
-                results.append((href, snippet))
-
-        if results:
-            logger.debug(f"DuckDuckGo returned {len(results)} results")
-        return results[:MAX_RESULTS_PER_QUERY]
-
-    async def _search_bing(self, query: str) -> list[tuple[str, str]]:
-        """Search via Bing HTML scraping — less aggressive than Google."""
-        url = f"https://www.bing.com/search?q={quote_plus(query)}&count={MAX_RESULTS_PER_QUERY}"
-        resp = await self._fetch(url)
-        if resp is None:
-            return []
-
-        soup = self._safe_soup(resp.text)
-        if soup is None:
-            return []
-
-        results = []
-        for item in soup.select("li.b_algo"):
-            link = item.select_one("h2 a")
-            snippet_el = item.select_one(".b_caption p")
-            if not (link and link.get("href")):
-                continue
-            href = self._attr_str(link.get("href"))
-            snippet = snippet_el.get_text().strip() if snippet_el else ""
-            if href.startswith("http"):
-                results.append((href, snippet))
-
-        if results:
-            logger.debug(f"Bing returned {len(results)} results")
-        return results[:MAX_RESULTS_PER_QUERY]
-
-    async def _search_google(self, query: str) -> list[tuple[str, str]]:
-        """Search via Google HTML scraping — aggressive rate limiting, last resort."""
-        url = f"https://www.google.com/search?q={quote_plus(query)}&num={MAX_RESULTS_PER_QUERY}"
-        # Google throttles hard; a single quick try avoids burning the cycle.
-        resp = await self._fetch(url, retries=1)
-        if resp is None:
-            return []
-
-        soup = self._safe_soup(resp.text)
-        if soup is None:
-            return []
-
-        results = []
-        for div in soup.select("div.g"):
-            link = div.select_one("a")
-            snippet_el = div.select_one("div.VwiC3b")
-            if not (link and link.get("href")):
-                continue
-            href = self._attr_str(link.get("href"))
-            snippet = snippet_el.get_text() if snippet_el else ""
-            if href.startswith("http"):
-                results.append((href, snippet))
-
-        if results:
-            logger.debug(f"Google returned {len(results)} results")
         return results[:MAX_RESULTS_PER_QUERY]
 
     # ── Strategy -1: Hunter named contacts (quota-gated) ──

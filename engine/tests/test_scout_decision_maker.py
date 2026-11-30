@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Scout end to end on a fake site: it follows the site's own menu to the
 owner, uses published addresses, falls back to the company inbox when the
 owner's address is only a guess, and reports bot challenges as such."""
@@ -413,17 +414,34 @@ async def test_scout_search_tinyfish():
 
 
 @pytest.mark.asyncio
-async def test_scout_search_web_uses_tinyfish_backend():
+async def test_scout_search_web_uses_serper_only():
+    """NOWEL RH (Q1, Q4) : Serper est la seule source active ; TinyFish reste
+    désactivé et aucune page de résultats n'est lue directement."""
     scout = site_scout({})
     scout.env.tinyfish_api_key = "tf_key"
+    scout.env.serper_api_key = "sp_key"
     called = []
 
     async def fake_tinyfish(query, key):
         called.append(("tinyfish", query, key))
+        return [("https://other.example", "x")]
+
+    async def fake_serper(query, key):
+        called.append(("serper", query, key))
         return [("https://summit.example", "Roofing in Denver")]
 
     scout._search_tinyfish = fake_tinyfish
+    scout._search_serper = fake_serper
     results = await scout._web_search("Denver roofers")
-    assert called == [("tinyfish", "Denver roofers", "tf_key")]
-    assert len(results) == 1
-    assert results[0][0] == "https://summit.example"
+    assert called == [("serper", "Denver roofers", "sp_key")]
+    assert [r[0] for r in results] == ["https://summit.example"]
+    for gone in ("_search_duckduckgo", "_search_bing", "_search_google"):
+        assert not hasattr(scout, gone)
+
+
+@pytest.mark.asyncio
+async def test_scout_search_web_without_serper_searches_nothing():
+    scout = site_scout({})
+    scout.env.serper_api_key = ""
+    scout.env.tinyfish_api_key = "tf_key"
+    assert await scout._web_search("Denver roofers") == []
