@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Open roles from the public job-board feeds a company's ATS publishes.
 
 Greenhouse, Lever, Ashby and Workable each publish a company's open roles as
@@ -406,11 +407,6 @@ def test_the_hiring_preset_falls_back_to_titles_and_needs_search():
     assert "hiring" in PRESETS
 
 
-def test_the_yc_preset_is_unchanged_by_roles():
-    [q] = build_queries(_config(), preset="yc")
-    assert "{role}" not in q.term and '"backed by Y Combinator" fintech' in q.term
-
-
 @pytest.mark.parametrize("domain, junk", [
     ("boards.greenhouse.io", True), ("job-boards.greenhouse.io", True), ("jobs.lever.co", True),
     ("jobs.ashbyhq.com", True), ("apply.workable.com", True),
@@ -585,7 +581,7 @@ def test_the_hiring_preset_needs_roles():
     problem = preset_problem("hiring", "serper", config=empty)
     assert problem and "hiring_signals" in problem
     assert preset_problem("hiring", "serper", config=_config()) is None
-    assert preset_problem("yc", "serper", config=empty) is None
+    assert "Unknown preset" in preset_problem("yc", "serper", config=empty)  # NOWEL RH : préréglage retiré
 
 
 @pytest.mark.parametrize("domain", [

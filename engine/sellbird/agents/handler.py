@@ -32,7 +32,6 @@ from sellbird.models.conversation import Conversation, Message
 from sellbird.send_window import recipient_zone
 from sellbird.state import COLLEAGUE_REPLIED, REVIEW_NEXT_REPLY_KEY, StateManager
 from sellbird.sending_mode import sync_sending_mode
-from sellbird.startups import startup_facts
 from sellbird.untrusted import UNTRUSTED_RULE, fence
 
 logger = logging.getLogger("sellbird.handler")
@@ -1482,14 +1481,6 @@ NEXT STEP
         # Inject objection handling + sales methodology skills
         if self.skills:
             prompt += "\n\n" + self.skills
-        # A startup's founder (YC, another accelerator, a raise they
-        # announced) gets the founder playbook. An optional lookup never
-        # stops a reply: startup_facts reads a failure as "not a startup".
-        startup = await startup_facts(self.state, getattr(prospect, "company_id", ""))
-        if startup is not None and hasattr(self.brain, "load_skill"):
-            playbook = self.brain.load_skill("selling_to_startups")
-            if playbook:
-                prompt += "\n\nSELLING TO STARTUP FOUNDERS\n" + playbook
 
         prompt += f"""
 

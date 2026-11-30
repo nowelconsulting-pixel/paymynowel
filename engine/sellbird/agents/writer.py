@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Writer — crafts personalized email sequences.
 
 With a native mail provider (Gmail/SMTP), email 1 is written PER PROSPECT
@@ -26,7 +27,6 @@ from sellbird.models.campaign import Campaign, EmailStep
 from sellbird.state import WRITABLE_EMAIL_STATUSES, StateManager
 from sellbird.sending_mode import sync_sending_mode
 from sellbird.site_facts import site_facts
-from sellbird.startups import startup_facts
 from sellbird.untrusted import UNTRUSTED_RULE, fence
 
 # A prospect with nothing to build a tip on (writer.require_tip) is parked here.
@@ -390,14 +390,12 @@ class Writer:
     async def _has_tip_basis(self, prospect) -> bool:
         """Does the Writer have something concrete to build its one tip on?
 
-        A homepage finding, a startup fact, a buying signal or the Scout's
+        A homepage finding, a buying signal or the Scout's
         research notes. A failed read counts as "nothing known".
         """
         if (prospect.personalization_notes or "").strip():
             return True
         if await self._site_facts(prospect.company_id):
-            return True
-        if await self._startup(prospect.company_id):
             return True
         try:
             company = await self.state.get_company(prospect.company_id) if prospect.company_id else None
@@ -495,11 +493,6 @@ class Writer:
                 f"({'awaiting approval' if require_approval else 'approved'})."
             )
 
-    async def _startup(self, company_id) -> list[str] | None:
-        """Fact lines when the company is a startup (YC, another accelerator,
-        a raise it announced; see sellbird.startups), else None."""
-        return await startup_facts(getattr(self, "state", None), company_id)
-
     def _signal_guide(self, facts: str) -> str:
         """The parts of skills/signal_playbook.md that fit these facts ("" when
         none do, or the playbook is missing).
@@ -522,11 +515,6 @@ class Writer:
         body = "\n\n".join(f"{h}\n{sections[h]}" for h in dict.fromkeys(wanted) if h in sections)
         body = body.replace(" \u2014 ", ", ").replace("\u2014", ", ")
         return "\n\nUSING THEIR SIGNAL\n" + body if body else ""
-
-    def _startup_playbook(self) -> str:
-        """skills/selling_to_startups.md, for startup prospects ("" if absent)."""
-        text = self.brain.load_skill("selling_to_startups") if hasattr(self.brain, "load_skill") else ""
-        return "\n\nSELLING TO STARTUP FOUNDERS\n" + text if text else ""
 
     async def _feedback_block(self, prospect_ids: list[str]) -> str:
         """The owner's notes from the dashboard's Feedback buttons, as prompt
@@ -589,9 +577,6 @@ class Writer:
         facts.extend(await self._site_facts(prospect.company_id))
         if prospect.personalization_notes:
             facts.append(f"- Research notes: {prospect.personalization_notes}")
-        startup = await self._startup(prospect.company_id)
-        if startup is not None:
-            facts.extend(startup)
 
         prompt = self.brain.load_prompt(
             "writer",
@@ -607,8 +592,6 @@ class Writer:
         if self.skills:
             prompt += "\n\n" + self.skills
         prompt += self._signal_guide("\n".join(facts))
-        if startup is not None:
-            prompt += self._startup_playbook()
         prompt += await self._feedback_block([prospect.id])
         rules = getattr(self, "email_rules", "")
         prompt += offer_block(self.config)
@@ -709,11 +692,6 @@ Pricing: {self.config.product.pricing}"""
         if self.skills:
             prompt += "\n\n" + self.skills
         prompt += self._signal_guide(prospect_summary)
-        # One template goes to the whole batch: founder framing only when
-        # every prospect in it is a startup.
-        backed = [await self._startup(p.company_id) for p in prospects]
-        if prospects and all(b is not None for b in backed):
-            prompt += self._startup_playbook()
         # Campaign notes only: this template goes to the whole batch, so a
         # note about one person ("met her at the expo") must never reach it.
         prompt += await self._feedback_block([])

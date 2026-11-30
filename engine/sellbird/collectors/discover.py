@@ -1553,17 +1553,7 @@ class DiscoveryReport:
 # Built-in searches beyond "your ICP". Each says how to turn an industry into
 # a search, and which kind of provider can run it.
 PRESETS = {
-    # Startups that say on their own site they're YC-backed. Never
-    # ycombinator.com itself, whose terms forbid scraping and harvesting
-    # contacts; its pages and the startup databases are excluded too.
-    "yc": {
-        "label": "YC startups",
-        "kinds": ("serp",),
-        "term": ('"backed by Y Combinator" {industry} -site:ycombinator.com '
-                 "-site:workatastartup.com -site:startupschool.org "
-                 "-site:linkedin.com -site:crunchbase.com"),
-        "local": False,
-    },
+    # NOWEL RH : préréglages startups (yc, accelerator, funding) retirés (inventaire n° 12).
     # Companies hiring for one of your hiring_signals roles (else ICP titles),
     # found by their OWN careers pages. The hosted boards are excluded: a
     # boards.greenhouse.io hit names a board, not a website to profile.
@@ -1578,34 +1568,6 @@ PRESETS = {
                  "-site:teamtailor.com -site:personio.de -site:breezy.hr -site:applytojob.com "
                  "-site:myworkdayjobs.com -site:ats.rippling.com -site:linkedin.com "
                  "-site:indeed.com -site:glassdoor.com -site:ziprecruiter.com"),
-        "local": False,
-    },
-    # Startups that say on their own site an accelerator backed them. Two
-    # searches per industry, because Google reads only the first 32 words.
-    "accelerator": {
-        "label": "Accelerator startups",
-        "kinds": ("serp",),
-        "terms": (
-            '{industry} ("backed by Techstars" OR "backed by Antler" OR "backed by Entrepreneur First" '
-            'OR "backed by South Park Commons" OR "backed by 500 Global") '
-            "-site:linkedin.com -site:crunchbase.com",
-            # Not "backed by Pioneer": it finds Pioneer Square Labs and Pioneer
-            # Fund (the profile still reads a Pioneer claim on the page).
-            '{industry} ("backed by Neo" OR "backed by AI Grant" OR "a16z speedrun" '
-            'OR "backed by Plug and Play") '
-            "-site:linkedin.com -site:crunchbase.com -site:a16z.com -site:neo.com",
-        ),
-        "local": False,
-    },
-    # Companies announcing their own raise, from the last ~18 months. The
-    # news sites and databases are excluded here and filtered as junk.
-    "funding": {
-        "label": "Recently funded",
-        "kinds": ("serp",),
-        "term": ('{industry} ("we raised" OR "we\'ve raised" OR announces OR raises) '
-                 '("seed round" OR "Series A" OR "Series B") after:{since} '
-                 "-site:techcrunch.com -site:crunchbase.com -site:pitchbook.com -site:linkedin.com "
-                 "-site:prnewswire.com -site:businesswire.com -site:globenewswire.com"),
         "local": False,
     },
 }
@@ -1978,16 +1940,6 @@ def _observations(biz: Business, company_id: str, confirmed: set[str],
         add("REVIEW_RATING", num=float(biz.rating))
     if biz.review_count is not None:
         add("REVIEW_COUNT", num=float(biz.review_count))
-    if query is not None and query.preset == "yc":
-        # The search matched "backed by Y Combinator" on a page of their own
-        # site (third-party sites are filtered out above). Short of reading
-        # that page ourselves, so below the homepage's own claim.
-        add("YC_BACKED", num=1.0, conf=0.7)
-    if query is not None and query.preset == "accelerator":
-        # Same, for the other programs; which one isn't known until the
-        # profile reads their pages. A funding hit isn't recorded: the
-        # raise's date matters, so the profile reads the hit page itself.
-        add("ACCELERATOR", num=1.0, conf=0.6)
     return rows
 
 
