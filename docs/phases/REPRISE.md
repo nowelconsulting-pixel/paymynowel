@@ -1,16 +1,22 @@
 # Reprise — où en est le travail
 
-Mis à jour à chaque étape importante. Mode autonome de nuit du 30/11/2026 (consignes de Florian : phases 1 → 4 puis phase 5 simulée ; une branche et une pull request par phase ; aucune fusion dans `main`).
+Mode autonome de nuit du 30/11/2026 (consignes de Florian : phases 1 → 4 puis phase 5 simulée ; une branche et une pull request par phase, chacune partant de la précédente ; aucune fusion dans `main` ; aucun projet Supabase distant, aucun appel externe, aucun envoi réel).
 
 ## État
 
-- **Phase 1** — en cours sur la branche `phase-1`.
-  - Fait (commits sur `phase-1`) : docs (A, C, PROMPT_MAITRE), CLAUDE.md neutralisés, archives supprimées, moteur dans `engine/`, `__pycache__` sortis du suivi, retraits n° 42 Harvey, n° 40 bureau, n° 46 recommended, n° 3 Codex, n° 24 Instantly, n° 35 SMS/consentements. Suite : 3 685 réussis, 18 ignorés.
-  - Reste, dans l'ordre : n° 12 startups (importé par writer, handler, profile, state ; préréglages yc/accelerator/funding de discover.py), n° 34 LinkedIn + lecture des pages de résultats DuckDuckGo/Bing/Google dans `scout.py` (Q1), sources de découverte (Q4 : retirer osm, dataforseo_maps, scavio_maps, dataforseo_listings ; seule active serper), « tout approuver » (Q3) ; Reporter : precleared, mentions/social, MCP ; `web/` (socle nettoyé) ; `docs/LEGAL.md` ; compte rendu `phase-1.md` ; PR.
-  - Outils de travail (dans le bloc-notes de session, à recréer si besoin) : `retire_def.py` (retire une définition par l'arbre syntaxique), `marque.py` (en-tête AGPL), `commit.sh` (ligne de CHANGELOG + commit).
+| Phase | Branche | État | Compte rendu |
+|---|---|---|---|
+| 0 | `claude/quirky-johnson-muik54` | Validée par Florian | `phase-0-audit.md` |
+| 1 | `phase-1` | Terminée, pull request ouverte | `phase-1.md` |
+| 2 | `phase-2` (part de `phase-1`) | À commencer | — |
+
+## Prochaine étape exacte
+
+Phase 2 : créer `phase-2` depuis `phase-1` ; initialiser un Postgres 16 local (binaires dans `/usr/lib/postgresql/16/bin`, à lancer avec un utilisateur non root, données hors dépôt) ; écrire `supabase/migrations/` à partir de `docs/nowel-rh/D-modele-donnees-cible.md` et de `reference/graffagnino/supabase/` ; tests de policies et d'intégrité dans `tests/`.
 
 ## Comment travailler
 
-- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel avec `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). Base phase 0 : 4 011 réussis, 40 ignorés.
+- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). Fin de phase 1 : 2 869 réussis, 480 ignorés, 0 échec.
+- Test du cockpit : `node tests/web/test_chargement.js` (Playwright préinstallé ; `NODE_PATH=$(npm root -g)`).
 - Chaque fichier Sellbird modifié reçoit l'en-tête « Modifié par NOWEL RH, AAAA-MM-JJ » et une ligne dans `engine/CHANGELOG-NOWEL-RH.md`.
-- Un commit par ligne d'inventaire, suite complète au vert avant chaque commit.
+- Questions non bloquantes : `docs/phases/questions-en-attente.md` + décision dans `docs/decisions/`.
