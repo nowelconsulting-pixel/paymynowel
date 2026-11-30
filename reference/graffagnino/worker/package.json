@@ -1,0 +1,8 @@
+{
+  "name": "graffagnino-worker-etudes",
+  "private": true,
+  "type": "module",
+  "description": "Worker serveur des études d'implantation (GitHub Actions).",
+  "engines": { "node": ">=20" },
+  "dependencies": { "pg": "8.13.1" }
+}

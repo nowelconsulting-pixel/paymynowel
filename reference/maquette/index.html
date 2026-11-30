@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e2f6b">
+<title>NOWEL RH · Prospection — maquette</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="#cockpit"><span class="logo">N</span><div><b>NOWEL RH</b><small>Prospection · La Paie Augmentée</small></div></a>
+    <div class="mode-tag">Maquette — données fictives, aucun envoi réel</div>
+    <nav class="nav" id="nav" aria-label="Menu principal"></nav>
+    <div class="side-foot" id="side-agents"></div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb" id="crumb"></div>
+      <span class="grow"></span>
+      <div class="search" id="open-cmdk" role="button" tabindex="0">⌕ <span class="grow">Rechercher une entreprise, un écran…</span><kbd>Ctrl K</kbd></div>
+      <span class="live" id="live" title="Agents en activité"><i></i><span id="live-t"></span></span>
+      <button class="btn accent" id="top-valider"></button>
+      <span class="av" id="me" title=""></span>
+    </header>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<!-- Même ordre de chargement que GRAFFAGNINO : configuration → données → dépôt → services → écrans → app.js -->
+<script src="js/config.js"></script>
+<script src="js/data/demo-data.js"></script>
+<script src="js/data/demo-repository.js"></script>
+<script src="js/services/prospects.js"></script>
+<script src="js/services/agents.js"></script>
+<script src="js/ui/dom.js"></script>
+<script src="js/ui/cockpit-view.js"></script>
+<script src="js/ui/agents-view.js"></script>
+<script src="js/ui/sourcing-view.js"></script>
+<script src="js/ui/prospects-view.js"></script>
+<script src="js/ui/fiche-view.js"></script>
+<script src="js/ui/pipeline-view.js"></script>
+<script src="js/ui/validation-view.js"></script>
+<script src="js/ui/conversations-view.js"></script>
+<script src="js/ui/strategie-view.js"></script>
+<script src="js/ui/admin-view.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
