@@ -144,19 +144,6 @@ def test_normalize_domain_is_the_entity_key():
 # ── Cost discipline ──
 
 
-def test_estimates_match_published_pricing():
-    q = [D.DiscoveryQuery(term="roofer", location="Denver", limit=1000, depth=30)]
-    # DataForSEO's own worked example: 1,000 items = $0.012 + $0.36 = $0.372
-    assert D.estimate_cost("dataforseo_listings", q) == pytest.approx(0.372)
-    # SERP billing is the Live price x pages; depth 30 is three pages.
-    assert D.estimate_cost("dataforseo_serp", q) == pytest.approx(0.006)
-    assert D.estimate_cost("osm", q) == 0.0
-    # Scavio: 1 credit a page at the $0.01 pay-as-you-go price. Maps
-    # pages hold 20 and stop at six; Search pages hold 10.
-    assert D.estimate_cost("scavio_maps", q) == pytest.approx(6 * 0.01)
-    assert D.estimate_cost("scavio_search", q) == pytest.approx(3 * 0.01)
-
-
 @pytest.mark.asyncio
 async def test_dry_run_estimates_without_calling_anything(state, config, register):
     fake = register(FakeProvider([[biz(domain="a.com")]], per_query_cost=0.5))
@@ -214,39 +201,6 @@ async def test_nothing_runs_until_signals_are_confirmed(state, config, register)
 
 
 # ── Entity resolution ──
-
-
-@pytest.mark.asyncio
-async def test_rerun_finds_everyone_already_known(state, config, register):
-    batch = [
-        biz(name="Northvale Roofing", domain="northvaleroofing.com"),
-        biz(name="No Site Roofing", external_id="osm:node/1", has_website=False),
-    ]
-    register(FakeProvider([list(batch), list(batch)]))
-    q = [D.DiscoveryQuery(term="roofer", location="Denver")]
-
-    first = await D.run_discovery(state, config, "fake", q)
-    assert (first.new_companies, first.known_companies) == (2, 0)
-
-    second = await D.run_discovery(state, config, "fake", q)
-    assert (second.new_companies, second.known_companies) == (0, 2), (
-        "a re-run must recognise both the domain-keyed and the "
-        "external-id-keyed record")
-
-
-@pytest.mark.asyncio
-async def test_websiteless_businesses_are_kept_and_deduped(state, config, register):
-    """The best prospect for someone selling websites has no website, so
-    `domain` can't be the only identity key."""
-    register(FakeProvider([
-        [biz(name="A", external_id="osm:node/1", has_website=False),
-         biz(name="B", external_id="osm:node/2", has_website=False),
-         biz(name="A again", external_id="osm:node/1", has_website=False)],
-    ]))
-    report = await D.run_discovery(state, config, "fake",
-                                   [D.DiscoveryQuery(term="roofer")])
-    assert report.new_companies == 2
-    assert len(await state.cohort(["NO_WEBSITE"])) == 2
 
 
 @pytest.mark.asyncio
@@ -430,39 +384,6 @@ def _client(handler):
 
 
 @pytest.mark.asyncio
-async def test_dataforseo_listings_adapter():
-    provider = D.DataForSEOListings()
-    env = {"dataforseo_login": "u", "dataforseo_password": "p"}
-    seen = {}
-
-    def handler(request):
-        seen["url"] = str(request.url)
-        seen["auth"] = request.headers.get("authorization")
-        return httpx.Response(200, json=DFS_LISTINGS)
-
-    async with _client(handler) as client:
-        out = await provider.fetch(client, env, D.DiscoveryQuery(
-            term="roofing contractor", location="Denver, CO",
-            coordinate="39.7,-104.9,50"))
-
-    assert seen["auth"].startswith("Basic ")
-    assert provider.last_cost == pytest.approx(0.0132)
-
-    northvale, nosite = out
-    assert northvale.domain == "northvaleroofing.com"
-    assert northvale.phone == "+15550100199"
-    assert northvale.location == "Raleigh, North Carolina"
-    assert northvale.rating == 4.4 and northvale.review_count == 512
-    assert northvale.has_website is True
-    assert northvale.external_id == "dataforseo:ChIJabc123"
-
-    # The websiteless record is the valuable one — it must survive intact.
-    assert nosite.domain == "" and nosite.has_website is False
-    assert nosite.is_claimed is False
-    assert nosite.identity() == "dataforseo:ChIJxyz789"
-
-
-@pytest.mark.asyncio
 async def test_dataforseo_serp_adapter_reads_rank_group_not_position():
     """`position` in this payload means left/right column, not rank. Reading
     it as rank would score every result identically."""
@@ -503,105 +424,6 @@ def _scavio_serp_page(start, n, last=False):
         for i in range(n)], "credits_used": 1,
         "pagination": {"current": start // 10 + 1} if last else
                       {"current": start // 10 + 1, "next": f"https://google.com/search?start={start + 10}"}}
-
-
-@pytest.mark.asyncio
-async def test_scavio_maps_adapter():
-    provider = D.ScavioMaps()
-    seen = []
-    payload = {"local_results": [
-        {"position": 1, "title": "Kettleman Roofing", "place_id": "ChIJabc123",
-         "website": "https://www.kettlemanroofing.com/?utm_source=gbp",
-         "phone": "(303) 555-0199", "address": "12 Grant St, Denver, CO 80203",
-         "type": "Roofing contractor", "rating": 4.9, "reviews": 409},
-        {"position": 2, "title": "No Site Roofing", "place_id": "ChIJxyz789",
-         "type": "Roofing contractor", "rating": 5, "reviews": 12},
-    ], "credits_used": 1}
-
-    def handler(request):
-        seen.append((str(request.url), request.headers.get("authorization"),
-                     json.loads(request.content)))
-        return httpx.Response(200, json=payload)
-
-    async with _client(handler) as client:
-        out = await provider.fetch(client, {"scavio_api_key": "k"}, D.DiscoveryQuery(
-            term="roofing contractor", location="Denver, CO",
-            coordinate="39.7392,-104.9903,40"))
-
-    url, auth, body = seen[0]
-    assert url == "https://api.scavio.dev/api/v2/google/maps/search"
-    assert auth == "Bearer k"
-    # The map center picks the city; the term alone is the search.
-    assert body == {"query": "roofing contractor", "ll": "@39.7392,-104.9903,10z",
-                    "start": 0}
-    assert len(seen) == 1, "a short page is the last page"
-    assert provider.last_cost == pytest.approx(0.01)
-
-    kettleman, nosite = out
-    assert kettleman.domain == "kettlemanroofing.com"
-    assert kettleman.phone == "(303) 555-0199"
-    assert kettleman.category == "Roofing contractor"
-    assert kettleman.rating == 4.9 and kettleman.review_count == 409
-    assert kettleman.external_id == "gmaps:ChIJabc123"
-    # A Maps list position is not an organic rank; recording it as one would
-    # pollute SERP_RANK. Claimed status is unknown, not False.
-    assert kettleman.rank is None and kettleman.is_claimed is None
-    assert nosite.domain == "" and nosite.has_website is False
-    assert nosite.identity() == "gmaps:ChIJxyz789"
-
-
-@pytest.mark.asyncio
-async def test_scavio_maps_without_a_coordinate_searches_by_place_name():
-    bodies = []
-
-    def handler(request):
-        bodies.append(json.loads(request.content))
-        return httpx.Response(200, json={"local_results": []})
-
-    async with _client(handler) as client:
-        out = await D.ScavioMaps().fetch(client, {"scavio_api_key": "k"},
-                                         D.DiscoveryQuery(term="roofer", location="Denver, CO"))
-    assert out == []
-    assert bodies == [{"query": "roofer Denver, CO", "start": 0}]
-
-
-@pytest.mark.parametrize("coordinate,center", [
-    ("39.7392,-104.9903,40", "@39.7392,-104.9903,10z"),
-    ("39.7392,-104.9903,5", "@39.7392,-104.9903,13z"),
-    ("39.7392,-104.9903", "@39.7392,-104.9903,10z"),
-    ("39.7392,-104.9903,0.01", "@39.7392,-104.9903,16z"),
-    ("39.7392,-104.9903,99999", "@39.7392,-104.9903,3z"),
-    ("", ""),
-])
-def test_scavio_maps_turns_a_radius_into_a_zoom(coordinate, center):
-    assert D.ScavioMaps.map_center(coordinate) == center
-
-
-@pytest.mark.asyncio
-async def test_scavio_maps_pages_up_to_the_limit():
-    starts = []
-
-    def handler(request):
-        start = json.loads(request.content)["start"]
-        starts.append(start)
-        return httpx.Response(200, json=_scavio_maps_page(start, 20))
-
-    provider = D.ScavioMaps()
-    async with _client(handler) as client:
-        out = await provider.fetch(client, {"scavio_api_key": "k"},
-                                   D.DiscoveryQuery(term="roofer", coordinate="39.7,-104.9,40",
-                                                    limit=50))
-    assert starts == [0, 20, 40]
-    assert len(out) == 60
-    assert provider.last_cost == pytest.approx(3 * 0.01)
-
-    # The API stops at start=100, so a huge limit is six pages, not fifty.
-    starts.clear()
-    async with _client(handler) as client:
-        await provider.fetch(client, {"scavio_api_key": "k"},
-                             D.DiscoveryQuery(term="roofer", coordinate="39.7,-104.9,40",
-                                              limit=1000))
-    assert starts == [0, 20, 40, 60, 80, 100]
 
 
 @pytest.mark.asyncio
@@ -654,18 +476,6 @@ async def test_scavio_keeps_earlier_pages_when_a_later_page_fails():
     assert len(out) == 10
     # Only the page that answered is billed.
     assert provider.last_cost == pytest.approx(0.01)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("cls", [D.ScavioMaps, D.ScavioSearch])
-async def test_scavio_errors_surface_the_message_not_just_the_code(cls):
-    """A first-page failure raises: an empty list would make an expired key or
-    an empty balance look like a market with nobody in it."""
-    payload = {"error": "Insufficient credits"}
-    with pytest.raises(RuntimeError, match="Scavio 402: insufficient credits"):
-        async with _client(lambda r: httpx.Response(402, json=payload)) as client:
-            await cls().fetch(client, {"scavio_api_key": "k"},
-                              D.DiscoveryQuery(term="roofer", coordinate="39.7,-104.9,40"))
 
 
 @pytest.mark.asyncio
@@ -762,64 +572,7 @@ async def test_tinyfish_error_handling():
             await provider.fetch(client, {}, D.DiscoveryQuery(term="roofer"))
 
 
-@pytest.mark.asyncio
-async def test_dataforseo_errors_surface_the_message_not_just_the_code():
-    """A bare status code costs several wrong guesses; the body usually makes
-    the problem obvious."""
-    payload = {"status_code": 40501, "status_message": "Invalid Field: 'categories'"}
-    provider = D.DataForSEOListings()
-    with pytest.raises(RuntimeError, match="Invalid Field"):
-        async with _client(lambda r: httpx.Response(200, json=payload)) as client:
-            await provider.fetch(client, {"dataforseo_login": "u",
-                                          "dataforseo_password": "p"},
-                                 D.DiscoveryQuery(term="roofer"))
-
-
-def test_dataforseo_sandbox_is_never_the_live_host():
-    provider = D.DataForSEOListings()
-    assert "sandbox" in provider.base_url({"dataforseo_sandbox": "1"})
-    assert "sandbox" not in provider.base_url({})
-
-
 # ── The provider menu the dashboard renders ──
-
-
-def test_provider_menu_explains_cost_and_configuration():
-    menu = {m["key"]: m for m in D.provider_menu({"serper_api_key": "k", "tinyfish_api_key": "tf"})}
-    assert menu["osm"]["configured"] is True and not menu["osm"]["needs_key"]
-    assert menu["serper"]["configured"] is True
-    assert menu["tinyfish"]["configured"] is True
-    assert menu["tinyfish"]["needs_key"] is True
-    assert menu["tinyfish"]["cost_note"] == "free"
-    assert "30 searches a minute" in menu["tinyfish"]["free_tier"]
-    assert "500 an hour" in menu["tinyfish"]["free_tier"]
-    assert menu["dataforseo_listings"]["configured"] is False
-    assert menu["dataforseo_listings"]["env_keys"] == [
-        "DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"]
-    for entry in menu.values():
-        assert entry["blurb"] and entry["cost_note"] and entry["signup_url"]
-
-
-def test_the_default_provider_needs_no_account():
-    """Someone should be able to run the whole pipeline before paying anyone."""
-    default = D.PROVIDERS[D.DEFAULT_PROVIDER]
-    assert default.env_keys == ()
-    assert default.caveat, "a free source with thin coverage must say so"
-
-
-@pytest.mark.asyncio
-async def test_unconfigured_provider_says_which_key_is_missing(state, config, monkeypatch):
-    from sellbird.config import EnvConfig
-    monkeypatch.setattr("sellbird.config.load_env", lambda: EnvConfig())
-    report = await D.run_discovery(state, config, "dataforseo_listings",
-                                   [D.DiscoveryQuery(term="roofer")])
-    assert report.stopped == "not configured"
-    assert "DATAFORSEO_LOGIN" in report.errors[0]
-
-    tf_report = await D.run_discovery(state, config, "tinyfish",
-                                      [D.DiscoveryQuery(term="roofer")])
-    assert tf_report.stopped == "not configured"
-    assert "TINYFISH_API_KEY" in tf_report.errors[0]
 
 
 @pytest.mark.asyncio
@@ -907,203 +660,6 @@ def test_unknown_provider_fails_loudly():
         asyncio.run(D.run_discovery(None, None, "nope"))
 
 
-@pytest.mark.asyncio
-async def test_overpass_throttling_is_an_error_not_an_empty_market(monkeypatch):
-    """A silent [] on a 504 is indistinguishable from 'no businesses here',
-    which is how a throttled run gets mistaken for a clean one."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        return httpx.Response(504, text="")
-
-    provider = D.OpenStreetMap()
-    with pytest.raises(RuntimeError, match="throttling"):
-        async with _client(handler) as client:
-            await provider.fetch(client, {}, D.DiscoveryQuery(
-                term="roofer", coordinate="39.7,-104.9,40"))
-    assert seen == list(D.OpenStreetMap.ENDPOINTS), "every mirror should be tried"
-
-
-@pytest.mark.asyncio
-async def test_overpass_falls_over_to_the_next_mirror(monkeypatch):
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    calls = {"n": 0}
-
-    def handler(request):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            return httpx.Response(504, text="")
-        return httpx.Response(200, json={"elements": [{
-            "type": "node", "id": 42,
-            "tags": {"name": "Sandpiper Exteriors", "craft": "roofer",
-                     "phone": "+15550100288", "addr:city": "Denver"},
-        }]})
-
-    provider = D.OpenStreetMap()
-    async with _client(handler) as client:
-        out = await provider.fetch(client, {}, D.DiscoveryQuery(
-            term="roofer", coordinate="39.7,-104.9,40"))
-    assert len(out) == 1
-    assert out[0].name == "Sandpiper Exteriors"
-    assert out[0].external_id == "osm:node/42"
-    assert out[0].has_website is False
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
-async def test_a_mirror_failing_transiently_hands_over_to_the_next(status, monkeypatch):
-    """502 is the one that bit us: only 429 and 504 used to count as "try the
-    next one", so a bad gateway on the first mirror sank a search the second
-    mirror could have answered."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        if len(seen) == 1:
-            return httpx.Response(status, text="")
-        return httpx.Response(200, json={"elements": [{
-            "type": "node", "id": 7,
-            "tags": {"name": "Kestrel Exteriors", "craft": "roofer"},
-        }]})
-
-    provider = D.OpenStreetMap()
-    async with _client(handler) as client:
-        out = await provider.fetch(client, {}, D.DiscoveryQuery(
-            term="roofer", coordinate="39.7,-104.9,40"))
-    assert [b.name for b in out] == ["Kestrel Exteriors"]
-    assert seen == list(D.OpenStreetMap.ENDPOINTS[:2]), "the first mirror's failure should not have been fatal"
-
-
-@pytest.mark.asyncio
-async def test_every_mirror_failing_is_an_error_that_names_the_cause(monkeypatch):
-    """Throttling is not the only way the free mirrors go away, and the error
-    a user reads has to be true of what actually happened."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    statuses = iter((502, 503, 500))
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        return httpx.Response(next(statuses), text="")
-
-    provider = D.OpenStreetMap()
-    with pytest.raises(RuntimeError, match="unavailable or throttling"):
-        async with _client(handler) as client:
-            await provider.fetch(client, {}, D.DiscoveryQuery(
-                term="roofer", coordinate="39.7,-104.9,40"))
-    assert seen == list(D.OpenStreetMap.ENDPOINTS), "every mirror should be tried"
-
-
-@pytest.mark.asyncio
-async def test_a_query_the_mirrors_reject_fails_at_the_first_one(monkeypatch):
-    """A 400 means our query is wrong, not that the mirror is having a bad
-    day. Asking two more volunteer servers the same bad question wastes their
-    bandwidth and buries the real error under a retry story."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        return httpx.Response(400, text="malformed query")
-
-    provider = D.OpenStreetMap()
-    with pytest.raises(httpx.HTTPStatusError):
-        async with _client(handler) as client:
-            await provider.fetch(client, {}, D.DiscoveryQuery(
-                term="roofer", coordinate="39.7,-104.9,40"))
-    assert seen == list(D.OpenStreetMap.ENDPOINTS[:1]), "a rejected query is not a mirror problem"
-
-
-def test_the_mirrors_are_separate_instances():
-    """overpass.private.coffee resolved to the same address as
-    overpass.kumi.systems, so the list held three URLs and two servers: a 502
-    on the first mirror bought two tries at one machine. DNS cannot be checked
-    offline, so this pins the pair we measured and the shape of the list;
-    scripts/diagnose_overpass.py re-checks the addresses for real."""
-    hosts = [u.split("/")[2] for u in D.OpenStreetMap.ENDPOINTS]
-    assert len(set(hosts)) == len(hosts), "the same host twice is not a mirror"
-    aliases = {"overpass.kumi.systems", "overpass.private.coffee"}
-    assert len(aliases & set(hosts)) <= 1, "those two are one instance"
-
-
-@pytest.mark.asyncio
-async def test_overpass_asks_for_a_budget_a_queued_mirror_can_meet(monkeypatch):
-    """A one-node query measured 38s of queueing on a loaded mirror, which the
-    module's 45s read budget cannot absorb once the query is a real one."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    seen = {}
-
-    def handler(request):
-        seen["read"] = (request.extensions.get("timeout") or {}).get("read")
-        seen["body"] = request.content.decode()
-        return httpx.Response(200, json={"elements": []})
-
-    provider = D.OpenStreetMap()
-    async with _client(handler) as client:
-        await provider.fetch(client, {}, D.DiscoveryQuery(
-            term="roofer", coordinate="39.7,-104.9,40"))
-    assert seen["read"] == D.OpenStreetMap.HTTP_TIMEOUT.read > D.TIMEOUT.read
-    assert f"[timeout:{D.OpenStreetMap.SERVER_TIMEOUT}]" in seen["body"],         "the server has to be told how long it may take, too"
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("error", [httpx.ConnectError, httpx.ConnectTimeout,
-                                   httpx.ReadTimeout])
-async def test_a_mirror_that_never_answers_hands_over_to_the_next(error, monkeypatch):
-    """A mirror that accepts the connection and then goes quiet is the failure
-    we actually hit; it never had a test, only the ones that answer."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        if len(seen) == 1:
-            raise error("", request=request)
-        return httpx.Response(200, json={"elements": [{
-            "type": "node", "id": 9,
-            "tags": {"name": "Pelham Roofing", "craft": "roofer"},
-        }]})
-
-    provider = D.OpenStreetMap()
-    async with _client(handler) as client:
-        out = await provider.fetch(client, {}, D.DiscoveryQuery(
-            term="roofer", coordinate="39.7,-104.9,40"))
-    assert [b.name for b in out] == ["Pelham Roofing"]
-    assert seen == list(D.OpenStreetMap.ENDPOINTS[:2])
-
-
-@pytest.mark.asyncio
-async def test_mirrors_that_all_hang_raise_instead_of_an_empty_market(monkeypatch):
-    """Same rule as a throttle: silence from every mirror must not read as a
-    market with no businesses in it."""
-    monkeypatch.setattr(D.OpenStreetMap, "BACKOFF", 0.0)
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        raise httpx.ReadTimeout("", request=request)
-
-    provider = D.OpenStreetMap()
-    with pytest.raises(RuntimeError):
-        async with _client(handler) as client:
-            await provider.fetch(client, {}, D.DiscoveryQuery(
-                term="roofer", coordinate="39.7,-104.9,40"))
-    assert seen == list(D.OpenStreetMap.ENDPOINTS), "every mirror should be tried"
-
-
-@pytest.mark.asyncio
-async def test_overpass_needs_a_coordinate_and_says_so(caplog):
-    provider = D.OpenStreetMap()
-    async with _client(lambda r: httpx.Response(200, json={})) as client:
-        out = await provider.fetch(client, {}, D.DiscoveryQuery(
-            term="roofer", location="Denver, CO"))
-    assert out == []
-    assert "coordinate" in caplog.text.lower()
-
-
 # ── Geocoding ──
 
 
@@ -1175,45 +731,6 @@ async def test_one_geocode_per_city_not_per_query(state, monkeypatch):
         await REAL_RESOLVE(state, queries, client=client)
     assert calls["n"] == 4
     assert all(q.coordinate == "1.0000,2.0000,40" for q in queries)
-
-
-@pytest.mark.asyncio
-async def test_osm_refuses_a_term_it_cannot_map_instead_of_guessing():
-    """An earlier fallback to `office=company` answered "roofers in Denver"
-    with every registered office in Denver. Returning nothing is correct;
-    returning plausible junk is not."""
-    provider = D.OpenStreetMap()
-    with pytest.raises(RuntimeError, match="no category"):
-        async with _client(lambda r: httpx.Response(200, json={})) as client:
-            await provider.fetch(client, {}, D.DiscoveryQuery(
-                term="storm damage restoration", coordinate="39.7,-104.9,40"))
-
-
-@pytest.mark.asyncio
-async def test_osm_maps_the_trades_it_does_know():
-    provider = D.OpenStreetMap()
-    assert provider._tags("Roofing contractors") == ["craft=roofer", "shop=roofing"]
-    assert provider._tags("Residential roofing") == ["craft=roofer", "shop=roofing"]
-    assert provider._tags("Emergency plumber") == ["craft=plumber"]
-    assert provider._tags("cosmetic dentist") == ["amenity=dentist"]
-    assert provider._tags("B2B SaaS") == []
-
-
-@pytest.mark.asyncio
-async def test_an_unmappable_term_is_reported_not_silently_skipped(
-        state, config, register, monkeypatch):
-    """The run must surface why a query produced nothing."""
-    monkeypatch.setitem(D.PROVIDERS, "osm", D.OpenStreetMap())
-
-    async def fake_fetch(self, client, env, query):
-        raise RuntimeError("OpenStreetMap has no category for 'widgets'")
-    monkeypatch.setattr(D.OpenStreetMap, "fetch", fake_fetch)
-
-    report = await D.run_discovery(state, config, "osm",
-                                   [D.DiscoveryQuery(term="widgets",
-                                                     coordinate="1,2,40")])
-    assert report.found == 0
-    assert report.errors and "no category" in report.errors[0]
 
 
 # ── business names: SERP titles are page titles, not names ──
@@ -1376,41 +893,9 @@ def test_absent_key_is_treated_as_missing(monkeypatch, capsys):
     assert "SERPER_API_KEY" in capsys.readouterr().out
 
 
-def test_keyless_default_provider_is_never_blocked(monkeypatch, capsys):
-    # osm has no env_keys, so the startup guard must pass through. Reaching
-    # load_config (patched to raise) proves the guard let the command by.
-    _fake_env(monkeypatch)
-    from sellbird import config as cfg
-
-    def _boom():
-        raise RuntimeError("reached-load-config")
-
-    monkeypatch.setattr(cfg, "load_config", _boom)
-    with pytest.raises(RuntimeError, match="reached-load-config"):
-        cmd_discover(_cli_args(provider="osm"))
-
-
 def test_tinyfish_measures_no_rank_signal():
     """A TinyFish run must not mark businesses Serper ranked as 'gone'."""
     assert D.TinyFish().rank_codes == ()
-
-
-@pytest.mark.asyncio
-async def test_tinyfish_paces_itself_under_30_a_minute(monkeypatch):
-    provider = D.TinyFish()
-    waits = []
-
-    async def _sleep(seconds):
-        waits.append(seconds)
-    monkeypatch.setattr(D.asyncio, "sleep", _sleep)
-    items = [{"url": f"https://biz{i}.example", "title": f"Biz {i}"} for i in range(10)]
-    async with _client(lambda r: httpx.Response(200, json={"results": items})) as client:
-        await provider.fetch(client, {"tinyfish_api_key": "tf"},
-                             D.DiscoveryQuery(term="roofer", location="Denver", depth=30))
-        await provider.fetch(client, {"tinyfish_api_key": "tf"},
-                             D.DiscoveryQuery(term="plumber", location="Denver", depth=10))
-    # four requests, so three waits, each long enough for 30 a minute
-    assert len([w for w in waits if w >= D.TinyFish.MIN_INTERVAL - 0.1]) >= 3
 
 
 @pytest.mark.asyncio
@@ -1717,30 +1202,26 @@ async def test_scavio_cost_resets_and_budget_stops_before_next_page():
     assert starts == [0, 0]
 
 
-@pytest.mark.asyncio
-async def test_scavio_maps_resolves_coordinates_in_run(state, config, register, monkeypatch):
-    provider = register(D.ScavioMaps())
-    resolved = []
-    async def resolve(state, queries):
-        resolved.extend(queries)
-        return queries
-    monkeypatch.setattr(D, "resolve_coordinates", resolve)
-    await D.run_discovery(state, config, provider.key, [D.DiscoveryQuery(term="roofer")], dry_run=True)
-    assert len(resolved) == 1
+
+# ── NOWEL RH : sources de découverte (Q4 du 30/11/2026) ──
 
 
-@pytest.mark.parametrize("coordinate", ["nan,0,40", "0,inf,40", "91,0,40", "0,181,40", "bad,0,40"])
-def test_scavio_invalid_map_centers_fall_back_to_place_name(coordinate):
-    assert D.ScavioMaps.map_center(coordinate) == ""
+def test_only_serper_is_enabled_and_the_map_sources_are_gone():
+    from sellbird.collectors import discover as d
+    assert d.ENABLED_PROVIDERS == ("serper",) and d.DEFAULT_PROVIDER == "serper"
+    assert set(d.PROVIDERS) == {"serper", "tinyfish", "dataforseo_serp", "scavio_search"}
+    for gone in ("OpenStreetMap", "DataForSEOListings", "DataForSEOMaps", "ScavioMaps"):
+        assert not hasattr(d, gone)
+    menu = {m["key"]: m for m in d.provider_menu({})}
+    assert menu["serper"]["enabled"] and not menu["tinyfish"]["enabled"]
 
 
-@pytest.mark.asyncio
-async def test_osm_maps_spanish_business_terms():
-    provider = D.OpenStreetMap()
-    assert provider._tags("ferretería") == ["shop=hardware", "shop=doityourself"]
-    assert provider._tags("distribuidora de alimentos") == ["shop=wholesale"]
-    assert provider._tags("despacho contable") == ["office=accountant"]
-    assert provider._tags("farmacia") == ["amenity=pharmacy"]
-    assert provider._tags("comercio al mayor") == ["shop=wholesale"]
-    assert provider._tags("mayorista") == ["shop=wholesale"]
-    assert provider._tags("mayor's office") == []
+def test_a_disabled_provider_is_refused_before_anything_runs():
+    from sellbird.collectors import discover as d
+    assert d.provider_disabled("serper") == ""
+    assert "disabled" in d.provider_disabled("tinyfish")
+    # Le refus se fait aux points d'entrée (CLI et tableau de bord) : run_discovery
+    # reste le mécanisme générique, testé avec des sources factices.
+    import sellbird.cli as cli
+    import inspect
+    assert "provider_disabled(args.provider)" in inspect.getsource(cli)

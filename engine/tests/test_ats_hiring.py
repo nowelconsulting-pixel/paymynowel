@@ -398,15 +398,6 @@ def test_the_hiring_preset_searches_company_careers_pages_for_each_role():
         assert all(f"-site:{site}" in t for t in terms)
 
 
-def test_the_hiring_preset_falls_back_to_titles_and_needs_search():
-    terms = [q.term for q in build_queries(_config(hiring=()), preset="hiring")]
-    assert len(terms) == 1 and '"ceo"' in terms[0]
-    assert preset_problem("hiring", "osm")
-    assert preset_problem("hiring", "serper") is None
-    assert preset_problem("hiring", "tinyfish") is None
-    assert "hiring" in PRESETS
-
-
 @pytest.mark.parametrize("domain, junk", [
     ("boards.greenhouse.io", True), ("job-boards.greenhouse.io", True), ("jobs.lever.co", True),
     ("jobs.ashbyhq.com", True), ("apply.workable.com", True),

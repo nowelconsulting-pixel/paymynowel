@@ -606,7 +606,7 @@ def cmd_discover(args):
     from sellbird.state import StateManager
     from sellbird.config import load_config, load_env
     from sellbird.collectors.discover import (
-        PROVIDERS, build_queries, preset_problem, provider_menu, run_discovery,
+        PROVIDERS, build_queries, preset_problem, provider_disabled, provider_menu, run_discovery,
     )
 
     async def _discover():
@@ -630,6 +630,9 @@ def cmd_discover(args):
         if args.provider not in PROVIDERS:
             print(f"\n  Unknown provider {args.provider!r}. "
                   f"See: sellbird discover --providers\n")
+            return
+        if provider_disabled(args.provider):
+            print(f"\n  {provider_disabled(args.provider)}\n")
             return
 
         # Fail before collection; estimates need no credentials.
@@ -1384,8 +1387,8 @@ def main():
 
     # sellbird sending pause|resume|status
     sub = subparsers.add_parser("discover", help="Find businesses matching your ICP")
-    sub.add_argument("--provider", default="osm",
-                     help="Discovery provider (default: osm — free, no account)")
+    sub.add_argument("--provider", default="serper",
+                     help="Discovery provider (default: serper, the only one enabled)")
     sub.add_argument("--providers", action="store_true",
                      help="List every provider with cost and setup, then exit")
     sub.add_argument("--estimate", action="store_true",

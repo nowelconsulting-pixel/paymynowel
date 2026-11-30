@@ -525,95 +525,6 @@ class DiscoveryProvider:
     remaining_budget: float = math.inf
 
 
-class DataForSEOListings(DiscoveryProvider):
-    """Google Business Profile data as a queryable database, not a scrape.
-
-    The cheapest way to enumerate local businesses anywhere, and the only one
-    with a filter for "has no website" — which for anyone selling websites is
-    the highest-intent query available.
-    """
-
-    key = "dataforseo_listings"
-    label = "DataForSEO Business Listings"
-    kind = "listings"
-    needs_coordinates = True
-    blurb = ("Enumerate every business of a type within a radius, with phone, "
-             "domain, rating and whether the listing is claimed. Best choice "
-             "for local trades, clinics and contractors.")
-    cost_note = "$0.372 per 1,000 businesses ($0.012/query + $0.00036 each)"
-    free_tier = "$1 signup credit; $50 minimum deposit to go live"
-    signup_url = "https://dataforseo.com/"
-    env_keys = ("dataforseo_login", "dataforseo_password")
-    caveat = "No email addresses. Sellbird resolves those in a later stage."
-
-    TASK_COST = 0.012
-    ITEM_COST = 0.00036
-
-    def estimate(self, queries):
-        return sum(self.TASK_COST + self.ITEM_COST * q.limit for q in queries)
-
-    def _auth(self, env: dict) -> str:
-        raw = f"{env['dataforseo_login']}:{env['dataforseo_password']}"
-        return base64.b64encode(raw.encode()).decode()
-
-    def base_url(self, env: dict) -> str:
-        # The sandbox mirrors the response schema exactly and is never
-        # charged — the right target for a first run and for the test suite.
-        return ("https://sandbox.dataforseo.com/v3"
-                if env.get("dataforseo_sandbox") else
-                "https://api.dataforseo.com/v3")
-
-    async def fetch(self, client, env, query):
-        payload = {
-            "limit": min(query.limit, 1000),
-            "order_by": ["rating.votes_count,desc"],
-        }
-        if query.category:
-            payload["categories"] = [query.category]
-        else:
-            payload["title"] = query.term
-        if query.coordinate:
-            payload["location_coordinate"] = query.coordinate
-        elif query.location:
-            # Without coordinates the API can only match on the title, so say
-            # so rather than silently returning nationwide results.
-            payload["description"] = query.location
-
-        r = await client.post(
-            f"{self.base_url(env)}/business_data/business_listings/search/live",
-            headers={"Authorization": f"Basic {self._auth(env)}",
-                     "Content-Type": "application/json"},
-            json=[payload],
-        )
-        r.raise_for_status()
-        data = r.json()
-        self.last_cost = float(data.get("cost") or 0.0)
-        return [self._to_business(item) for item in _dfs_items(data)]
-
-    def _to_business(self, item: dict) -> Business:
-        url = item.get("url") or ""
-        rating = (item.get("rating") or {})
-        addr = item.get("address_info") or {}
-        city = ", ".join(x for x in (addr.get("city"), addr.get("region")) if x)
-        return Business(
-            name=item.get("title") or "",
-            domain=normalize_domain(item.get("domain") or url),
-            website=url,
-            phone=item.get("phone") or "",
-            address=item.get("address") or "",
-            location=city,
-            category=item.get("category") or "",
-            rating=rating.get("value"),
-            review_count=rating.get("votes_count"),
-            is_claimed=item.get("is_claimed"),
-            has_website=bool(url),
-            external_id=_gbp_ids(item)[0],
-            alt_ids=_gbp_ids(item)[1],
-            source_url=item.get("check_url") or "",
-            provider=self.key,
-        )
-
-
 class DataForSEOSerp(DiscoveryProvider):
     """Organic rank — and the local 3-pack above it — as the buying signal.
 
@@ -654,8 +565,17 @@ class DataForSEOSerp(DiscoveryProvider):
         # Billing is base price x number of pages, 10 results to a page.
         return sum(self.PAGE_COST * max(1, -(-q.depth // 10)) for q in queries)
 
-    _auth = DataForSEOListings._auth
-    base_url = DataForSEOListings.base_url
+    # NOWEL RH : repris de DataForSEOListings (retiré, Q4).
+    def _auth(self, env: dict) -> str:
+        raw = f"{env['dataforseo_login']}:{env['dataforseo_password']}"
+        return base64.b64encode(raw.encode()).decode()
+
+    def base_url(self, env: dict) -> str:
+        # The sandbox mirrors the response schema exactly and is never
+        # charged — the right target for a first run and for the test suite.
+        return ("https://sandbox.dataforseo.com/v3"
+                if env.get("dataforseo_sandbox") else
+                "https://api.dataforseo.com/v3")
 
     async def _post(self, client, env, endpoint, task):
         r = await client.post(
@@ -719,82 +639,6 @@ class DataForSEOSerp(DiscoveryProvider):
                     biz.review_count = rating.get("votes_count")
                 biz.local_pack_rank = _best(biz.local_pack_rank, item.get("rank_group"))
         return list(found.values())
-
-
-class DataForSEOMaps(DataForSEOSerp):
-    """Google Maps rank — the map results a local searcher actually scrolls.
-
-    Every result is a Google Business Profile, so it carries a phone, a
-    category, a rating, whether the listing is claimed and whether there is a
-    website at all. Businesses with no site are kept by their place_id.
-    """
-
-    key = "dataforseo_maps"
-    label = "DataForSEO Google Maps (map rank)"
-    kind = "serp"
-    blurb = ("Search Google Maps for '<service> <city>' and record each "
-             "business's map position, rating, category and claimed status, "
-             "including businesses with no website at all.")
-    cost_note = "$0.002 per search of up to 100 results (Live)"
-    caveat = ("Map rank depends heavily on where the searcher stands; Sellbird "
-              "searches from the city centre at city zoom. Treat it as 'when we "
-              "searched from downtown', not an absolute position.")
-
-    SERP_COST = 0.002     # per SERP of up to 100 results
-    rank_codes = ("MAPS_RANK",)
-    # City-wide zoom; DataForSEO accepts 3z-21z and defaults to 17z (a few
-    # streets), which would rank only whoever is closest to the pin.
-    ZOOM = "12z"
-
-    def estimate(self, queries):
-        return sum(self.SERP_COST * max(1, -(-q.depth // 100)) for q in queries)
-
-    async def fetch(self, client, env, query):
-        keyword = query.keyword()
-        items = await self._post(client, env, "serp/google/maps/live/advanced", {
-            "keyword": keyword, "language_code": "en", "depth": query.depth,
-            **_dfs_location(query, self.ZOOM)})
-        out = []
-        for item in items:
-            # maps_paid_item is an ad; only organic map results have a rank.
-            if item.get("type") != "maps_search":
-                continue
-            url = item.get("url") or ""
-            domain = normalize_domain(item.get("domain") or url)
-            external, alt_ids = _gbp_ids(item)
-            if not (domain or external):
-                continue
-            rating = item.get("rating") or {}
-            addr = item.get("address_info") or {}
-            out.append(Business(
-                name=item.get("title") or "", raw_title=item.get("title") or "",
-                domain=domain, website=url, phone=item.get("phone") or "",
-                address=item.get("address") or "",
-                location=", ".join(x for x in (addr.get("city"), addr.get("region")) if x)
-                         or query.location,
-                category=item.get("category") or "",
-                rating=rating.get("value"), review_count=rating.get("votes_count"),
-                is_claimed=item.get("is_claimed"),
-                has_website=bool(url or domain),
-                maps_rank=item.get("rank_group"),
-                external_id=external, alt_ids=alt_ids, source_url=url,
-                provider=self.key, keyword=keyword,
-            ))
-        return out
-
-
-def _gbp_ids(item: dict) -> tuple[str, tuple[str, ...]]:
-    """(external_id, aliases) for a Google Business Profile result.
-
-    Keyed on cid: it is the one id the organic local pack carries too, so a
-    websiteless business seen in the pack and then on Maps is one company.
-    place_id stays an alias, because companies were stored by it before.
-    """
-    place = item.get("place_id") or ""
-    cid = str(item.get("cid") or "")
-    if cid:
-        return f"dataforseo:cid:{cid}", ((f"dataforseo:{place}",) if place else ())
-    return (f"dataforseo:{place}" if place else ""), ()
 
 
 def _best(current: int | None, new) -> int | None:
@@ -1022,195 +866,6 @@ class TinyFish(DiscoveryProvider):
         return out
 
 
-class OpenStreetMap(DiscoveryProvider):
-    """Genuinely free, no account, no key. Honest about what that costs you.
-
-    Good enough to try the whole pipeline end to end without signing up for
-    anything, and a useful cross-reference layer afterwards. Not good enough
-    to be your only source: OSM maps physical premises, so service-area
-    businesses (roofers, HVAC, plumbers) are heavily under-represented.
-    """
-
-    key = "osm"
-    label = "OpenStreetMap (Overpass)"
-    kind = "listings"
-    needs_coordinates = True
-    blurb = ("Free public map data. No signup, no key, no card. Try the whole "
-             "pipeline for nothing before you pay anyone.")
-    cost_note = "free"
-    free_tier = "unlimited, within community rate etiquette"
-    signup_url = "https://www.openstreetmap.org"
-    env_keys = ()
-    caveat = ("Coverage is thin for any trade without a storefront. OSM maps "
-              "premises, so it holds under 2,000 roofers for the entire US. "
-              "Great for a free trial run or as a cross-reference; not a "
-              "complete list.")
-
-    # Several public Overpass instances run the same API. The main one
-    # throttles readily, so try the mirrors before giving up — a free source
-    # that fails half the time is not usable as a default.
-    # Two entries, two conditions, both measured — see
-    # scripts/diagnose_overpass.py, which re-checks them.
-    #
-    # Each must be its OWN instance: overpass.private.coffee sat here and
-    # resolved to the same address as overpass.kumi.systems, so a 502 on the
-    # first mirror bought two attempts at one machine and none at a second.
-    #
-    # Each must also hold the WHOLE planet. The community instances answer in
-    # a fraction of a second and are independent, which makes them tempting:
-    # overpass.osm.ch tallied ZERO cafes within a kilometre of downtown Denver
-    # in 0.21s, so it serves a regional extract, and overpass.osm.jp is the
-    # same kind of instance. A mirror like that answers "roofers in Denver"
-    # with an empty list, and an empty list here is indistinguishable from a
-    # market with nobody in it — the one failure this provider must never
-    # produce. Vet a candidate with
-    # `python scripts/diagnose_overpass.py --coverage <url>` before adding it;
-    # independence at the DNS level is not enough.
-    ENDPOINTS = (
-        "https://overpass-api.de/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
-    )
-    # Overpass etiquette for a shipped tool: modest volume, no parallelism.
-    MIN_INTERVAL = 2.0
-    BACKOFF = 5.0
-    # A free instance queues before it computes: node(1) — the smallest query
-    # Overpass accepts — measured 38s of pure waiting on a busy afternoon. The
-    # module-wide 45s read budget leaves nothing for a real query over a 40km
-    # radius, so Overpass gets its own and asks the server for a matching
-    # slice of execution time. Slow beats empty-handed, and a run that cannot
-    # afford the wait stops on MAX_PROSPECTS_PER_CYCLE, not on a timeout.
-    HTTP_TIMEOUT = httpx.Timeout(connect=10.0, read=120.0, write=10.0,
-                                 pool=10.0)
-    SERVER_TIMEOUT = 90
-    # Statuses that say "this mirror, right now" rather than "this query":
-    # throttling, a gateway that lost its backend, an overloaded instance, a
-    # timed-out one. Every one of them is another mirror's problem to solve, so
-    # walk on. A 400 (bad query) or 404 is ours and fails here and now.
-    RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
-
-    # A friendly term maps to the OSM tags that actually carry those businesses.
-    TAG_MAP = {
-        "roof": ['craft=roofer', 'shop=roofing'],
-        "plumb": ['craft=plumber'],
-        "hvac": ['craft=hvac'],
-        "electric": ['craft=electrician'],
-        "dentist": ['amenity=dentist'],
-        "lawyer": ['office=lawyer'],
-        "attorney": ['office=lawyer'],
-        "contractor": ['craft=builder', 'office=construction_company'],
-        "landscap": ['craft=gardener', 'shop=garden_centre'],
-        # Spanish terms
-        "ferreter": ['shop=hardware', 'shop=doityourself'],
-        "supermercado": ['shop=supermarket'],
-        "abasto": ['shop=convenience', 'shop=supermarket'],
-        "distribuidora": ['shop=wholesale'],
-        "al mayor": ['shop=wholesale'],
-        "por mayor": ['shop=wholesale'],
-        "mayorista": ['shop=wholesale'],
-        "contad": ['office=accountant'],
-        "contable": ['office=accountant'],
-        "farmacia": ['amenity=pharmacy'],
-        "repuesto": ['shop=car_parts'],
-        "electrodom": ['shop=electronics', 'shop=appliance'],
-        "tienda de ropa": ['shop=clothes'],
-        "panader": ['shop=bakery'],
-        "clinica": ['amenity=clinic'],
-        "clínica": ['amenity=clinic'],
-    }
-
-    def _tags(self, term: str) -> list[str]:
-        """The OSM tags that actually carry this kind of business, or none.
-
-        There is deliberately no catch-all fallback. An earlier version fell
-        back to `office=company`, which answers "roofers in Denver" with every
-        registered office in Denver — coffee roasters, churches, photography
-        studios. A search this source cannot answer has to say so; filling the
-        database with plausible-looking junk is far worse than returning
-        nothing.
-        """
-        low = term.lower()
-        for needle, tags in self.TAG_MAP.items():
-            if needle in low:
-                return tags
-        return []
-
-    async def fetch(self, client, env, query):
-        if not query.coordinate:
-            logger.warning("osm: no coordinate for %r — Overpass needs a "
-                           "lat,lng,radius to search", query.keyword())
-            return []
-        tags = self._tags(query.term)
-        if not tags:
-            raise RuntimeError(
-                f"OpenStreetMap has no category for {query.term!r}. It can only "
-                f"search mapped trades ({', '.join(sorted(self.TAG_MAP))}). Use a "
-                f"listings or SERP provider for this one.")
-        lat, lng, radius_km = (query.coordinate.split(",") + ["", "", ""])[:3]
-        radius_m = int(float(radius_km or 25) * 1000)
-        clauses = "".join(
-            f'node[{tag.split("=")[0]}={tag.split("=")[1]}](around:{radius_m},{lat},{lng});'
-            f'way[{tag.split("=")[0]}={tag.split("=")[1]}](around:{radius_m},{lat},{lng});'
-            for tag in tags
-        )
-        body = (f"[out:json][timeout:{self.SERVER_TIMEOUT}];({clauses});"
-                f"out center {query.limit};")
-
-        # Overpass is a free volunteer service and throttles, 502s and times
-        # out readily under load. Walk the mirrors, then RAISE: returning []
-        # would make a throttled run look exactly like a market with no
-        # businesses in it.
-        headers = {"User-Agent": "Sellbird/0.1 (open-source sales agent; "
-                                 "github.com/ethanplusai/sellbird)"}
-        r = None
-        for i, endpoint in enumerate(self.ENDPOINTS):
-            if i:
-                await asyncio.sleep(self.BACKOFF)
-            try:
-                r = await client.post(endpoint, content=body.encode(),
-                                      headers=headers,
-                                      timeout=self.HTTP_TIMEOUT)
-            except httpx.HTTPError as e:
-                logger.warning("osm: %s unreachable (%s)", endpoint, e)
-                continue
-            if r.status_code not in self.RETRY_STATUSES:
-                break
-            logger.warning("osm: %s is throttling or down (%s) — trying the "
-                           "next mirror", endpoint, r.status_code)
-        else:
-            raise RuntimeError(
-                "Every public Overpass mirror is unavailable or throttling "
-                "right now. This is free volunteer infrastructure — wait a few "
-                "minutes and re-run, or use a paid provider for bulk work.")
-        if r is None:
-            raise RuntimeError("Could not reach any Overpass mirror.")
-        r.raise_for_status()
-
-        out = []
-        for el in r.json().get("elements") or []:
-            tags = el.get("tags") or {}
-            name = tags.get("name") or ""
-            if not name:
-                continue
-            site = tags.get("website") or tags.get("contact:website") or ""
-            city = ", ".join(x for x in (tags.get("addr:city"),
-                                         tags.get("addr:state")) if x)
-            out.append(Business(
-                name=name,
-                domain=normalize_domain(site),
-                website=site,
-                phone=tags.get("phone") or tags.get("contact:phone") or "",
-                address=" ".join(x for x in (tags.get("addr:housenumber"),
-                                             tags.get("addr:street")) if x),
-                location=city or query.location,
-                category=tags.get("craft") or tags.get("shop") or tags.get("office") or "",
-                has_website=bool(site),
-                external_id=f"osm:{el.get('type')}/{el.get('id')}",
-                source_url=f"https://www.openstreetmap.org/{el.get('type')}/{el.get('id')}",
-                provider=self.key,
-            ))
-        return out
-
-
 class ScavioProvider(DiscoveryProvider):
     """Shared plumbing for the two Scavio adapters: one key, one credit price.
 
@@ -1314,98 +969,6 @@ class ScavioProvider(DiscoveryProvider):
         return len(items) < page_size
 
 
-class ScavioMaps(ScavioProvider):
-    """Google Maps listings, the source issue #28 asked for.
-
-    Every place Google Maps shows for a search around a point, with phone,
-    website, category, rating and review count. Businesses with no website
-    are kept, like the other listings providers.
-    """
-
-    key = "scavio_maps"
-    needs_coordinates = True
-    label = "Scavio Google Maps"
-    kind = "listings"
-    blurb = ("Google Maps results around each city: phone, website, category, "
-             "rating and review count for every place. Up to 120 businesses "
-             "per search.")
-    cost_note = "1 credit per page (up to 20 listings); estimates use $0.01/credit"
-    caveat = ("Google Maps does not say whether a listing is claimed, so the "
-              "unclaimed-listing signal stays empty. Same key as Scavio Google "
-              "Search.")
-
-    PAGE_SIZE = 20
-    MAX_PAGES = 6        # the API accepts start up to 100
-
-    def _page_count(self, query: DiscoveryQuery) -> int:
-        return max(1, min(self.MAX_PAGES, -(-query.limit // self.PAGE_SIZE)))
-
-    def estimate(self, queries):
-        return sum(self.CREDIT_PRICE * self._page_count(q) for q in queries)
-
-    @staticmethod
-    def map_center(coordinate: str) -> str:
-        """"39.7392,-104.9903,40" -> "@39.7392,-104.9903,10z".
-
-        Google Maps takes a center and a zoom, not a radius. A zoom-z view
-        spans roughly 40,000 km / 2^z, so a 40 km radius is zoom 10 (one
-        metro area) and 5 km is zoom 13.
-        """
-        parts = [p.strip() for p in coordinate.split(",")]
-        if len(parts) < 2 or not all(parts[:2]):
-            return ""
-        try:
-            lat, lng = float(parts[0]), float(parts[1])
-            if not (-90 <= lat <= 90 and -180 <= lng <= 180):
-                return ""
-        except ValueError:
-            return ""
-        try:
-            radius_km = float(parts[2]) if len(parts) > 2 and parts[2] else 40.0
-        except ValueError:
-            radius_km = 40.0
-        if not math.isfinite(radius_km) or radius_km <= 0:
-            radius_km = 40.0
-        zoom = round(math.log2(40000 / max(radius_km, 0.5)))
-        return f"@{parts[0]},{parts[1]},{max(3, min(zoom, 16))}z"
-
-    async def fetch(self, client, env, query):
-        # The map center picks the area, as it does in the Maps app. Without
-        # one the API falls back to a default city for the country, so the
-        # place name has to ride in the query instead.
-        center = self.map_center(query.coordinate) if query.coordinate else ""
-        body = {"query": query.term, "ll": center} if center else {"query": query.keyword()}
-
-        out = []
-        for _, item in await self._pages(
-                client, env, query, "/maps/search", body, "local_results",
-                self.PAGE_SIZE, self._page_count(query)):
-            name = item.get("title") or ""
-            if not name:
-                continue
-            site = item.get("website") or ""
-            place_id = item.get("place_id") or ""
-            out.append(Business(
-                name=name,
-                domain=normalize_domain(site),
-                website=site,
-                phone=item.get("phone") or "",
-                address=item.get("address") or "",
-                location=query.location,
-                category=item.get("type") or "",
-                rating=item.get("rating"),
-                review_count=item.get("reviews"),
-                has_website=bool(site),
-                # A Maps list position is not an organic rank, so rank stays
-                # None and no SERP_RANK is recorded for it.
-                external_id=f"gmaps:{place_id}" if place_id else "",
-                source_url=(f"https://www.google.com/maps/place/?q=place_id:{place_id}"
-                            if place_id else site),
-                provider=self.key,
-            ))
-        return out
-
-
 class ScavioSearch(ScavioProvider):
     """Google organic results with rank, from the same key as Scavio Maps."""
 
@@ -1460,20 +1023,29 @@ class ScavioSearch(ScavioProvider):
         return out
 
 
+# NOWEL RH (Q4 du 30/11/2026) : OpenStreetMap, DataForSEO Business Listings,
+# DataForSEO Google Maps et Scavio Maps sont retirés. Les adaptateurs de
+# recherche web restent dans le code ; un seul est actif : Serper, pour
+# trouver le site d'une entreprise connue par son SIREN (phase 5).
 PROVIDERS: dict[str, DiscoveryProvider] = {
     p.key: p for p in (
-        OpenStreetMap(),
         TinyFish(),
-        DataForSEOListings(),
         DataForSEOSerp(),
-        DataForSEOMaps(),
         Serper(),
-        ScavioMaps(),
         ScavioSearch(),
     )
 }
+ENABLED_PROVIDERS: tuple[str, ...] = ("serper",)
 
-DEFAULT_PROVIDER = "osm"
+
+def provider_disabled(provider_key: str) -> str:
+    """Pourquoi ``provider_key`` ne peut pas tourner (désactivé), ou ""."""
+    if provider_key in PROVIDERS and provider_key not in ENABLED_PROVIDERS:
+        return (f"{PROVIDERS[provider_key].label} is disabled in NOWEL RH; "
+                f"enabled: {', '.join(ENABLED_PROVIDERS)}.")
+    return ""
+
+DEFAULT_PROVIDER = "serper"
 
 
 NO_SEARCH_RESULTS = 40102
@@ -1743,8 +1315,6 @@ async def run_discovery(
                 if report.actual_cost > max_spend:
                     report.stopped = "budget reached"
                     break
-                if i and provider.key == "osm":
-                    await asyncio.sleep(OpenStreetMap.MIN_INTERVAL)
 
                 try:
                     report.queries_ran += 1
@@ -1960,6 +1530,7 @@ def provider_menu(env: dict | None = None) -> list[dict]:
             "env_keys": [k.upper() for k in p.env_keys],
             "configured": p.configured(env),
             "needs_key": bool(p.env_keys),
+            "enabled": p.key in ENABLED_PROVIDERS,
         }
         for p in PROVIDERS.values()
     ]

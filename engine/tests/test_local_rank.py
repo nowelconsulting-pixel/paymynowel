@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """City rank as a discovery signal — DataForSEO organic + local pack + Maps.
 
 Fixtures follow the response shapes documented at docs.dataforseo.com
@@ -169,16 +170,6 @@ async def test_task_errors_raise_but_no_results_is_empty():
 # ── Cost: Live mode, not the standard-queue price ──
 
 
-def test_estimates_use_live_pricing():
-    q30 = [D.DiscoveryQuery(term="roofer", location="Denver", depth=30)]
-    # Live organic: $0.002 per page of 10 → depth 30 is three pages.
-    assert D.estimate_cost("dataforseo_serp", q30) == pytest.approx(0.006)
-    # Live Maps: $0.002 per SERP of up to 100 results.
-    assert D.estimate_cost("dataforseo_maps", q30) == pytest.approx(0.002)
-    q150 = [D.DiscoveryQuery(term="roofer", location="Denver", depth=150)]
-    assert D.estimate_cost("dataforseo_maps", q150) == pytest.approx(0.004)
-
-
 def test_rank_cost_notes_match_live_pricing():
     serp = next(s for s in SIGNAL_CATALOG if s["code"] == "SERP_RANK")
     assert "0.006" in serp["cost_note"] and "0.0006" not in serp["cost_note"]
@@ -215,56 +206,6 @@ async def test_local_pack_is_parsed_and_ads_are_dropped():
 
 
 # ── Google Maps ──
-
-
-@pytest.mark.asyncio
-async def test_maps_adapter():
-    provider = D.PROVIDERS["dataforseo_maps"]
-    seen, out = await _capture(provider, D.DiscoveryQuery(
-        term="roofer", location="Denver, CO", coordinate="39.7392,-104.9903,40"),
-        payload=MAPS)
-    assert seen["url"].endswith("/serp/google/maps/live/advanced")
-    assert seen["body"]["location_coordinate"] == "39.7392,-104.9903,12z"
-    assert seen["body"]["keyword"] == "roofer Denver, CO"
-    assert provider.last_cost == pytest.approx(0.002)
-
-    assert [b.name for b in out] == ["Kettleman Roofing", "Bob's Roof Fix"]
-    kettleman, bob = out
-    assert kettleman.maps_rank == 1 and kettleman.rank is None
-    # Keyed on cid, the one id the local pack also carries; place_id is kept
-    # as an alias so rows stored by it still resolve.
-    assert kettleman.external_id == "dataforseo:cid:222"
-    assert "dataforseo:ChIJkettle" in kettleman.alt_ids
-    assert kettleman.category == "Roofing contractor"
-    assert kettleman.is_claimed is True and kettleman.has_website is True
-
-    assert bob.maps_rank == 7 and bob.domain == ""
-    assert bob.identity() == "dataforseo:cid:333"
-    assert bob.has_website is False and bob.is_claimed is False
-    assert bob.location == "Aurora, CO"
-
-
-@pytest.mark.asyncio
-async def test_maps_without_coordinates_uses_location_name():
-    seen, _ = await _capture(D.PROVIDERS["dataforseo_maps"], D.DiscoveryQuery(
-        term="roofer", location="Denver, CO"), payload=MAPS)
-    assert seen["body"]["location_name"] == "Denver,Colorado,United States"
-
-
-@pytest.mark.asyncio
-async def test_rank_providers_are_geocoded_before_the_run(state, monkeypatch):
-    calls = []
-
-    async def geocode(state, city, radius_km=40, client=None):
-        calls.append(city)
-        return "39.7392,-104.9903,40"
-
-    monkeypatch.setattr(D, "geocode_city", geocode)
-    for key in ("dataforseo_serp", "dataforseo_maps"):
-        q = [D.DiscoveryQuery(term="roofer", location="Denver, CO")]
-        await D.run_discovery(state, load_config(), key, q, dry_run=True)
-        assert q[0].coordinate == "39.7392,-104.9903,40"
-    assert calls == ["Denver, CO", "Denver, CO"]
 
 
 # ── Keyword variants ──
@@ -347,19 +288,6 @@ async def test_each_keyword_gets_its_own_rank_and_duplicates_keep_the_best(state
     # One FOUND_IN_SERP per business per run, not per keyword.
     found = await state.get_observations(company_id=company.id, signal_code="FOUND_IN_SERP")
     assert len(found) == 1
-
-
-@pytest.mark.asyncio
-async def test_maps_run_records_maps_rank_and_no_website(state, monkeypatch):
-    _install(monkeypatch, lambda r: httpx.Response(200, json=MAPS))
-    await D.run_discovery(state, load_config(), "dataforseo_maps", [
-        D.DiscoveryQuery(term="roofer", location="Denver, CO")], max_spend=1.0)
-    bob = await state.get_company_by_external_id("dataforseo:cid:333")
-    codes = {r["signal_code"]: r for r in await state.get_observations(company_id=bob.id)}
-    assert codes["MAPS_RANK"]["value_num"] == 7
-    assert codes["MAPS_RANK"]["value_text"] == "roofer Denver, CO"
-    assert "NO_WEBSITE" in codes and "UNCLAIMED_LISTING" in codes
-    assert bob.industry == "Roofer"
 
 
 # ── Cohort: a numeric range ──
@@ -545,34 +473,6 @@ async def test_a_business_ranked_earlier_in_the_run_is_not_marked_gone(state, mo
     The run's best rank stands."""
     await _run(state, monkeypatch, [[_organic(14)], [_organic(3, domain="northvaleroofing.com")]])
     assert await _in_range(state) == 1
-
-
-@pytest.mark.parametrize("order", ["pack_first", "maps_first"])
-@pytest.mark.asyncio
-async def test_pack_and_maps_resolve_to_one_websiteless_company(state, monkeypatch, order):
-    pack = _envelope([_pack(3, cid="333", domain=None) | {"title": "Bob's Roof Fix"}])
-    maps = MAPS
-    first, second = (pack, maps) if order == "pack_first" else (maps, pack)
-    for payload, key in ((first, "dataforseo_serp" if first is pack else "dataforseo_maps"),
-                         (second, "dataforseo_serp" if second is pack else "dataforseo_maps")):
-        _install(monkeypatch, lambda r, p=payload: httpx.Response(200, json=p))
-        report = await D.run_discovery(state, load_config(), key, [
-            D.DiscoveryQuery(term="roofer", location="Denver, CO")], max_spend=1.0)
-        assert report.errors == [], report.errors
-    import sqlite3
-    from contextlib import closing
-    with closing(sqlite3.connect(state.db_path)) as db:
-        names = [r[0] for r in db.execute("SELECT name FROM companies")]
-    assert names.count("Bob's Roof Fix") == 1, names
-
-
-@pytest.mark.asyncio
-async def test_a_place_id_keyed_company_is_found_by_its_alias(state, monkeypatch):
-    """Rows stored before this change were keyed by place_id."""
-    await state.add_company(Company(name="Bob's Roof Fix", external_id="dataforseo:ChIJbob"))
-    report = await _run(state, monkeypatch, [MAPS["tasks"][0]["result"][0]["items"]],
-                        provider="dataforseo_maps")
-    assert report.known_companies == 1 and report.new_companies == 1
 
 
 @pytest.mark.asyncio

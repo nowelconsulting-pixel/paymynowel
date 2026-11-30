@@ -397,7 +397,7 @@ async def get_setup_status():
         "done": bool(finding) or paid_finding,
         "required": False,
         "shown": True,
-        "help": ("Sellbird finds both for free: businesses from OpenStreetMap, people from each "
+        "help": ("Sellbird finds businesses through Serper (the only enabled source), people from each "
                  "company's own site. When the free list runs thin, these are the ones we recommend."),
     })
 
@@ -3553,7 +3553,7 @@ async def start_discovery(request: Request):
         return JSONResponse({"success": False, "message": "a run is already going"},
                             status_code=409)
     try:
-        from sellbird.collectors.discover import PROVIDERS
+        from sellbird.collectors.discover import PROVIDERS, provider_disabled
         from sellbird.config import load_config
         from sellbird.pipeline import run_prospecting
 
@@ -3562,6 +3562,9 @@ async def start_discovery(request: Request):
         if provider not in PROVIDERS:
             return JSONResponse({"success": False,
                                  "message": f"unknown provider {provider!r}"},
+                                status_code=400)
+        if provider_disabled(provider):
+            return JSONResponse({"success": False, "message": provider_disabled(provider)},
                                 status_code=400)
 
         config = load_config()
