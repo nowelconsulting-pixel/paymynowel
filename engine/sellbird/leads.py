@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Leads that come to you: someone filled in a form, or your agent heard
 about one somewhere and added it.
 
@@ -25,7 +26,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from sellbird import consent, deals
+from sellbird import deals
+from sellbird.phones import normalise_phone
 from sellbird.models.conversation import Conversation, Message
 from sellbird.models.prospect import Prospect
 
@@ -76,7 +78,7 @@ async def add_lead(state, config=None, *, email: str = "", phone: str = "", name
     name, company, title = _clean(name, 120), _clean(company), _clean(title)
     message = str(message or "").strip()[:MAX_MESSAGE]
     country = getattr(getattr(config, "texting", None), "default_country_code", "1")
-    number = consent.normalise_phone(phone, country)
+    number = normalise_phone(phone, country)
     source = clean_source(source)
     via = via if via in VIAS else "you"
     if email and not _EMAIL_RE.match(email):

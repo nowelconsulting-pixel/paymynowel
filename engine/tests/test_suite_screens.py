@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Email records, opt-outs and bounces, limits, your agent, one person, and import.
 
 No test here touches DNS or a mail verifier: lookups are replaced with canned answers."""
@@ -136,7 +137,7 @@ def test_limits_show_the_stop_button_state_and_every_limit(client):  # noqa: F81
     data = client.get("/api/limits").json()
     assert data["paused"] == "" and data["mode"] in ("approval", "autopilot")
     for key in ("max_daily_sends", "per_inbox_daily_cap", "max_bounce_rate", "quiet_hours",
-                "sequence_length", "follow_ups", "send_to_risky", "texting"):
+                "sequence_length", "follow_ups", "send_to_risky"):
         assert key in data, key
     client.post("/api/sending/pause")
     assert client.get("/api/limits").json()["paused"]
@@ -216,8 +217,6 @@ def test_one_persons_page_has_the_deal_and_everything_that_happened(client):  # 
                          "VALUES ('o1', ?, 1, 'Your roof', 'Hello Avery', 'sent', '2026-03-01T10:00:00')", (pid,))
     _sql(client.db_path, "INSERT INTO conversations (id, prospect_id, thread_json) VALUES ('c1', ?, ?)",
          (pid, '[{"sender": "prospect", "content": "Tell me more", "timestamp": "2026-03-02T09:00:00"}]'))
-    run(state.add_consent(phone="+13035550119", channel="sms", status="granted", prospect_id=pid,
-                          source="form", evidence="Ticked the box"))
     run(state.set_stage(pid, "proposal", by="you", reason="sent the quote", manual=True))
     run(state.add_suppression("address", "avery@example.com", "opted_out", source="handler"))
 
@@ -229,9 +228,8 @@ def test_one_persons_page_has_the_deal_and_everything_that_happened(client):  # 
     assert data["person"]["deal_value"] == 4500 and data["person"]["deal_notes"] == "Wants metal"
     assert [e["subject"] for e in data["emails"]] == ["Your roof"]
     assert data["conversations"][0]["thread"][0]["content"] == "Tell me more"
-    assert data["consents"][0]["status"] == "granted" and data["consents"][0]["evidence"] == "Ticked the box"
     assert data["stage_events"][-1]["to_stage"] == "proposal"
-    assert data["suppressed"] == "opted_out" and data["phone_blocked"] == ""
+    assert data["suppressed"] == "opted_out"
 
 
 def test_a_deal_refuses_nonsense_and_nobody(client):  # noqa: F811

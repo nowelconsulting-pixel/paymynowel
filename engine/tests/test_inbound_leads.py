@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Leads that came to you: the lead_add route and tool, form notification
 emails read from the inbox, and the first answer that waits for approval.
 
@@ -202,8 +203,6 @@ async def test_a_form_email_becomes_a_lead_with_a_drafted_answer_that_waits(stat
     assert lead["answer_status"] == "pending_review" and lead["status"] == "answered"
     waiting = await state.get_outbox(status="pending_review")
     assert [w["to_email"] for w in waiting] == ["dana@example.com"]
-    # A box ticked on a form records no consent to texts.
-    assert await state.get_consents() == []
     # The same email read again makes nothing new.
     await _form_handler(state, [msg])._run_native()
     assert len(await state.get_leads()) == 1 and len(await state.get_outbox(status="pending_review")) == 1

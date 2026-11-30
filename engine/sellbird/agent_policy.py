@@ -60,10 +60,7 @@ AGENT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", r"/api/stat/[^/]+"),
     ("GET", r"/api/pipeline"),
     ("GET", r"/api/events"),
-    ("GET", r"/api/texting"),
     ("POST", r"/api/texts"),            # a draft; only you approve it
-    ("POST", r"/api/consent/check"),    # asks the gate, sends nothing
-    ("POST", r"/api/phone-blocks"),     # can only stop contact
     ("GET", r"/api/prospects/[^/]+/stage"),
     ("POST", r"/api/prospects/[^/]+/stage"),    # where a person stands; sends nothing
     ("POST", r"/api/prospects/[^/]+/meeting"),  # a booking only ever stops follow-ups
@@ -129,10 +126,7 @@ ROUTE_WORDS: tuple[tuple[str, str], ...] = (
     (r"/api/stat/[^/]+", "Read one number over time"),
     (r"/api/pipeline", "Read the pipeline"),
     (r"/api/events", "Read events"),
-    (r"/api/texting", "Read texts and consent"),
     (r"/api/texts", "Draft a text for you to approve"),
-    (r"/api/consent/check", "Ask whether someone may be called or texted"),
-    (r"/api/phone-blocks", "Add a number to do-not-contact"),
     (r"/api/prospects/[^/]+/stage", "Move a person's stage"),
     (r"/api/prospects/[^/]+/meeting", "Record a booked meeting"),
     (r"/api/prospects/[^/]+/deal", "Change a deal's value, next step or notes"),
