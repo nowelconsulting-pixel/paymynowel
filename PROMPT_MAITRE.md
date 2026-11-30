@@ -95,7 +95,7 @@ Navigateur ─ Cockpit NOWEL RH (HTML/CSS/JS, pile du socle)
 Supabase ─── Postgres (seule base), Auth, Realtime, Storage, Vault
               ▲  connexion Postgres de service (secret serveur)
               │
-Moteur NOWEL RH (Python, issu de Sellbird) ─ conteneur Docker sur un serveur
+Moteur NOWEL RH (Python, issu de Sellbird) ─ cycle unique (GitHub Actions) ou boucle (conteneur)
    • boucle autonome (cycle de 15 min, priorités calculées par du code)
    • agents (setter) • connecteurs • contrôle avant envoi • envoi
    • petite API d'actions (FastAPI) authentifiée par jeton Supabase
@@ -113,6 +113,7 @@ Principes :
 - **Les agents sont remplaçables** : chaque agent a une entrée et une sortie définies, écrit ses résultats en base avec leur source et leur certitude, et ne parle jamais directement à un autre agent. Ajouter ou modifier un agent ne touche pas les autres.
 - **Le moteur tourne en continu** sur un serveur (le conteneur Docker de Sellbird sert de base). Les Edge Functions Supabase ne conviennent pas à une boucle Python longue ; elles peuvent servir à de petites actions si c'est plus simple que l'API d'actions, à justifier.
 - **Un seul moteur actif à la fois** : remplace le fichier PID de Sellbird par un verrou Postgres (`pg_try_advisory_lock`).
+- **Hébergement (décision du 30/11/2026, `docs/nowel-rh/A-decisions-arbitrages.md`)** : le cockpit est hébergé sur **Netlify**. Le moteur fonctionne en **deux modes** : (a) **cycle unique** — une commande exécute un cycle complet puis s'arrête ; déclenchée par GitHub Actions, planifiée toutes les heures en journée (mode du pilote, gratuit) ; (b) **boucle continue** en conteneur, pour plus tard. Le verrou consultatif Postgres empêche deux cycles simultanés dans les deux modes ; un cycle ne laisse jamais une tâche à moitié faite (reprise au cycle suivant).
 
 ### 6.2 Supabase comme base unique : approche imposée
 
@@ -301,7 +302,7 @@ Chaque phase : objectifs, livrables, tests, **critères d'acceptation vérifiabl
 
 ### Phase 10 — Mise en service (≈ 2 semaines)
 
-- Conteneur du moteur sur un serveur, secrets configurés, boîte d'envoi sur domaine dédié préchauffé (SPF, DKIM, DMARC vérifiés par l'outil de délivrabilité existant), plafonds bas, sauvegardes Supabase vérifiées, procédure d'arrêt d'urgence (pause globale des envois).
+- Moteur en **mode cycle unique déclenché par GitHub Actions** (toutes les heures en journée ; la boucle continue en conteneur viendra plus tard, § 6.1), cockpit sur **Netlify**, secrets configurés (secrets GitHub Actions et variables Netlify ; jetons OAuth dans Supabase Vault), premiers appels réels au modèle avec le budget de 20 € par mois et les plafonds de l'écran Budget, service de préchauffage choisi, boîte d'envoi sur domaine dédié préchauffé (SPF, DKIM, DMARC vérifiés par l'outil de délivrabilité existant), plafonds bas, sauvegardes Supabase vérifiées, procédure d'arrêt d'urgence (pause globale des envois).
 - **Acceptation** : contrôle de délivrabilité « prêt » ; premiers envois réels validés un à un par Florian ; script d'intégrité au vert après une semaine ; procédure d'arrêt testée.
 
 ---
