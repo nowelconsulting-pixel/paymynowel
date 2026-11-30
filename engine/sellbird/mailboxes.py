@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Several sending inboxes (seam S6).
 
 The main mailbox is the one `channels.email.provider` configures, exactly as
@@ -410,11 +411,9 @@ def check_provider_allows_inboxes(config) -> None:
     provider = (getattr(config.channels.email, "provider", "") or "").strip().lower()
     if provider in NATIVE_PROVIDERS:
         return
-    name = "Instantly" if provider == "instantly" else (provider or "not set")
     raise ConnectRefused(
-        f"Your sending provider is {name}. Instantly installs send through Instantly "
-        "only. Set channels.email.provider to gmail, microsoft or smtp before "
-        "connecting inboxes.")
+        f"Your sending provider is {provider or 'not set'}. Set channels.email.provider "
+        "to gmail, microsoft or smtp before connecting inboxes.")
 
 
 async def _check_address(store: MailboxStore, config, address: str) -> tuple[str, str]:

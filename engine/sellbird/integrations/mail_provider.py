@@ -1,4 +1,5 @@
-"""Mail provider abstraction — Sellbird owns its sending, Instantly optional.
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
+"""Mail provider abstraction — the engine owns its sending.
 
 A MailProvider gives Sellbird full inbox control: send, read replies,
 thread. Two native providers ship:
@@ -11,8 +12,7 @@ thread. Two native providers ship:
 - ``smtp``   — any mailbox that speaks SMTP + IMAP (AgentMail, Fastmail,
   a Workspace app-mailbox, self-hosted). Configuration via .env.
 
-``instantly`` remains supported through the legacy Sender/Handler path —
-it isn't a MailProvider because Instantly owns sequencing/sending itself.
+NOWEL RH : Instantly est retiré (inventaire n° 24).
 """
 
 import logging
@@ -222,7 +222,7 @@ class MailProvider(ABC):
 
 
 def get_mail_provider(config, env) -> MailProvider | None:
-    """Build the configured native provider, or None for instantly/unknown."""
+    """Build the configured native provider, or None for an unknown one."""
     provider = (config.channels.email.provider or "").strip().lower()
     if provider == "gmail":
         from sellbird.integrations.gmail import GmailProvider

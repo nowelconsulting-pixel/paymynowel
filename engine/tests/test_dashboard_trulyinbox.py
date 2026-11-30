@@ -72,8 +72,3 @@ def test_connect_without_a_sending_address_is_refused(client, monkeypatch):
     r = client.post("/api/trulyinbox/connect", json={"key": "ti_ws_abc"})
     assert r.status_code == 400 and "sends from" in r.json()["message"] and not written
 
-
-def test_the_step_is_optional_on_instantly(client, monkeypatch):
-    monkeypatch.setattr(dash, "_current_provider", lambda: "instantly")
-    step = _step(client)
-    assert not step["required"] and step["link"] == ti.SIGNUP_URL

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for configuration loading."""
 
 import tempfile
@@ -44,7 +45,6 @@ def test_config_from_dict():
 def test_env_config_defaults():
     """EnvConfig has sensible defaults when env vars are unset."""
     env = EnvConfig()
-    assert env.instantly_api_key == ""
     assert env.serper_api_key == ""
     assert env.tinyfish_api_key == ""
 

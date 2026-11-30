@@ -13,7 +13,7 @@ from sellbird.brain import Brain
 from sellbird.extensions import run_tick_steps
 from sellbird.sending_mode import sync_sending_mode
 from sellbird.config import (
-    ConfigError, load_config, load_env, SellbirdConfig, legacy_sending_held, sending_notice,
+    ConfigError, load_config, load_env, SellbirdConfig,
     compliance_notice, send_window_of,
 )
 from sellbird.integrations.mail_provider import NATIVE_PROVIDERS
@@ -180,14 +180,11 @@ async def decide_next_action(
 
     # Drafts that can't deploy must not win the cycle: choosing send_campaign
     # for them every cycle would starve the writer and scout forever. That's
-    # held Instantly drafts, any draft with the email channel off (the
-    # list-building setup), and native drafts while the kill switch is set
-    # (the Sender stages nothing until sending resumes).
+    # any draft with the email channel off (the list-building setup), and
+    # drafts while the kill switch is set (the Sender stages nothing until
+    # sending resumes).
     email = getattr(getattr(config, "channels", None), "email", None)
-    native_paused = (summary.get("sending_paused")
-                     and getattr(email, "provider", "") != "instantly")
-    held = (legacy_sending_held(config) or native_paused
-            or not getattr(email, "enabled", True))
+    held = bool(summary.get("sending_paused")) or not getattr(email, "enabled", True)
     deployable = 0 if held else draft_campaigns
 
     if deployable > 0:
@@ -297,7 +294,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
         + (f" ({brain.model})" if brain.model else "")
         + ". Change brain.provider in sellbird.yaml to switch."
     )
-    for notice in (sending_notice(config), compliance_notice(config)):
+    for notice in (compliance_notice(config),):
         if notice:
             logger.warning("=" * 60)
             logger.warning(notice)

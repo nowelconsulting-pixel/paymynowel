@@ -1622,7 +1622,6 @@ async function loadSettings() {
   savedPh('smtp-pass', data.smtp_password_set, 'Enter password / app password');
   savedPh('imap-pass', data.imap_password_set, 'Same as SMTP password');
   document.getElementById('imap-same-pass').checked = !data.imap_password_set;
-  savedPh('instantly-key', data.instantly_api_key_set, 'Enter your Instantly API key');
   savedPh('reoon-key', data.reoon_api_key_set, '600 free/mo, reoon.com/email-verifier');
   savedPh('zerobounce-key', data.zerobounce_api_key_set, '100 free/mo, best for M365/Workspace catch-alls');
   savedPh('hunter-key', data.hunter_api_key_set, '50 free/mo + email-pattern lookup');
@@ -1707,12 +1706,6 @@ async function saveEnv(payload, okMsg) {
 }
 
 // Secrets are only sent when typed: an empty box means "keep the saved one".
-function saveInstantly() {
-  const key = document.getElementById('instantly-key').value.trim();
-  if (!key) { showToast('Enter a new key first. The saved one is kept.', 'error'); return; }
-  saveEnv({INSTANTLY_API_KEY: key}, 'Instantly API key saved.');
-}
-
 function saveLinkedIn() {
   const payload = {LINKEDIN_EMAIL: document.getElementById('linkedin-email').value.trim()};
   const pass = document.getElementById('linkedin-password').value;
@@ -1725,21 +1718,6 @@ function saveCloudflare() {
   const token = document.getElementById('cf-api-token').value.trim();
   if (token) payload.CLOUDFLARE_API_TOKEN = token;
   saveEnv(payload, 'Cloudflare credentials saved.');
-}
-
-async function testInstantly() {
-  const key = document.getElementById('instantly-key').value.trim();
-  const el = document.getElementById('instantly-test-result');
-  el.innerHTML = '<div class="test-result pending">Testing&hellip;</div>';
-  const data = await api('/api/settings/test-instantly', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({api_key: key})
-  });
-  if (!data) {
-    el.innerHTML = '<div class="test-result error">Could not reach the dashboard server.</div>';
-    return;
-  }
-  el.innerHTML = '<div class="test-result ' + (data.success ? 'success' : 'error') + '">' + escHtml(failMsg(data, '')) + '</div>';
 }
 
 // ── Controls ──

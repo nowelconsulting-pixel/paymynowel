@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 persona:
   name: "Alex"
   company: "Your Company"
@@ -47,9 +48,9 @@ icp:
 channels:
   email:
     enabled: true
-    provider: "gmail"          # gmail (recommended) | microsoft | smtp | instantly
+    provider: "gmail"          # gmail | microsoft | smtp (NOWEL RH : Instantly retiré)
     max_daily_sends: 50
-    require_approval: true      # native: review in Outbox; Instantly: sending held
+    require_approval: true      # native: review each email in the Outbox
     # link_domains: ["mainsite.com"]   # your own sites besides the sending
     #                                  # domain and booking link; on autopilot,
     #                                  # an email linking elsewhere waits for you
@@ -62,7 +63,7 @@ channels:
     # New sending domain? Set start_date to the day your warmup service went
     # on: no cold email for min_days, then the cold cap climbs from
     # start_sends by daily_increase a day up to max_daily_sends. Replies are
-    # never held. Gmail/Microsoft/SMTP only (Instantly has its own warmup).
+    # never held.
     # Check readiness any time with `sellbird warmup`.
     # We recommend TrulyInbox for warmup: https://trulyinbox.com/?via=sellbird
     # Connect it (`sellbird trulyinbox connect`) and `sellbird warmup` reads

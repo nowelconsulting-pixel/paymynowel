@@ -189,20 +189,6 @@ def _ask_brain_config() -> BrainConfig:
             print("    (that doesn't look like a model name — try again or leave blank)")
 
 
-async def _test_instantly(api_key: str) -> bool:
-    """Test the Instantly API key."""
-    import httpx
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.get(
-                "https://api.instantly.ai/api/v2/accounts",
-                headers={"Authorization": f"Bearer {api_key}"},
-            )
-            return resp.status_code == 200
-    except Exception:
-        return False
-
-
 class SetupWizard:
     def __init__(self):
         self.env_vars: dict[str, str] = {}
@@ -237,7 +223,7 @@ class SetupWizard:
         await self._check_prerequisites()
 
         # Step 2: Connect email platform
-        _print_step(2, total_steps, "Email Platform (Instantly)")
+        _print_step(2, total_steps, "Email Platform")
         await self._setup_email_platform()
 
         # Step 3: LinkedIn (optional)
@@ -322,31 +308,11 @@ class SetupWizard:
         _print_sellbird("Prerequisites look good. Let's keep going.")
 
     async def _setup_email_platform(self):
-        """Configure Instantly API."""
-        _print_sellbird("I need a cold email platform to send campaigns through.")
-        _print_sellbird("Right now I support Instantly (recommended) and Woodpecker.")
-
-        has_instantly = _ask_yes_no("Do you have an Instantly account?")
-
-        if has_instantly:
-            api_key = _ask("Instantly API key (from Settings → Integrations; input hidden)", secret=True)
-            self.env_vars["INSTANTLY_API_KEY"] = api_key
-
-            # Test the key
-            print("\n  Testing API key...", end=" ", flush=True)
-            if await _test_instantly(api_key):
-                print("✓ Connected")
-                _print_sellbird("Perfect. I can send campaigns through Instantly now.")
-            else:
-                print("✗ Failed")
-                _print_sellbird("Couldn't connect. The key might be wrong, or you might")
-                _print_sellbird("need the Growth plan for API access. I'll save it anyway —")
-                _print_sellbird("you can fix it later in .env.")
-        else:
-            _print_sellbird("No problem. You'll need one eventually to send emails.")
-            _print_sellbird("Sign up at https://instantly.ai (Growth plan for API access).")
-            _print_sellbird("Add your API key to .env later as INSTANTLY_API_KEY.")
-            self.env_vars["INSTANTLY_API_KEY"] = ""
+        """NOWEL RH : l'envoi passe par une boîte connectée (gmail, microsoft ou
+        smtp, réglage channels.email.provider). Instantly est retiré
+        (inventaire n° 24) ; la boîte se connecte depuis l'administration."""
+        _print_sellbird("Sending goes through a connected mailbox: Gmail, Microsoft 365 or SMTP.")
+        _print_sellbird("Set channels.email.provider in sellbird.yaml (gmail by default).")
 
     def _setup_linkedin(self):
         """Configure LinkedIn credentials."""
@@ -537,7 +503,7 @@ class SetupWizard:
             "channels": {
                 "email": {
                     "enabled": True,
-                    "provider": "instantly",
+                    "provider": "gmail",
                     "max_daily_sends": 50,
                 },
                 "linkedin": {
@@ -851,7 +817,6 @@ class SetupWizard:
         # Show what's configured
         checks = {
             "Claude Code CLI": _check_claude_cli(),
-            "Instantly API": bool(self.env_vars.get("INSTANTLY_API_KEY")),
             "LinkedIn": bool(self.env_vars.get("LINKEDIN_EMAIL")),
             "Cloudflare Crawl": bool(self.env_vars.get("CLOUDFLARE_ACCOUNT_ID")),
             "Product trained": _product_configured(),
@@ -883,8 +848,8 @@ class SetupWizard:
   Before you send a single email:
     1. Use a dedicated sending domain (not your main domain) with
        SPF, DKIM, and DMARC configured.
-    2. Warm it up 2-4 weeks before real volume (Instantly has warmup).
-    3. Make sure your Instantly campaigns include an unsubscribe
+    2. Warm it up 2-4 weeks before real volume.
+    3. Make sure your emails include an unsubscribe
        option and your physical mailing address (CAN-SPAM).
     See docs/deliverability.md.
 """)

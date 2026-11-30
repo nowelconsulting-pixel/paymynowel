@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Send windows in the recipient's own time zone (#53): working out each
 recipient's zone, the window maths (DST, weekends, windows that cross UTC
 midnight), staging and draining through the outbox, Precleared's country
@@ -446,7 +447,6 @@ def test_which_configs_send_through_quiet_hours():
     assert sends_through_quiet_hours(cfg(send_window={}))
     assert not sends_through_quiet_hours(cfg())
     assert not sends_through_quiet_hours(cfg(send_window={"recipient_timezone": False}))
-    assert not sends_through_quiet_hours(cfg(send_window={}, provider="instantly"))
     assert not sends_through_quiet_hours(cfg(send_window={}, enabled=False))
 
 

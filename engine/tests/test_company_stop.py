@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """A reply from anyone at a company stops the sequence to everyone there.
 
 Stop-on-reply used to be per person: the owner wrote back "not interested"
@@ -225,16 +226,3 @@ async def test_the_writer_skips_and_doesn_t_count_people_whose_company_answered(
     await state.stop_company(ann)
     assert await state.count_writable_prospects() == 0
 
-
-@pytest.mark.asyncio
-async def test_instantly_campaigns_stop_for_the_whole_company():
-    from sellbird.integrations.instantly import InstantlyClient
-    client = InstantlyClient.__new__(InstantlyClient)
-    sent = {}
-
-    async def fake_request(method, path, body=None, **kw):
-        sent.update(body or {})
-        return {"id": "c1"}
-    client._request = fake_request
-    await client.create_campaign("x")
-    assert sent["stop_for_company"] is True

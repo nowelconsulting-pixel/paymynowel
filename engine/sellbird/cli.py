@@ -247,11 +247,11 @@ def cmd_status(args):
         print(f"  Open conversations:   {summary['open_conversations']}")
         by_provider = summary.get("usage_today_by_provider", {})
         print(f"  Claude calls today:   {by_provider.get('claude', summary['usage_today'])}")
-        from sellbird.config import compliance_notice, load_config, sending_notice
+        from sellbird.config import compliance_notice, load_config
         loaded = None
         try:
             loaded = load_config()
-            notice = sending_notice(loaded)
+            notice = ""  # NOWEL RH : envoi « retenu » propre à Instantly, retiré
             address_notice = compliance_notice(loaded)
         except Exception:
             # Status must still print when sellbird.yaml is broken; that's

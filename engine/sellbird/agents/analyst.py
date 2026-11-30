@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Analyst — tracks performance and identifies what's working."""
 
 import json
@@ -173,7 +174,7 @@ class Analyst:
         if total_queued > 0 and total_contacted == 0:
             insights.append(
                 f"BLOCKED: {total_queued} prospects are queued but nothing has been sent. "
-                "Check the Instantly API key and Sender logs — campaigns may be failing to deploy."
+                "Check the mailbox connection and Sender logs — emails may be failing to send."
             )
         if total_new < 10 and total_queued == 0:
             insights.append(

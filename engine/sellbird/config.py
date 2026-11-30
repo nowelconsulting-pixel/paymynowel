@@ -257,10 +257,10 @@ class SignatureConfig(BaseModel):
 
 class EmailChannelConfig(BaseModel):
     enabled: bool = True
-    # "instantly" (legacy), "gmail" (Gmail/Workspace via API — recommended),
-    # "microsoft" (Microsoft 365 / Outlook via Graph), or "smtp" (any
-    # SMTP+IMAP mailbox: AgentMail, Fastmail, ...)
-    provider: str = "instantly"
+    # "gmail" (Gmail/Workspace via API), "microsoft" (Microsoft 365 / Outlook
+    # via Graph), or "smtp" (any SMTP+IMAP mailbox). NOWEL RH : Instantly
+    # retiré (inventaire n° 24) ; "gmail" par défaut.
+    provider: str = "gmail"
     max_daily_sends: int = 50
     # Each extra sending inbox's daily cold-email cap (sellbird inboxes),
     # under the warmup ramp from the day that inbox started warming. The
@@ -276,8 +276,7 @@ class EmailChannelConfig(BaseModel):
     # address, as before. Raising it keeps Claude calls (and sends) for the
     # prospects that match the ICP best.
     min_write_score: int = 0
-    # Native providers queue mail for approval. Instantly cannot use that
-    # outbox, so it holds campaigns and escalates replies while this is true.
+    # Native providers queue mail for approval.
     # Set false explicitly for full autopilot once you trust the output.
     require_approval: bool = True
     # Your own domains besides the sending address's and the booking link's
@@ -294,15 +293,22 @@ class EmailChannelConfig(BaseModel):
     # 3) are not prepared, so none can go out to someone who never answered;
     # a reply is still read and answered as usual. Gmail/Microsoft/SMTP only.
     follow_ups: bool = True
-    # New domain? Ramp cold email up slowly (see WarmupConfig). Native
-    # providers only: Instantly has its own warmup and per-account limits.
+    # New domain? Ramp cold email up slowly (see WarmupConfig).
     warmup: WarmupConfig = WarmupConfig()
     # Send cold email only in office hours, in each recipient's own time
-    # zone (see SendWindowConfig). None: no window, as before. Native
-    # providers only; Instantly schedules its own sends.
+    # zone (see SendWindowConfig). None: no window, as before.
     send_window: SendWindowConfig | None = None
     # A logo under every email (see SignatureConfig). Native providers only.
     signature: SignatureConfig = SignatureConfig()
+
+    @field_validator("provider", mode="before")
+    @classmethod
+    def _native_provider_only(cls, v) -> str:
+        """NOWEL RH : seuls gmail, microsoft et smtp (Instantly retiré, inventaire n° 24)."""
+        v = str(v or "gmail").strip().lower()
+        if v not in ("gmail", "microsoft", "smtp"):
+            raise ValueError(f"'{v}' is not a supported email provider. Use gmail, microsoft or smtp.")
+        return v
 
     @field_validator("warmup", mode="before")
     @classmethod
@@ -340,29 +346,6 @@ def cold_daily_cap(email_config, today: _date | None = None) -> int:
     if isinstance(warmup, WarmupConfig):
         return warmup.daily_cap(email_config.max_daily_sends, today)
     return email_config.max_daily_sends
-
-
-def legacy_sending_held(config) -> bool:
-    """True when Instantly is the provider and approval is required.
-
-    Instantly has no per-email approval queue, so with require_approval on
-    Sellbird holds campaign deployment and hands replies to a human.
-    """
-    email = getattr(getattr(config, "channels", None), "email", None)
-    return (getattr(email, "provider", "") == "instantly"
-            and bool(getattr(email, "require_approval", True)))
-
-
-def sending_notice(config) -> str:
-    """A plain-language warning when outbound sending is held by config, or ""."""
-    if not legacy_sending_held(config):
-        return ""
-    return (
-        "Instantly sending is held: channels.email.require_approval is true, and "
-        "Instantly has no approval queue. Campaigns stay as drafts and replies go to "
-        "a human (dashboard Activity tab). Set require_approval: false to let Instantly "
-        "send automatically, or switch to gmail, microsoft or smtp to approve each email."
-    )
 
 
 class LinkedInChannelConfig(BaseModel):
@@ -913,7 +896,6 @@ class SellbirdConfig(BaseModel):
 
 
 class EnvConfig(BaseModel):
-    instantly_api_key: str = ""
     # Discovery providers
     dataforseo_login: str = ""
     dataforseo_password: str = ""
@@ -1060,7 +1042,6 @@ def load_env() -> EnvConfig:
     """Load environment variables from .env file."""
     load_dotenv()
     env = EnvConfig(
-        instantly_api_key=os.getenv("INSTANTLY_API_KEY", "").strip(),
         dataforseo_login=os.getenv("DATAFORSEO_LOGIN", "").strip(),
         dataforseo_password=os.getenv("DATAFORSEO_PASSWORD", "").strip(),
         dataforseo_sandbox=os.getenv("DATAFORSEO_SANDBOX", "").strip(),
