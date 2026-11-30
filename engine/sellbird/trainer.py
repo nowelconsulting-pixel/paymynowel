@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Trainer — give Sellbird a URL and it learns everything about the product.
 
 Uses Cloudflare Browser Rendering /crawl API for deep site crawling.
@@ -328,8 +329,6 @@ def brain_section(brain_config: BrainConfig) -> dict:
     section = {"provider": brain_config.provider}
     if brain_config.model:
         section["model"] = brain_config.model
-    if brain_config.reasoning_effort:
-        section["reasoning_effort"] = brain_config.reasoning_effort
     return section
 
 

@@ -1325,15 +1325,11 @@ def _active_provider() -> str:
 
 
 def _quota_client_for(provider: str, model: str = ""):
-    """One cached quota reader per provider (and Codex model). Each reads
-    only its own subscription, so a Claude gauge is never shown as Codex or
-    vice versa, and Codex shows the bucket metering the configured model."""
-    key = (provider, model if provider == "codex" else "")
+    """One cached quota reader per provider (NOWEL RH : Claude seul, Codex
+    retiré, inventaire n° 3)."""
+    key = (provider, "")
     if key not in _quota_clients:
-        if provider == "codex":
-            from sellbird.codex import CodexClient, CodexQuotaClient
-            _quota_clients[key] = CodexQuotaClient(CodexClient(model=model))
-        elif provider == "claude":
+        if provider == "claude":
             from sellbird.integrations.quota import QuotaClient
             _quota_clients[key] = QuotaClient()
         else:
@@ -2108,7 +2104,7 @@ def _agent_name() -> str:
     from sellbird.config import load_config
     try:
         cfg = load_config(str(_resolve_config_file()))
-        return {"claude": "Claude", "codex": "Codex"}.get(cfg.brain.provider, "Your agent")
+        return {"claude": "Claude"}.get(cfg.brain.provider, "Your agent")
     except Exception:
         return "Your agent"
 

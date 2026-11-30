@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Gmail reads only what changed since the last check.
 
 The 7-day read (#62/#69) is complete but grows with the mailbox. Gmail's
@@ -234,7 +235,7 @@ async def test_an_unsubscribe_seen_only_in_history_stops_the_follow_up(monkeypat
     """The heartbeat, end to end: cycle 1 reads the week and confirms; cycle 2
     reads just the history, which carries an unsubscribe, and nothing sends."""
     import httpx
-    from tests.test_codex_e2e import Harness, _approved_item
+    from tests.heartbeat_harness import Harness, _approved_item
     from tests.test_gmail_send_outcomes import transport_provider
     harness = Harness(monkeypatch, tmp_path, provider="claude", model="")
     await harness.state.init_db()

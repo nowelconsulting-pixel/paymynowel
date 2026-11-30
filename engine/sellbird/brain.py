@@ -1,10 +1,9 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Brain — Sellbird's thinking engine.
 
-Runs on the operator's Claude subscription (Claude Code headless, the
-default) or, when ``brain.provider: codex`` is configured, their ChatGPT
-subscription through an isolated Codex runtime (see sellbird/codex.py). The
-provider is fixed per Brain; a failing provider never falls back to the
-other one.
+Runs on Claude (Claude Code headless). NOWEL RH : le fournisseur Codex a été
+retiré (inventaire n° 3) ; un mode clé d'API est prévu (PROMPT_MAITRE § 6.4),
+branché par le paramètre ``transport``.
 """
 
 import asyncio
@@ -40,21 +39,14 @@ _NON_RETRYABLE_PATTERNS = (
 )
 
 
-PROVIDER_LABELS = {"claude": "Claude", "codex": "Codex"}
+PROVIDER_LABELS = {"claude": "Claude"}
 
 # Settings key holding the brain's last health transition, for `sellbird
 # status` and the dashboard: {"provider", "status": "ok"|"paused", "reason",
 # "since", and for pauses "kind" (plus "until", epoch seconds, for usage limits)}.
 BRAIN_STATUS_KEY = "brain_status"
 
-# Codex failures that repeat on every call until the operator acts (login,
-# CLI version, model choice, an unsafe Codex config layer). After one, the
-# Brain stops starting runtimes until something changes.
-_PERSISTENT_CODEX_KINDS = {"setup", "auth", "isolation"}
-# Re-check a paused provider at least this often even if nothing changed
-# on disk (e.g. a managed config layer was fixed).
-PROVIDER_RECHECK_SECONDS = 1800
-# After Codex reports the plan's usage limit, stop calling it (and keep the
+# After the provider reports a usage limit, stop calling it (and keep the
 # budget gate closed) for this long.
 USAGE_LIMIT_PAUSE_SECONDS = 3600
 
@@ -98,7 +90,7 @@ def _read_knowledge(folder: str, name: str) -> str:
 
 class Brain:
     def __init__(self, state: StateManager, brain_config=None, transport=None):
-        """``transport``, when given, replaces the Claude and Codex CLIs: an
+        """``transport``, when given, replaces the Claude CLI: an
         ``async transport(prompt, *, agent, task, timeout, expect_json) -> str``
         that returns the model's text ("" on failure). It may carry a
         ``paused_reason`` attribute (str) to pause calls the way a usage limit
@@ -112,28 +104,19 @@ class Brain:
         self.config = brain_config or BrainConfig()
         self.provider = self.config.provider
         self.model = self.config.model
-        self.codex = None
         # Whether the last think_json got no reply at all (an outage, logout,
         # rate limit or timeout), as opposed to a reply that wasn't valid
         # JSON. Callers that count model failures must not count outages.
         self.last_reply_empty = False
-        # Codex health (unused for Claude, whose behaviour is unchanged).
+        # Provider health.
         self.unavailable = ""
         self._unavailable_at = 0.0
         self._unavailable_fingerprint = None
         self._usage_limited_until = 0.0
         self._usage_pause_recorded = False
-        self._status_synced = False
-        if self.provider == "codex":
-            from sellbird.codex import CodexClient, CodexQuotaClient
-            self.codex = CodexClient(
-                model=self.model, reasoning_effort=self.config.reasoning_effort
-            )
-            self.quota = CodexQuotaClient(self.codex)
-        else:
-            # Lazy import avoids a cycle (quota -> usage -> state).
-            from sellbird.integrations.quota import QuotaClient
-            self.quota = QuotaClient()
+        # Lazy import avoids a cycle (quota -> usage -> state).
+        from sellbird.integrations.quota import QuotaClient
+        self.quota = QuotaClient()
 
     @property
     def provider_label(self) -> str:
@@ -153,59 +136,9 @@ class Brain:
         return ""
 
     async def preflight(self) -> str:
-        """Can this Brain be used right now? Returns "" or the reason not.
-
-        Codex only (Claude keeps its existing behaviour): runs the adapter's
-        full pre-prompt check (CodexClient.preflight): CLI version, route and
-        lockdown attested with no login in the runtime, the native login read
-        only (expiry, renewal), then with the access-only copy the configured
-        model against the catalog, the ChatGPT account, and a started
-        tool-less thread. No turn, so no inference; nothing is written to the
-        native login. While paused, the check is repeated only when the login
-        file or the Codex executable changes, or every
-        PROVIDER_RECHECK_SECONDS, so a persistent problem doesn't start
-        runtimes every heartbeat.
-        """
-        if self.provider != "codex":
-            return await self._claude_preflight()
-        from sellbird.codex import CodexError
-
+        """Can this Brain be used right now? Returns "" or the reason not."""
         await self._expire_usage_pause()
-        if self.unavailable:
-            unchanged = self.codex.fingerprint() == self._unavailable_fingerprint
-            recent = time.monotonic() - self._unavailable_at < PROVIDER_RECHECK_SECONDS
-            if unchanged and recent:
-                return self.unavailable
-        try:
-            await self.codex.preflight()
-        except CodexError as e:
-            if e.kind in _PERSISTENT_CODEX_KINDS:
-                await self._mark_unavailable(e)
-                return self.unavailable
-            return str(e)  # transient: skip this cycle, check again next time
-        except Exception as e:
-            return f"Codex preflight failed unexpectedly ({type(e).__name__})."
-        if self.unavailable:
-            await self._mark_available()
-        elif not self._status_synced:
-            logger.info(
-                f"Codex ready: supported CLI, isolation verified, login and account "
-                f"valid, model {self.model or 'auto'} usable with no tools (no prompt sent).")
-            # A pause recorded before a restart must not outlive the problem.
-            self._status_synced = True
-            try:
-                stored = parse_brain_status(await self.state.get_setting(BRAIN_STATUS_KEY))
-            except Exception:
-                stored = {}
-            until = stored.get("until")
-            if (stored.get("status") == "paused" and stored.get("kind") == "usage_limit"
-                    and isinstance(until, (int, float)) and until > time.time()):
-                # Still inside a usage-limit pause recorded before a restart.
-                self._usage_limited_until = time.monotonic() + (until - time.time())
-                self._usage_pause_recorded = True
-            elif stored.get("status") == "paused":
-                await self._mark_available()
-        return ""
+        return await self._claude_preflight()
 
     async def _claude_preflight(self) -> str:
         """Claude: the installed CLI must support every isolation flag
@@ -223,8 +156,6 @@ class Brain:
         return ""
 
     def _fingerprint(self):
-        if self.provider == "codex":
-            return self.codex.fingerprint()
         from sellbird.claude_runtime import fingerprint
         return fingerprint()
 
@@ -294,11 +225,6 @@ class Brain:
         if self.transport is not None:
             return await self._think_transport(prompt, expect_json=expect_json,
                                                timeout=timeout, agent=agent, task=task)
-        if self.provider == "codex":
-            return await self._think_codex(
-                prompt, session_id=session_id, timeout=timeout,
-                max_retries=max_retries, agent=agent, task=task,
-            )
 
         from sellbird import claude_runtime
 
@@ -442,95 +368,6 @@ class Brain:
         )
         return ""
 
-    async def _think_codex(
-        self,
-        prompt: str,
-        session_id: str | None,
-        timeout: float,
-        max_retries: int,
-        agent: str,
-        task: str,
-    ) -> str:
-        """One isolated Codex turn per attempt (see sellbird/codex.py)."""
-        from sellbird.codex import CodexError
-
-        paused = self.paused_reason
-        if paused:
-            # Known not to work until the operator acts (or the limit
-            # resets): don't start a runtime per call.
-            logger.debug(f"Codex call skipped: {paused}")
-            return ""
-        logger.debug(f"Brain call via Codex (label={session_id})")
-        last_error = ""
-        for attempt in range(max_retries + 1):
-            if attempt > 0:
-                delay = RETRY_BASE_DELAY * (2 ** (attempt - 1))
-                logger.info(
-                    f"Retrying Codex call in {delay:.0f}s "
-                    f"(attempt {attempt + 1}/{max_retries + 1})..."
-                )
-                await asyncio.sleep(delay)
-            try:
-                result = await self.codex.run(
-                    prompt, timeout=timeout, skip_if=lambda: self.paused_reason)
-            except CodexError as e:
-                if e.kind == "paused":
-                    logger.debug(f"Codex call skipped: {e}")
-                    return ""
-                last_error = str(e)
-                if e.retryable:
-                    logger.warning(f"Codex call failed: {e}")
-                    continue
-                logger.error(f"Codex call failed: {e}")
-                if e.kind in _PERSISTENT_CODEX_KINDS:
-                    await self._mark_unavailable(e)
-                elif e.kind == "usage_limit":
-                    await self._start_usage_pause()
-                    invalidate = getattr(self.quota, "invalidate", None)
-                    if invalidate:
-                        invalidate()
-                return ""
-            except Exception as e:
-                # Not expected (the adapter reports failures as CodexError);
-                # log only the type, since messages could carry call details.
-                # CancelledError is not an Exception, so shutdown propagates.
-                logger.error(f"Codex call failed unexpectedly ({type(e).__name__}).")
-                return ""
-
-            try:
-                await self.state.increment_usage(provider="codex")
-            except Exception as e:
-                logger.warning(f"Failed to record usage counter: {e}")
-            try:
-                await self._record_codex_usage(result, agent=agent, task=task,
-                                               label=session_id or "")
-            except Exception as e:
-                logger.warning(f"Failed to record usage event: {e}")
-            return result.text
-
-        logger.error(
-            f"Codex call failed after {max_retries + 1} attempts. "
-            f"Last error: {last_error[:200]}"
-        )
-        return ""
-
-    async def _record_codex_usage(self, result, agent: str, task: str, label: str):
-        """One usage row per Codex call. ChatGPT plans aren't billed per
-        token, so cost is recorded as 0 rather than estimated."""
-        if not agent and label.startswith("sellbird-"):
-            agent = label[len("sellbird-"):].split("-")[0]
-        await self.state.record_usage_event(
-            agent=agent,
-            task=task or label,
-            session_id=result.thread_id,
-            model=result.model,
-            duration_ms=result.duration_ms,
-            num_turns=1,
-            source="codex_app_server",
-            provider="codex",
-            **result.usage,
-        )
-
     @staticmethod
     def _parse_result_payload(raw: str) -> tuple[str, dict | None]:
         """Split CLI JSON output into (response_text, result_payload).
@@ -667,14 +504,14 @@ class Brain:
         """Check whether Sellbird may spend more of the active subscription.
 
         Preferred signal: the account's REAL utilization windows (Claude's
-        `/usage` numbers, or Codex's ChatGPT-plan rate limits), compared
+        `/usage` numbers), compared
         against max_percent so Sellbird always leaves the remainder for the
         user's own interactive work. Fallback when those are unavailable:
         Sellbird's own call counter for this provider against max_daily_calls.
         """
         await self._expire_usage_pause()
         if time.monotonic() < self._usage_limited_until:
-            # Codex said the plan is out of usage: an unreadable quota must
+            # The provider said the plan is out of usage: an unreadable quota must
             # not be mistaken for room to spend.
             logger.info(f"{self.paused_reason}; waiting for it to reset.")
             return False

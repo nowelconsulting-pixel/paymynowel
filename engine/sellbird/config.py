@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Configuration loader for Sellbird. Reads sellbird.yaml + .env."""
 
 import logging
@@ -696,8 +697,7 @@ class UsageConfig(BaseModel):
         return v
 
 
-BRAIN_PROVIDERS = ("claude", "codex")
-CODEX_REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
+BRAIN_PROVIDERS = ("claude",)  # NOWEL RH : Codex retiré (inventaire n° 3)
 
 # Model names are passed to a CLI, so they must look like a model name and
 # never like a flag ("-x") or anything a shell would treat specially.
@@ -707,15 +707,13 @@ _MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,127}$")
 class BrainConfig(BaseModel):
     """Which subscription Sellbird thinks with.
 
-    ``claude`` (default) runs Claude Code headless on your Claude plan.
-    ``codex`` runs Codex on your ChatGPT plan. There is never an automatic
-    fallback between them, and an explicit ``model`` only affects Sellbird —
-    your own Claude Code / Codex settings are never read or changed.
+    ``claude`` (default, and the only provider in NOWEL RH) runs Claude Code
+    headless. An explicit ``model`` only affects the engine — your own
+    Claude Code settings are never read or changed.
     """
 
     provider: str = "claude"
     model: str = ""  # empty = the provider's own default
-    reasoning_effort: str = ""  # codex only; empty = model default
 
     @field_validator("provider", mode="before")
     @classmethod
@@ -736,16 +734,6 @@ class BrainConfig(BaseModel):
             raise ValueError(f"'{v}' is not a valid model name.")
         return v
 
-    @field_validator("reasoning_effort", mode="before")
-    @classmethod
-    def _valid_effort(cls, v) -> str:
-        v = str(v or "").strip().lower()
-        if v and v not in CODEX_REASONING_EFFORTS:
-            raise ValueError(
-                f"'{v}' is not a valid reasoning effort. "
-                f"Use one of: {', '.join(CODEX_REASONING_EFFORTS)}."
-            )
-        return v
 
 
 class WriterConfig(BaseModel):

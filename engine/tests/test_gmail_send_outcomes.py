@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Gmail's send result must preserve the outbox's uncertainty boundary."""
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -126,7 +127,7 @@ async def test_no_token_does_not_attempt_send(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_transport_read_failure_then_recovery_sends_once(monkeypatch, tmp_path):
-    from tests.test_codex_e2e import Harness, _approved_item
+    from tests.heartbeat_harness import Harness, _approved_item
     harness = Harness(monkeypatch, tmp_path, provider='claude', model='')
     await harness.state.init_db()
     await _approved_item(harness.state)
@@ -155,7 +156,7 @@ async def test_transport_read_failure_then_recovery_sends_once(monkeypatch, tmp_
 
 @pytest.mark.asyncio
 async def test_transport_second_page_unsubscribe_precedes_send(monkeypatch, tmp_path):
-    from tests.test_codex_e2e import Harness, _approved_item
+    from tests.heartbeat_harness import Harness, _approved_item
     harness = Harness(monkeypatch, tmp_path, provider='claude', model='')
     await harness.state.init_db()
     await _approved_item(harness.state)

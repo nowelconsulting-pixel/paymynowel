@@ -1,5 +1,5 @@
 # Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
-"""Sellbird — the open-source outreach platform that runs on your Claude or Codex subscription."""
+"""Moteur de NOWEL RH, issu de Sellbird 0.5.0 (voir PROVENANCE.md)."""
 
 import sys
 

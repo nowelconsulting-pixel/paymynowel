@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Sellbird's main heartbeat loop."""
 
 import asyncio
@@ -365,7 +366,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                     break
                 continue
 
-            # 2. Is the brain usable at all? (Codex: CLI version, isolation,
+            # 2. Is the brain usable at all? (CLI version, isolation,
             # login, account and model checked without a prompt.) If not, do nothing
             # this cycle — no replies consumed, nothing written or sent —
             # and say why, rather than running agents that would each fail.

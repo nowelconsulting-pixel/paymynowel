@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Interactive setup wizard — walks you through everything Sellbird needs."""
 
 import asyncio
@@ -169,13 +170,8 @@ def _check_claude_cli() -> bool:
     return shutil.which("claude") is not None
 
 
-def _check_codex_cli() -> bool:
-    """Check if Codex CLI is installed and accessible."""
-    return shutil.which("codex") is not None
-
-
 async def _test_claude(brain: Brain) -> bool:
-    """Test that the configured brain answers (Claude or Codex)."""
+    """Test that the configured brain answers."""
     response = await brain.think(
         "Respond with exactly: SELLBIRD_READY",
         session_id="sellbird-setup-test",
@@ -184,33 +180,11 @@ async def _test_claude(brain: Brain) -> bool:
 
 
 def _ask_brain_config() -> BrainConfig:
-    """Ask which subscription Sellbird thinks with. Claude is the default."""
-    _print_sellbird("I think with an AI subscription you already pay for:")
-    print("    claude — your Claude plan, via Claude Code (default)")
-    print("    codex  — your ChatGPT plan, via the Codex CLI")
+    """NOWEL RH : un seul fournisseur, Claude (Codex retiré, inventaire n° 3)."""
     while True:
-        provider = _ask("Which one? (claude/codex)", default="claude").lower()
-        if provider == "codex":
-            from sellbird.codex import CodexError, require_supported_platform
-            try:
-                require_supported_platform()
-            except CodexError as e:
-                print(f"    ({e})")
-                continue
-        if provider in ("claude", "codex"):
-            break
-        print("    (type claude or codex)")
-    if provider == "codex":
-        from sellbird.codex import SUGGESTED_MODEL
-        print(f"    {SUGGESTED_MODEL} is the Codex model Sellbird has verified as text-only")
-        print("    (no code-execution tools). Press Enter to use it, or type another.")
-    while True:
-        if provider == "codex":
-            model = _ask("Model", default=SUGGESTED_MODEL, required=False)
-        else:
-            model = _ask("Model (leave blank for the default)", required=False)
+        model = _ask("Model (leave blank for the default)", required=False)
         try:
-            return BrainConfig(provider=provider, model=model)
+            return BrainConfig(provider="claude", model=model)
         except ValidationError:
             print("    (that doesn't look like a model name — try again or leave blank)")
 
@@ -296,10 +270,7 @@ class SetupWizard:
     async def _check_prerequisites(self):
         """Pick the brain provider and verify its CLI is installed and working."""
         self.brain_config = _ask_brain_config()
-        if self.brain_config.provider == "codex":
-            await self._check_codex()
-        else:
-            await self._check_claude()
+        await self._check_claude()
 
     async def _check_claude(self):
         # Check Claude CLI
@@ -330,54 +301,6 @@ class SetupWizard:
                 raise SystemExit(1)
         self._check_python_packages()
 
-    async def _check_codex(self):
-        from sellbird.codex import (
-            CODEX_INSTALL_HINT, CodexError, check_cli_version, check_native_auth,
-        )
-
-        print("\n  Checking Codex CLI...", end=" ")
-        if _check_codex_cli():
-            print("✓ Found")
-        else:
-            print("✗ Not found")
-            _print_sellbird("I need the Codex CLI to think with your ChatGPT plan:")
-            print(f"         {CODEX_INSTALL_HINT}")
-            print("\n         Then run 'codex login', choose 'Sign in with ChatGPT',")
-            print("         and re-run this setup.")
-            raise SystemExit(1)
-
-        print("  Checking Codex CLI version...", end=" ")
-        try:
-            print(f"✓ {check_cli_version()}")
-        except CodexError as e:
-            print("✗ Not supported")
-            _print_sellbird(str(e))
-            raise SystemExit(1)
-
-        print("  Checking Codex ChatGPT login...", end=" ")
-        try:
-            check_native_auth()
-            print("✓ Found")
-        except CodexError as e:
-            print("✗ Not ready")
-            _print_sellbird(str(e))
-            raise SystemExit(1)
-
-        # A real (subscription, not API-billed) call through the same
-        # isolated runtime Sellbird uses for every prompt.
-        print("  Testing Codex (isolated, no tools)...", end=" ", flush=True)
-        state = StateManager()
-        await state.init_db()
-        brain = Brain(state, self.brain_config)
-        if await _test_claude(brain):
-            print("✓ Working")
-        else:
-            print("✗ Failed")
-            _print_sellbird("Codex is installed but the test call failed. The log")
-            _print_sellbird("above says why (login, plan limits, or isolation).")
-            if not _ask_yes_no("Continue anyway?", default=False):
-                raise SystemExit(1)
-        self._check_python_packages()
 
     def _check_python_packages(self):
         # Check Python packages
@@ -927,9 +850,7 @@ class SetupWizard:
 
         # Show what's configured
         checks = {
-            ("Codex CLI (ChatGPT plan)" if self.brain_config.provider == "codex"
-             else "Claude Code CLI"): (_check_codex_cli() if self.brain_config.provider == "codex"
-                                      else _check_claude_cli()),
+            "Claude Code CLI": _check_claude_cli(),
             "Instantly API": bool(self.env_vars.get("INSTANTLY_API_KEY")),
             "LinkedIn": bool(self.env_vars.get("LINKEDIN_EMAIL")),
             "Cloudflare Crawl": bool(self.env_vars.get("CLOUDFLARE_ACCOUNT_ID")),

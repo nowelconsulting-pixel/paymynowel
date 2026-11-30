@@ -159,7 +159,6 @@ def cmd_train(args):
             k: v for k, v in (
                 ("provider", args.provider),
                 ("model", args.model),
-                ("reasoning_effort", args.reasoning_effort),
             ) if v is not None
         }
         if overrides:
@@ -248,7 +247,6 @@ def cmd_status(args):
         print(f"  Open conversations:   {summary['open_conversations']}")
         by_provider = summary.get("usage_today_by_provider", {})
         print(f"  Claude calls today:   {by_provider.get('claude', summary['usage_today'])}")
-        print(f"  Codex calls today:    {by_provider.get('codex', 0)}")
         from sellbird.config import compliance_notice, load_config, sending_notice
         loaded = None
         try:
@@ -299,8 +297,7 @@ def cmd_status(args):
             brain_config = load_brain_config()
         except ConfigError as e:
             brain_config, config_error = None, e
-        # Only the configured provider's health: an old Codex pause says
-        # nothing once sellbird.yaml has switched to Claude.
+        # Only the configured provider's health.
         brain_status = active_brain_status(
             await state.get_setting(BRAIN_STATUS_KEY),
             brain_config.provider if brain_config else "")
@@ -317,14 +314,11 @@ def cmd_status(args):
                     healthy = False
                     print(f"  Brain:                {label} NOT READY")
                     print(f"                        {problem}")
-                elif brain.provider == "codex":
-                    print(f"  Brain:                {label} ready (CLI, isolation, login, "
-                          "model and account checked; no prompt sent)")
                 else:
                     print(f"  Brain:                {label} CLI isolation flags present "
                           "(login not checked: Claude is checked by its first call)")
         elif brain_status.get("status") == "paused":
-            label = {"claude": "Claude", "codex": "Codex"}.get(brain_status.get("provider"), "Brain")
+            label = {"claude": "Claude"}.get(brain_status.get("provider"), "Brain")
             print(f"  Brain:                {label} PAUSED since {brain_status.get('since', '?')}")
             print(f"                        {brain_status.get('reason', '')}")
         print()
@@ -356,17 +350,13 @@ def cmd_usage(args):
         windows = None
         provider = brain_config.provider if brain_config else None
         try:
-            if provider == "codex":
-                from sellbird.codex import CodexClient, CodexQuotaClient
-                windows = await CodexQuotaClient(
-                    CodexClient(model=brain_config.model)).get_utilization()
-            elif provider == "claude":
+            if provider == "claude":
                 from sellbird.integrations.quota import QuotaClient
                 windows = await QuotaClient().get_utilization()
         except Exception:
             pass
 
-        label = {"claude": "Claude", "codex": "Codex"}.get(provider, "Brain")
+        label = {"claude": "Claude"}.get(provider, "Brain")
         print(f"\n  {label} Usage")
         print("  " + "=" * 52)
         if windows:
@@ -375,9 +365,6 @@ def cmd_usage(args):
             for key, w in windows.items():
                 resets = f"  (resets {w['resets_at']})" if w.get("resets_at") else ""
                 print(f"  {labels.get(key, key):<16} {w['utilization']:5.1f}% used{resets}")
-        elif provider == "codex":
-            print("  Quota gauge unavailable (check 'codex login', the Codex CLI "
-                  "version, and network).")
         elif provider == "claude":
             print("  Quota gauge unavailable (run 'claude login' or check network).")
 
@@ -1330,14 +1317,10 @@ def main():
         help="Max pages to crawl (default: 100)",
     )
     sub.add_argument(
-        "--provider", choices=["claude", "codex"], default=None,
+        "--provider", choices=["claude"], default=None,
         help="Subscription to think with (default: the one in your config, else claude)",
     )
     sub.add_argument("--model", default=None, help="Model for this provider (default: provider default)")
-    sub.add_argument(
-        "--reasoning-effort", default=None,
-        help="Codex reasoning effort (minimal/low/medium/high/xhigh)",
-    )
     sub.set_defaults(func=cmd_train)
 
     # sellbird dashboard
@@ -1354,8 +1337,8 @@ def main():
     sub = subparsers.add_parser("status", help="Show pipeline status")
     sub.add_argument(
         "--check", action="store_true",
-        help="Also check the configured brain now (Codex: CLI version, isolation "
-             "and login; Claude: CLI isolation flags; no model call)",
+        help="Also check the configured brain now (Claude CLI isolation flags; "
+             "no model call)",
     )
     sub.set_defaults(func=cmd_status)
 
@@ -1478,7 +1461,7 @@ def main():
     sub.set_defaults(func=cmd_precleared_key)
 
     # sellbird usage
-    sub = subparsers.add_parser("usage", help="Show brain usage and quota (Claude or Codex)")
+    sub = subparsers.add_parser("usage", help="Show brain usage and quota")
     sub.add_argument("--days", type=int, default=30, help="Breakdown window (default: 30)")
     sub.set_defaults(func=cmd_usage)
 

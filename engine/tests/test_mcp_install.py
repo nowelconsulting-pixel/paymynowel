@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """`sellbird mcp install|uninstall`: shown first, backed up, never clobbering.
 
 Every test points the home folder, CODEX_HOME and `which` into tmp_path and
@@ -653,14 +654,6 @@ def test_print_config_writes_nothing(tmp_path, capsys):
         f"env SELLBIRD_HOME={mi.server_entry()['env']['SELLBIRD_HOME']}")
     first_json = config.split("\n\n")[0]
     assert json.loads(first_json) == {"mcpServers": {"sellbird": mi.server_entry()}}
-
-
-def test_brain_codex_home_is_still_private():
-    from sellbird.codex import build_private_config_toml
-
-    text = build_private_config_toml()
-    assert "sellbird" not in text
-    assert "mcp_servers" not in text
 
 
 # ── private temp and backup files, parse before backup ──

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """SQLite state manager. All of Sellbird's memory lives here.
 
 Concurrency: the DB runs in WAL mode (set persistently at init) so the
@@ -687,8 +688,10 @@ DEAL_TEXT_MAX = 300
 DEAL_NOTES_MAX = 4000
 AGENT_LOG_KEEP = 5000
 
-BRAIN_PROVIDERS = ("claude", "codex")
-_USAGE_LOG_COLUMN = {"claude": "claude_calls", "codex": "codex_calls"}
+# NOWEL RH : Codex retiré (inventaire n° 3). La colonne usage_log.codex_calls
+# reste dans la migration v11 (les migrations ne sont jamais modifiées).
+BRAIN_PROVIDERS = ("claude",)
+_USAGE_LOG_COLUMN = {"claude": "claude_calls"}
 
 # When a company was last profiled: the newer of the explicit check stamp
 # (set on every attempt, reachable or not) and its latest profile observation

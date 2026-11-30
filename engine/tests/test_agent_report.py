@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """/api/agent/report: the answer line, the agent chip and the "What [agent]
 did" log. Every line must come from a record, and "agent" or "you" from who
 wrote it. Every name here is made up."""
@@ -86,7 +87,7 @@ def test_the_name_follows_the_brain(client, monkeypatch, tmp_path):  # noqa: F81
     base = yaml.safe_load((PROJECT_ROOT / "sellbird.yaml").read_text(encoding="utf-8"))
     cfg = tmp_path / "sellbird.yaml"
     monkeypatch.setattr(dash, "_resolve_config_file", lambda: cfg)
-    for provider, name in (("claude", "Claude"), ("codex", "Codex")):
+    for provider, name in (("claude", "Claude"),):  # NOWEL RH : Codex retiré
         cfg.write_text(yaml.safe_dump({**base, "brain": {"provider": provider}}), encoding="utf-8")
         assert client.get("/api/agent/report").json()["name"] == name
     cfg.write_text("not: [valid", encoding="utf-8")
