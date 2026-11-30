@@ -318,7 +318,6 @@ async def get_setup_status():
     })
 
     # 4. Email verification (needed for addresses to be sendable, not 'guess')
-    from sellbird import recommended
     verifier_set = _has("REOON_API_KEY") or _has("ZEROBOUNCE_API_KEY") or _has("HUNTER_API_KEY")
     checks.append({
         "id": "verifier", "label": "Add a key for checking addresses",
@@ -326,8 +325,6 @@ async def get_setup_status():
         "required": True,
         "help": "Add a Reoon (free 600/mo), ZeroBounce, or Hunter key in Sending and keys. "
                 "Without one, found emails stay 'guess' and are never sent.",
-        "recommend": [recommended.job("verify")],
-        "disclosure": recommended.DISCLOSURE,
     })
 
     # 5. Config valid
@@ -397,7 +394,7 @@ async def get_setup_status():
         "help": ("A new mailbox needs 2-4 weeks of warmup before cold email, and warmup "
                  "keeps it out of spam after that. We recommend TrulyInbox: connect it and "
                  "Sellbird shows whether your mailbox is warmed."),
-        "link": ti.AFFILIATE_URL,
+        "link": ti.SIGNUP_URL,
     })
 
     # 10. Finding businesses and people: free by default, with the one paid
@@ -415,8 +412,6 @@ async def get_setup_status():
         "shown": True,
         "help": ("Sellbird finds both for free: businesses from OpenStreetMap, people from each "
                  "company's own site. When the free list runs thin, these are the ones we recommend."),
-        "recommend": [recommended.job("businesses"), recommended.job("people")],
-        "disclosure": recommended.DISCLOSURE,
     })
 
     # 11. Who to look for: the agent suggests signals from what you sell; you
@@ -597,13 +592,6 @@ async def set_finding_choice():
     await state.init_db()
     await state.set_setting(FINDING_CHOICE_KEY, "free")
     return {"success": True}
-
-
-@app.get("/api/recommended")
-async def get_recommended():
-    """The one service recommended for each job, its link, and the disclosure."""
-    from sellbird import recommended
-    return recommended.all_jobs()
 
 
 # ── Settings ──

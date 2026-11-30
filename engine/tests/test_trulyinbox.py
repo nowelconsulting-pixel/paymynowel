@@ -176,7 +176,7 @@ def _health(**kw):
 
 def test_not_connected_recommends_trulyinbox_with_the_link():
     c = d.check_warmup_service(None, today=TODAY)
-    assert ti.AFFILIATE_URL in c.detail and "sellbird trulyinbox connect" in c.detail
+    assert ti.SIGNUP_URL in c.detail and "sellbird trulyinbox connect" in c.detail
     assert c.status == d.INFO
 
 
@@ -217,22 +217,7 @@ def test_suggests_the_ramp_start_date_from_trulyinbox():
 
 def test_another_warmup_service_is_respected():
     c = d.check_warmup_service(None, other_service=True, today=TODAY)
-    assert ti.AFFILIATE_URL not in c.detail
-
-
-# ── The link is defined once ──
-
-def test_the_link_lives_in_one_constant():
-    from sellbird.paths import PROJECT_ROOT
-    src = [p for p in (PROJECT_ROOT / "sellbird").rglob("*") if p.suffix in (".py", ".js", ".html")]
-    # With every other recommended link, in sellbird.recommended (see test_recommended).
-    assert [p.name for p in src if "trulyinbox.com/?via" in p.read_text(encoding="utf-8")] == ["recommended.py"]
-    for name in ("README.md", "CLAUDE.reference.md", "sellbird.yaml"):
-        text = (PROJECT_ROOT / name).read_text(encoding="utf-8")
-        assert ti.AFFILIATE_URL in text, name
-        # every link to the site carries the referral
-        assert text.count("trulyinbox.com/") - text.count("dev.trulyinbox.com/") \
-            == text.count(ti.AFFILIATE_URL), name
+    assert ti.SIGNUP_URL not in c.detail
 
 
 # ── Remembering the choice, so nobody is asked twice ──

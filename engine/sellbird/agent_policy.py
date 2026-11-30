@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """What the coding agent may call on the dashboard API.
 
 The dashboard accepts two tokens (dashboard_auth): yours, used by the
@@ -71,7 +72,6 @@ AGENT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", r"/api/email-records"),
     ("GET", r"/api/suppressions"),
     ("GET", r"/api/limits"),
-    ("GET", r"/api/recommended"),
     ("GET", r"/api/suite"),
     ("GET", r"/api/campaigns/[^/]+/report"),
     ("POST", r"/api/pane/code"),                # a one-use sign-in link for its browser pane; never the token
@@ -139,7 +139,6 @@ ROUTE_WORDS: tuple[tuple[str, str], ...] = (
     (r"/api/email-records", "Read the email records check"),
     (r"/api/suppressions", "Read who is never emailed"),
     (r"/api/limits", "Read limits and rules"),
-    (r"/api/recommended", "Read the recommended services"),
     (r"/api/suite", "Read everything Sellbird does, and what is on"),
     (r"/api/campaigns/[^/]+/report", "Read one campaign's numbers"),
     (r"/api/pane/code", "Make a one-use link to open the dashboard in its browser pane"),

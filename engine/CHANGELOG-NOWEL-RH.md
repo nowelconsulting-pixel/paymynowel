@@ -6,3 +6,4 @@ Exigence de l'AGPL-3.0 (§ 5 a) : les versions modifiées portent une mention vi
 |---|---|---|---|
 | 2026-11-30 | 1 | Retrait de `legacy.py`, du paquet `harvey/`, de la commande `harvey`, de la reprise des variables `HARVEY_*` et de l'avis « Harvey is now Sellbird » | Inventaire n° 42 (Retirer) |
 | 2026-11-30 | 1 | Retrait de `desktop/` (icône de barre de menus, démarrage à la connexion), `desktop_cli.py`, des commandes `tray` et `autostart` et des dépendances `pystray` et `Pillow` | Inventaire n° 40 (Retirer) |
+| 2026-11-30 | 1 | Retrait de `recommended.py`, de la commande `recommended`, de la route `/api/recommended` et des encarts du tableau de bord ; liens directs sans affiliation pour TrulyInbox et DataForSEO (`trulyinbox.SIGNUP_URL`) | Inventaire n° 46 (Retirer, audit phase 0) |

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Deliverability readiness - is this sending domain safe to cold email from?
 
 Everything here is free and read-only: public DNS, RDAP, DNS blocklists, and
@@ -291,7 +292,7 @@ MIN_WARMUP_SAMPLE = 20
 def check_warmup_service(health, warmup=None, *, error: str = "", other_service: bool = False,
                          today: date | None = None) -> Check:
     """Is the sending mailbox actually warmed? Read from TrulyInbox when it's connected."""
-    from sellbird.integrations.trulyinbox import AFFILIATE_TAG, AFFILIATE_URL
+    from sellbird.integrations.trulyinbox import SIGNUP_URL
     if error:
         return Check("Warmup service", WARN, f"Couldn't read TrulyInbox: {error}")
     if health is None:
@@ -300,8 +301,8 @@ def check_warmup_service(health, warmup=None, *, error: str = "", other_service:
                          "dashboard for the inbox rate before cold email.")
         return Check("Warmup service", INFO, "Not connected, so Sellbird can't see whether this "
                      "mailbox is warmed. We recommend TrulyInbox: it warms the mailbox, keeps "
-                     f"it healthy, and Sellbird reads its inbox rate here. {AFFILIATE_URL} "
-                     f"{AFFILIATE_TAG} Then run: sellbird trulyinbox connect")
+                     f"it healthy, and Sellbird reads its inbox rate here. {SIGNUP_URL} "
+                     f"Then run: sellbird trulyinbox connect")
     if not health.found:
         return Check("Warmup service", FAIL, f"{health.address} isn't in your TrulyInbox "
                      "account yet. Add it in TrulyInbox to start its warmup.")

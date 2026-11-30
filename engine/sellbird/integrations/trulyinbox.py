@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """TrulyInbox (trulyinbox.com): the warmup service Sellbird recommends, and reads.
 
 A new mailbox has no sending history, so it needs a few weeks of warmup before
@@ -30,12 +31,9 @@ from datetime import date, datetime, timezone
 import httpx
 
 API_BASE = "https://lynx-api.trulyinbox.com"
-# The referral link, used everywhere Sellbird points people at TrulyInbox.
-# It lives with every other recommended link, in sellbird.recommended.
-from sellbird.recommended import AFFILIATE_TAG  # noqa: E402
-from sellbird.recommended import link as _recommended_link  # noqa: E402
-
-AFFILIATE_URL = _recommended_link("trulyinbox")
+# NOWEL RH : lien direct vers le service, sans lien d'affiliation
+# (recommended.py retiré, inventaire n° 46).
+SIGNUP_URL = "https://trulyinbox.com/"
 TIMEOUT = httpx.Timeout(connect=10.0, read=20.0, write=10.0, pool=10.0)
 REPORT_DAYS = 14
 FIND_LIMIT = 25
