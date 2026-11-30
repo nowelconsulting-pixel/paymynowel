@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Brand mentions: the watched terms, the sources, a check, and what a
 mention becomes. No test here reaches the internet: every source answers
 from a canned response. Every name is made up."""
@@ -12,6 +13,9 @@ from sellbird.config import MentionsConfig
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from tests.test_outbox_native import state  # noqa: F401  (fixture)
 from tests.test_suite_screens import agent, run  # noqa: F401  (fixture)
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : mentions et réseaux sociaux (inventaire n° 36), ignoré pour l'instant")
 
 NOW = datetime.now(timezone.utc)
 

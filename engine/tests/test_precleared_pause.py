@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """What a failed Precleared check holds back, and what still goes out.
 
 A check that fails because of Precleared itself (no connection, a busy
@@ -40,6 +41,9 @@ from tests.test_precleared import (
     queue,
     with_check,
 )
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : vérification juridique Precleared (inventaire n° 25), ignoré pour l'instant")
 
 JANE = "jane@acme.example"
 SAM = "sam@beta.example"

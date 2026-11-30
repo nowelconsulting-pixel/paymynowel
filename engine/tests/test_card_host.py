@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """A chat card under a host. A click turns the Sellbird tab the person already
 has open (dashboard_navigate): no link, no code, nothing posted in the chat.
 With no tab open, the card asks the host to open a one-use sign-in link
@@ -10,6 +11,9 @@ import json
 import pytest
 
 from sellbird import mcp_cards
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : assistant Claude par MCP (inventaire n° 38, décision Q2), ignoré pour l'instant")
 
 LINK = "http://127.0.0.1:5555/#code=" + "C" * 43 + "&page=outbox"
 CARD = {"kind": "needs_you", "title": "Waiting for you", "count": 1, "only_you": True,

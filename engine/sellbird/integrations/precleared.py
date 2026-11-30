@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Optional per-recipient cold-email check through Precleared (precleared.dev).
 
 Off by default. With ``compliance.precleared.enabled: true``, the sender asks
@@ -201,7 +202,11 @@ class PreclearedClient:
 
     @classmethod
     def from_config(cls, config, env) -> "PreclearedClient | None":
-        """Build a client when the check is switched on, else return None."""
+        """Build a client when the check is switched on, else return None.
+
+        NOWEL RH : fonction reportée (inventaire n° 25, sellbird.reporter) ;
+        toujours None, quel que soit le réglage."""
+        return None
         compliance = getattr(config, "compliance", None)
         settings = getattr(compliance, "precleared", None)
         if settings is None or getattr(settings, "enabled", False) is not True:

@@ -471,9 +471,13 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
 
             # 6a2. Brand mentions (sellbird.mentions): search for the watched
             # terms when a check is due. Nothing runs until a term is watched.
+            # NOWEL RH : fonction reportée (inventaire n° 36, sellbird.reporter).
             try:
                 from sellbird import mentions
-                seen = await asyncio.wait_for(mentions.tick(state, config), timeout=300)
+                from sellbird.reporter import REPORTED
+                seen = None
+                if "mentions" not in REPORTED:
+                    seen = await asyncio.wait_for(mentions.tick(state, config), timeout=300)
                 if seen:
                     logger.info(f"Mentions: {seen.get('found', 0)} new from {seen.get('searches', 0)} searches."
                                 + (f" Problems: {'; '.join(seen['problems'])}" if seen.get("problems") else ""))

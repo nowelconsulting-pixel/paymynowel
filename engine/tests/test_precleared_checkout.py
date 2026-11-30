@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Checkout safety and quota recovery; all requests and sending are mocked."""
 from urllib.parse import quote, unquote
 import httpx
@@ -5,6 +6,9 @@ import pytest
 from sellbird.integrations.precleared import PreclearedClient, SETTINGS_PREFIX, BUY_URL
 from tests.test_precleared import state, queue, with_check, OK_BODY
 from tests.test_outbox_native import seed_prospect, FakeProvider, make_sender
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : vérification juridique Precleared (inventaire n° 25), ignoré pour l'instant")
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("url", [

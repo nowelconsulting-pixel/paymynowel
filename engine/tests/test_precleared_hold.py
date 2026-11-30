@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """When the optional Precleared check holds cold email, the user is told.
 
 The check holds cold email (never replies) when Precleared can't answer:
@@ -29,6 +30,9 @@ from sellbird.state import StateManager
 from tests.test_dashboard_signals import client  # noqa: F401 (fixture)
 from tests.test_outbox_native import FakeProvider, make_sender, seed_prospect
 from tests.test_precleared import OK_BODY, days_pass, mock_status, queue, with_check
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : vérification juridique Precleared (inventaire n° 25), ignoré pour l'instant")
 
 CHECKOUT = "https://precleared.dev/pay/AbCdEfGhIjKlMnOpQrStUvWx?p=standard&src=402"
 

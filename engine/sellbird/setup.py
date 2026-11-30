@@ -242,7 +242,7 @@ class SetupWizard:
 
         # Step 7: Cold-email check (optional)
         _print_step(7, total_steps, "Cold-Email Check (Optional)")
-        self._setup_compliance()
+        # NOWEL RH : vérification Precleared reportée (inventaire n° 25).
 
         # Write everything
         self._write_env()

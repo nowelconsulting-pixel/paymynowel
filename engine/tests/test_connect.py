@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """`sellbird connect` and the Claude desktop target.
 
 Every test points the home folder, APPDATA, CODEX_HOME and `which` into
@@ -13,6 +14,9 @@ import pytest
 
 from sellbird import connect
 from sellbird import mcp_install as mi
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : assistant Claude par MCP (inventaire n° 38, décision Q2), ignoré pour l'instant")
 
 NOW = datetime(2026, 11, 24, 9, 30, 0)
 

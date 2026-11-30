@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for the optional Precleared check in the native send path: off by
 default, one check per address, blocked verdicts fail the outbox item, an
 unavailable check holds cold email without failing it, replies are never
@@ -28,6 +29,9 @@ from tests.test_outbox_native import (
     make_sender,
     seed_prospect,
 )
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : vérification juridique Precleared (inventaire n° 25), ignoré pour l'instant")
 
 
 @pytest_asyncio.fixture

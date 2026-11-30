@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The dashboard in the agent's browser pane (one-use sign-in codes), and
 cards in the agent's chat (MCP Apps). Every name here is made up."""
 
@@ -11,6 +12,9 @@ import sellbird.dashboard as dash
 from sellbird import dashboard_auth as auth, mcp_cards
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from tests.test_suite_screens import agent  # noqa: F401  (fixture)
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : assistant Claude par MCP (inventaire n° 38, décision Q2), ignoré pour l'instant")
 
 ORIGIN = "http://127.0.0.1:5555"
 

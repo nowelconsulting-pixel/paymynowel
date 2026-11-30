@@ -1535,6 +1535,8 @@ async def change_mention_watch(watch_id: str, request: Request):
 
 @app.post("/api/mentions/check")
 async def check_mentions(request: Request):
+    from sellbird.reporter import message as _reported_message  # NOWEL RH : fonction reportée
+    return JSONResponse({"success": False, "message": _reported_message("mentions")}, status_code=409)
     """Search now. Refused when a check ran in the last half hour. The agent's
     check leaves out any source that spends credits."""
     from sellbird import mentions
@@ -1632,6 +1634,8 @@ async def switch_social_playbook(key: str, request: Request):
 
 @app.post("/api/social/posts")
 async def draft_social_post(request: Request):
+    from sellbird.reporter import message as _reported_message  # NOWEL RH : fonction reportée
+    return JSONResponse({"success": False, "message": _reported_message("social")}, status_code=409)
     """Draft one post: {"playbook", "platform", "body", "media_note"}. It
     waits for approval. Refused when the playbook is off."""
     from sellbird import social
@@ -2033,6 +2037,8 @@ async def agents_connect_list(request: Request):
 
 @app.post("/api/agents/connect")
 async def agents_connect_apply(request: Request):
+    from sellbird.reporter import message as _reported_message  # NOWEL RH : fonction reportée
+    return JSONResponse({"success": False, "message": _reported_message("mcp")}, status_code=409)
     """Connect, Reconnect or Remove one agent: {"agent": "claude-desktop",
     "action": "connect"}. The same safe write as `sellbird connect`."""
     refused = _yours_alone(request)

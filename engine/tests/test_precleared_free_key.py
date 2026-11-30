@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for getting a free Precleared key in one step: create_free_key, the
 `sellbird precleared-key` command and the hold message that points to it. No
 network: Precleared is an httpx.MockTransport or a stand-in function."""
@@ -14,6 +15,9 @@ import sellbird.config as config_mod
 from sellbird import cli, dashboard, setup
 from sellbird.integrations import precleared
 from sellbird.integrations.precleared import KEYS_URL, NewKey, create_free_key
+
+import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+pytestmark = _pytest_reporter.mark.skip(reason="Reporter : vérification juridique Precleared (inventaire n° 25), ignoré pour l'instant")
 
 FAKE_KEY = "pc_live_example_not_a_real_key"
 MADE = {"key": FAKE_KEY, "key_prefix": FAKE_KEY[:12], "free_per_day": 25,

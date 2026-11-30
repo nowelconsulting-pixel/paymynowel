@@ -1522,6 +1522,19 @@ def main():
         sub = subparsers.add_parser(name, help=help_text)
         sub.set_defaults(func=configure(sub))
 
+    # NOWEL RH : commandes des fonctions reportées (sellbird.reporter).
+    from sellbird.reporter import message as _reported_message
+
+    def _reported(name):
+        def run(args):
+            print(f"\n  {_reported_message(name)}\n")
+        return run
+
+    for command, name in (("mcp", "mcp"), ("connect", "mcp"), ("mentions", "mentions"),
+                          ("social", "social"), ("precleared-key", "precleared")):
+        if command in subparsers.choices:
+            subparsers.choices[command].set_defaults(func=_reported(name))
+
     args = parser.parse_args()
     args._project_root = project_root
 
