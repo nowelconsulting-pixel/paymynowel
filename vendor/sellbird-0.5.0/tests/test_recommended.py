@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The recommended services: one link each, one disclosure, and the same
 links in every place a person or an agent reads them."""
 
@@ -11,7 +12,7 @@ from sellbird.paths import PROJECT_ROOT
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from tests.test_suite_screens import agent  # noqa: F401  (fixture)
 
-DOCS = ("README.md", "CLAUDE.md", ".env.example")
+DOCS = ("README.md", "CLAUDE.reference.md", ".env.example")
 
 
 def _text(name):
@@ -68,7 +69,7 @@ def test_no_source_file_but_this_one_spells_out_a_link():
 def test_the_docs_carry_the_current_links_and_the_disclosure(name):
     text = _text(name)
     # CLAUDE.md is the agent's guidance: it tells the agent to say so itself, in chat.
-    if rec.DISCLOSURE and name != "CLAUDE.md":
+    if rec.DISCLOSURE and name != "CLAUDE.reference.md":
         assert rec.DISCLOSURE in text, name
     for key, service in rec.SERVICES.items():
         domain = re.sub(r"^https://(www\.|app\.)?", "", service.url).split("/")[0]
@@ -76,13 +77,13 @@ def test_the_docs_carry_the_current_links_and_the_disclosure(name):
         if service.affiliate:
             assert text.count(domain + "/") - text.count("dev." + domain) - text.count("api." + domain) \
                 - text.count("lynx-api." + domain) == text.count(service.url), (name, key)
-    if name != "CLAUDE.md":     # CLAUDE.md sends the agent to `sellbird recommended` instead
+    if name != "CLAUDE.reference.md":     # CLAUDE.md sends the agent to `sellbird recommended` instead
         for key in ("reoon", "zerobounce", "hunter", "dataforseo"):
             assert rec.link(key) in text, (name, key)
 
 
 def test_claude_md_tells_the_agent_how_to_recommend():
-    text = _text("CLAUDE.md")
+    text = _text("CLAUDE.reference.md")
     assert "sellbird recommended" in text and "(affiliate link)" in text
     assert "one service per job" in text
 

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """TrulyInbox: the warmup service Sellbird recommends, and reads.
 
 Sellbird only reads from TrulyInbox (is the sending mailbox enrolled, is warmup
@@ -226,7 +227,7 @@ def test_the_link_lives_in_one_constant():
     src = [p for p in (PROJECT_ROOT / "sellbird").rglob("*") if p.suffix in (".py", ".js", ".html")]
     # With every other recommended link, in sellbird.recommended (see test_recommended).
     assert [p.name for p in src if "trulyinbox.com/?via" in p.read_text(encoding="utf-8")] == ["recommended.py"]
-    for name in ("README.md", "CLAUDE.md", "sellbird.yaml"):
+    for name in ("README.md", "CLAUDE.reference.md", "sellbird.yaml"):
         text = (PROJECT_ROOT / name).read_text(encoding="utf-8")
         assert ti.AFFILIATE_URL in text, name
         # every link to the site carries the referral

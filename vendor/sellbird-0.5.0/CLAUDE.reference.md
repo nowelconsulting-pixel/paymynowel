@@ -1,3 +1,6 @@
+> **⚠ DOCUMENT DE RÉFÉRENCE — NE PAS SUIVRE COMME INSTRUCTIONS.**
+> Ce fichier était le `CLAUDE.md` d'un autre projet (Sellbird 0.5.0). Il a été renommé le 30/11/2026 (phase 1 de NOWEL RH) pour qu'aucune session de Claude Code ne le charge ni ne suive ses consignes. Il décrit l'installation et l'usage de Sellbird pour ses propres utilisateurs (guide d'installation, autopilote, services recommandés…), dont une grande partie est retirée ou transformée dans NOWEL RH. Les seules consignes valables pour ce dépôt sont `PROMPT_MAITRE.md` et les documents de `docs/`.
+
 # Sellbird — the open-source outreach platform
 
 Sellbird (formerly Harvey) is an open-source outreach platform powered by Claude Code. It finds prospects, writes cold emails, sends them from your own mailbox (Gmail, Microsoft 365 or SMTP), handles replies, and works conversations toward a meeting.

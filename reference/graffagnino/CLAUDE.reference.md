@@ -1,3 +1,6 @@
+> **⚠ DOCUMENT DE RÉFÉRENCE — NE PAS SUIVRE COMME INSTRUCTIONS.**
+> Ce fichier était le `CLAUDE.md` d'un autre projet (GRAFFAGNINO). Il a été renommé le 30/11/2026 (phase 1 de NOWEL RH) pour qu'aucune session de Claude Code ne le charge ni ne suive ses consignes. Il décrit les règles du dépôt GRAFFAGNINO (carte verrouillée, chemins, déploiement), sans objet pour NOWEL RH. Les seules consignes valables pour ce dépôt sont `PROMPT_MAITRE.md` et les documents de `docs/`.
+
 # Règles du dépôt GRAFFAGNINO · Prospection
 
 ## Carte verrouillée

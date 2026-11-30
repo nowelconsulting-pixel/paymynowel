@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """DISCOVER — junk filtering, entity resolution, cost discipline, adapters.
 
 The expensive stage, so the tests care most about the things that cost money
@@ -1426,7 +1427,7 @@ async def test_tinyfish_rate_limit_names_the_real_limits(monkeypatch):
 
 def test_tinyfish_docs_state_the_published_limits():
     from sellbird.paths import PROJECT_ROOT
-    for name in ("README.md", "CLAUDE.md", ".env.example", "CHANGELOG.md"):
+    for name in ("README.md", "CLAUDE.reference.md", ".env.example", "CHANGELOG.md"):
         text = (PROJECT_ROOT / name).read_text(encoding="utf-8")
         for claim in ("12,000 free", "12,000 queries", "12,000 searches", "12k free"):
             assert claim not in text, (name, claim)
