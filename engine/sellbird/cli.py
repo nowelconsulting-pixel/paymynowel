@@ -527,15 +527,6 @@ def cmd_outbox(args):
         state = StateManager()
         await state.init_db()
 
-        if args.approve_all:
-            n = await state.approve_outbox()
-            print(f"\n  Approved {n} email(s). They'll send on schedule.")
-            held = await state.count_held_for_review()
-            if held:
-                print(f"  {held} email(s) Sellbird held for review were left out: read each one,")
-                print("  then approve it with --approve <id>.")
-            print()
-            return
         if args.approve:
             n = await state.approve_outbox(args.approve)
             print(f"\n  {'Approved.' if n else 'No pending item with that id.'}\n")
@@ -563,7 +554,7 @@ def cmd_outbox(args):
             for line in body_preview.splitlines():
                 print(f"    {line}")
         if pending:
-            print("\n  Approve: sellbird outbox --approve <id>   |   all: sellbird outbox --approve-all")
+            print("\n  Approve each email: sellbird outbox --approve <id>")
             print("  Reject:  sellbird outbox --reject <id>\n")
         else:
             print("  Nothing awaiting review.\n")
@@ -1381,7 +1372,6 @@ def main():
     # sellbird outbox
     sub = subparsers.add_parser("outbox", help="Review/approve queued emails")
     sub.add_argument("--approve", metavar="ID", default="", help="Approve one item")
-    sub.add_argument("--approve-all", action="store_true", help="Approve all pending")
     sub.add_argument("--reject", metavar="ID", default="", help="Reject one item")
     sub.set_defaults(func=cmd_outbox)
 

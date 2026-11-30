@@ -46,7 +46,7 @@ HAND_SENT_REASON = "sent_by_hand"
 # that waits for your approval, even on autopilot. Cleared once it has.
 REVIEW_NEXT_REPLY_KEY = "review_next_reply:"
 # Outbox error prefix for an email autopilot held for a human (gate.
-# autopilot_review): approve-all skips these, they're approved one by one.
+# autopilot_review): approved one by one (NOWEL RH : « tout approuver » supprimé, Q3).
 HELD_FOR_REVIEW = "held for your review: "
 # Set while the heartbeat holds sending because replies couldn't all be read
 # (JSON: since, last_seen, reason), so Today and `sellbird status` can say so.
@@ -2057,27 +2057,22 @@ class StateManager:
             return cursor.rowcount
 
     async def approve_outbox(self, item_id: str | None = None) -> int:
-        """Approve one pending item, or ALL pending when item_id is None.
+        """Approve ONE pending item.
 
         A human's approval (dashboard or CLI): marked approved_by 'you', so
         the autopilot review (gate.autopilot_review) doesn't hold it again,
-        and any reason it was held is cleared."""
+        and any reason it was held is cleared.
+
+        NOWEL RH (Q3 du 30/11/2026) : « tout approuver » est supprimé ; chaque
+        message est approuvé individuellement. Sans identifiant : refus."""
+        if not item_id:
+            raise ValueError("each email is approved one by one: an outbox item id is required")
         async with self._connect() as db:
-            if item_id:
-                cursor = await db.execute(
-                    "UPDATE outbox SET status = 'approved', approved_by = 'you', error = '', "
-                    "updated_at = ? WHERE id = ? AND status = 'pending_review'",
-                    (_utcnow().isoformat(), item_id),
-                )
-            else:
-                # Not the ones autopilot held for a look (possible planted
-                # links or a leak): those are approved one at a time.
-                cursor = await db.execute(
-                    "UPDATE outbox SET status = 'approved', approved_by = 'you', error = '', "
-                    "updated_at = ? WHERE status = 'pending_review' "
-                    "AND COALESCE(error, '') NOT LIKE ?",
-                    (_utcnow().isoformat(), HELD_FOR_REVIEW + "%"),
-                )
+            cursor = await db.execute(
+                "UPDATE outbox SET status = 'approved', approved_by = 'you', error = '', "
+                "updated_at = ? WHERE id = ? AND status = 'pending_review'",
+                (_utcnow().isoformat(), item_id),
+            )
             await db.commit()
             return cursor.rowcount
 

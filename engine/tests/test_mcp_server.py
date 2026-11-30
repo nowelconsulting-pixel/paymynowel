@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The MCP server and the agent's token: what the coding agent can and can't reach."""
 
 import json
@@ -109,7 +110,7 @@ async def test_the_agent_can_pause_but_never_resume(core):
 
 
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/api/outbox/x/approve"), ("POST", "/api/outbox/approve-all"),
+    ("POST", "/api/outbox/x/approve"),
     ("POST", "/api/settings/env"), ("POST", "/api/signals/status"),
     ("POST", "/api/discover/run"), ("POST", "/api/sending-mode"),
     ("POST", "/api/trulyinbox/connect"), ("GET", "/api/settings"),

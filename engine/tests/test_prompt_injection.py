@@ -324,22 +324,6 @@ def test_lookalike_closing_tags_are_defused_too(fake):
     assert len(re.findall(r"<\s*/\s*untrusted", seen, re.IGNORECASE)) == 1
 
 
-@pytest.mark.asyncio
-async def test_approve_all_leaves_held_emails_for_one_by_one(state):
-    from tests.test_outbox_native import seed_prospect, _now_iso
-    pid = await seed_prospect(state, status="replied")
-    ok = await state.add_outbox_item(prospect_id=pid, to_email="jane@acme.com", subject="a", kind="reply",
-                                     body="fine", send_at=_now_iso(), status="pending_review")
-    held = await state.add_outbox_item(prospect_id=pid, to_email="jane@acme.com", subject="b", kind="reply",
-                                       body="x", send_at=_now_iso(), status="pending_review")
-    await state.update_outbox_item(held, error="held for your review: links to evil.example")
-    assert await state.approve_outbox() == 1
-    assert (await state.get_outbox_item(ok))["status"] == "approved"
-    assert (await state.get_outbox_item(held))["status"] == "pending_review"
-    assert await state.count_held_for_review() == 1
-    assert await state.approve_outbox(held) == 1          # one by one, it goes
-
-
 def test_training_on_your_site_marks_its_domain_as_yours():
     from sellbird.trainer import merge_trained_config
     learned = {"persona": {"company": "Acme"},
@@ -355,20 +339,6 @@ def test_training_on_your_site_marks_its_domain_as_yours():
     bare = merge_trained_config(learned, {"persona": {"company": "Acme", "email": "s@a.com"},
                                           "channels": {"email": {"provider": "smtp"}}})
     assert bare["channels"]["email"]["link_domains"] == ["acme.com"]
-
-
-def test_dashboard_approve_all_says_what_it_left(client):
-    import asyncio
-    import sqlite3
-    asyncio.run(StateManager(str(client.db_path)).init_db())
-    with sqlite3.connect(client.db_path) as db:
-        db.execute("INSERT INTO prospects (id, email, status) VALUES ('p1', 'a@x.test', 'replied')")
-        for oid, err in (("o1", ""), ("o2", "held for your review: links to evil.example")):
-            db.execute("INSERT INTO outbox (id, prospect_id, kind, step, to_email, subject, body, status, "
-                       "send_at, error) VALUES (?, 'p1', 'reply', 1, 'a@x.test', 's', 'b', 'pending_review', "
-                       "'2026-10-20T09:00:00', ?)", (oid, err))
-    db.close()
-    assert client.post("/api/outbox/approve-all").json() == {"success": True, "approved": 1, "held": 1}
 
 
 # ── training on a website ──
@@ -437,3 +407,18 @@ def test_asking_for_money_is_held(body):
 def test_price_and_payment_terms_pass():
     assert autopilot_review("hi", "It's $199 a month, payment terms net 30, cancel any time.",
                             _cfg_phones()) == []
+
+
+# ── NOWEL RH (Q3 du 30/11/2026) : aucun « tout approuver » ──
+
+
+@pytest.mark.asyncio
+async def test_there_is_no_approve_all(state):
+    with pytest.raises(ValueError):
+        await state.approve_outbox()
+    with pytest.raises(ValueError):
+        await state.approve_outbox("")
+
+
+def test_the_dashboard_has_no_approve_all_route(client):
+    assert client.post("/api/outbox/approve-all").status_code in (404, 405)

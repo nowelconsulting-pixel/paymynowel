@@ -2245,12 +2245,9 @@ function renderDraft(it) {
 
 function renderDesk(items) {
   if (!_desk.open || !items.some(x => x.id === _desk.open)) _desk.open = items.length ? items[0].id : null;
-  const free = approvable();
   return '<section class="sec"><h2>Drafts' + (_desk.total > items.length
       ? ' <span class="hint" style="margin-left:0">the first ' + items.length + ' of ' + _desk.total + '</span>' : '') +
     ' <span class="h-right">' + onlyYou() +
-      (free && !_desk.paused ? '<button class="btn btn-primary btn-sm" onclick="outboxApproveAll()" ' +
-        'title="Emails Sellbird held are left for you to approve one by one">Approve all ' + free + '</button>' : '') +
     '</span></h2><div class="drafts">' + items.map(renderDraft).join('') + '</div>' +
     '<p class="w-f" style="margin:0;padding:10px 20px 12px;border-top:1px solid var(--line)">Keys: <kbd>J</kbd> <kbd>K</kbd> move, ' +
       '<kbd>A</kbd> approve, <kbd>E</kbd> edit, <kbd>R</kbd> skip.</p></section>';
@@ -2259,12 +2256,6 @@ function renderDesk(items) {
 function paintDesk() {
   const el = document.getElementById('outbox-desk');
   if (el && _desk.items.length) el.innerHTML = renderDesk(_desk.items);
-}
-
-// How many Approve all would approve: every one waiting, less those Sellbird held.
-function approvable() {
-  const shown = _desk.items.length - _desk.items.filter(p => heldReason(p)).length;
-  return Math.max(shown, (_desk.total || 0) - _desk.items.filter(p => heldReason(p)).length);
 }
 
 // Open or close one draft in place. A second click mid-way reverses it:
@@ -2395,9 +2386,6 @@ function outboxCounts(pending) {
   navCount('nav-outbox', pending);
   navCount('nav-outbound', Math.max(0, (_counts['nav-outbound'] || 0) - (before - pending)));
   outboxAnswer(pending);
-  const approveAll = document.querySelector('#outbox-desk .sec > h2 .btn-primary');
-  const free = approvable();
-  if (approveAll) { if (free) approveAll.textContent = 'Approve all ' + free; else approveAll.remove(); }
 }
 
 function outboxAnswer(pending) {
@@ -2407,16 +2395,6 @@ function outboxAnswer(pending) {
         ' waiting for you. Each one says why that person, so you can decide in a minute.'
       : 'Nothing is waiting for you. ' + agentName() + ' adds drafts here as it writes them.',
     'Outbound');
-}
-
-async function outboxApproveAll() {
-  if (deskBusy()) return;
-  const data = await api('/api/outbox/approve-all', {method: 'POST'});
-  if (data && data.success) showToast('Approved ' + data.approved + ' email(s).' + (data.held
-    ? ' ' + data.held + ' Sellbird held ' + (data.held === 1 ? 'is' : 'are') + ' left for you to read and approve one by one.'
-    : ''), 'success');
-  else showToast(failMsg(data, 'Approve-all failed.'), 'error');
-  loadOutbox();
 }
 
 async function sendingToggle(action) {

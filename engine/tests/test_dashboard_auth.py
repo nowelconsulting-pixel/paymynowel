@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Who may use the dashboard API (sellbird/dashboard_auth.py).
 
 Everything here runs against throwaway paths: the token, .env, database and
@@ -318,7 +319,7 @@ def test_cross_site_simple_requests_change_nothing(env, content_type):
     form: no custom headers, a CORS-safelisted content type."""
     body = json.dumps({"SMTP_HOST": "relay.example.test"})
     with TestClient(dash.app, base_url=ORIGIN) as c:
-        for path in ("/api/settings/env", "/api/sellbird/start", "/api/outbox/approve-all",
+        for path in ("/api/settings/env", "/api/sellbird/start", "/api/outbox/x/approve",
                      "/api/sending/resume", "/api/signals/status"):
             r = c.post(path, content=body, headers={**CROSS_SITE, "Content-Type": content_type})
             assert r.status_code == 403

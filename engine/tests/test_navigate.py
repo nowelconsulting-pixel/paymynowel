@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The "go to" channel: a card click in the agent's chat (dashboard_navigate)
 turns the dashboard tab that is already open, with no link, code or token."""
 
@@ -105,7 +106,7 @@ def test_a_pass_can_only_navigate(client, agent, monkeypatch):  # noqa: F811
     ticket = _pass(agent)
     with _nobody() as anon:
         bearer = {"Authorization": f"Bearer {ticket}"}
-        for method, path in [("GET", "/api/today"), ("GET", "/api/outbox"), ("POST", "/api/outbox/approve-all"),
+        for method, path in [("GET", "/api/today"), ("GET", "/api/outbox"), ("POST", "/api/outbox/x/approve"),
                              ("POST", "/api/sending/resume"), ("POST", "/api/navigate"), ("GET", "/api/navigate/next")]:
             assert anon.request(method, path, headers=bearer, json={} if method == "POST" else None).status_code == 401
         # The pass in a body sent anywhere else does nothing either.

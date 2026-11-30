@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """A follow-up never goes out before, or too soon after, the email it follows.
 
 Sequence emails are staged with send times days apart. If step 1 is held
@@ -29,7 +30,8 @@ async def test_approving_a_week_late_sends_step_one_only(state):
     for item in await state.get_outbox(status="pending_review"):
         await state.update_outbox_item(
             item["id"], send_at=(week_ago + timedelta(days=3 * (item["step"] - 1))).isoformat())
-    await state.approve_outbox()                 # "Approve all", a week late
+    for item in await state.get_outbox(status="pending_review"):
+        await state.approve_outbox(item["id"])   # each approved, a week late (NOWEL RH : Q3)
 
     provider = FakeProvider()
     await make_sender(state, provider)._drain_due()

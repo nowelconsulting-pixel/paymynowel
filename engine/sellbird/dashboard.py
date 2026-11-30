@@ -2621,18 +2621,6 @@ async def set_sending_mode(request: Request):
     return out
 
 
-@app.post("/api/outbox/approve-all")
-async def outbox_approve_all():
-    try:
-        state = _state()
-        await state.init_db()
-        n = await state.approve_outbox()
-        # Held ones (possible planted link or leak) are approved one by one.
-        return {"success": True, "approved": n, "held": await state.count_held_for_review()}
-    except Exception as e:
-        return JSONResponse({"success": False, "message": str(e)}, status_code=500)
-
-
 @app.post("/api/outbox/{item_id}/approve")
 async def outbox_approve(item_id: str):
     try:
