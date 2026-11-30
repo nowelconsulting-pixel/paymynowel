@@ -1,5 +1,5 @@
 # Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
-"""Approval requirements apply to legacy providers; LinkedIn needs opt-in."""
+"""Réglages de sécurité par défaut. NOWEL RH : aucune automatisation LinkedIn (inventaire n° 34)."""
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -10,7 +10,7 @@ import yaml
 
 from sellbird.agents.handler import Handler
 from sellbird.agents.sender import Sender
-from sellbird.config import BrainConfig, EnvConfig, LinkedInChannelConfig
+from sellbird.config import BrainConfig, EnvConfig, SellbirdConfig
 from sellbird.models.campaign import Campaign, EmailStep
 from sellbird.models.prospect import Prospect
 from sellbird.paths import PROJECT_ROOT
@@ -23,33 +23,6 @@ async def state(tmp_path):
     state = StateManager(str(tmp_path / "test.db"))
     await state.init_db()
     return state
-
-
-def test_linkedin_is_disabled_in_model_and_shipped_template():
-    assert LinkedInChannelConfig().enabled is False
-    template = yaml.safe_load((PROJECT_ROOT / "sellbird.yaml").read_text())
-    assert template["channels"]["linkedin"]["enabled"] is False
-    assert LinkedInChannelConfig(enabled=True).enabled is True
-
-
-def test_product_training_does_not_enable_linkedin():
-    trainer = Trainer.__new__(Trainer)
-    trainer.brain_config = BrainConfig()
-    config = trainer._build_config({}, {}, {}, "acme.test")
-    assert config["channels"]["linkedin"]["enabled"] is False
-
-
-@pytest.mark.parametrize("enabled", [False, True])
-def test_setup_saves_explicit_linkedin_choice_for_existing_config(tmp_path, monkeypatch, enabled):
-    from sellbird import setup
-    path = tmp_path / "sellbird.yaml"
-    path.write_text(yaml.safe_dump({"channels": {"linkedin": {"enabled": not enabled}}}))
-    monkeypatch.setattr(setup, "CONFIG_FILE", path)
-    wizard = setup.SetupWizard()
-    wizard.env_vars["LINKEDIN_EMAIL"] = "user@example.test" if enabled else ""
-    wizard.config = {"channels": {"linkedin": {"enabled": enabled}}}
-    wizard._write_config()
-    assert yaml.safe_load(path.read_text())["channels"]["linkedin"]["enabled"] is enabled
 
 
 # ── a held Instantly setup stays visible and never stalls the pipeline ──
@@ -83,3 +56,16 @@ def test_status_still_works_when_the_config_is_invalid(tmp_path, monkeypatch, ca
     monkeypatch.setattr(sellbird.config, "load_config", invalid)
     cmd_status(SimpleNamespace(check=False))
     assert "Prospects:" in capsys.readouterr().out
+
+
+def test_no_linkedin_automation_anywhere():
+    """NOWEL RH : ni canal LinkedIn, ni identifiants, ni module d'automatisation."""
+    import importlib.util
+    assert "linkedin" not in SellbirdConfig.model_fields["channels"].annotation.model_fields
+    assert not hasattr(EnvConfig(), "linkedin_email") and not hasattr(EnvConfig(), "linkedin_password")
+    template = yaml.safe_load((PROJECT_ROOT / "sellbird.yaml").read_text())
+    assert "linkedin" not in template["channels"]
+    trainer = Trainer.__new__(Trainer)
+    trainer.brain_config = BrainConfig()
+    assert "linkedin" not in trainer._build_config({}, {}, {}, "acme.test")["channels"]
+    assert importlib.util.find_spec("sellbird.integrations.linkedin") is None

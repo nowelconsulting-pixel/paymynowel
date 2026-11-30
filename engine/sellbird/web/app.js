@@ -1615,7 +1615,6 @@ async function loadSettings() {
   document.getElementById('imap-user').value = data.imap_username || '';
   document.getElementById('m365-client').value = data.m365_client_id || '';
   document.getElementById('m365-tenant').value = data.m365_tenant_id || '';
-  document.getElementById('linkedin-email').value = data.linkedin_email || '';
   document.getElementById('cf-account-id').value = data.cloudflare_account_id || '';
 
   savedPh('gmail-secret', data.gmail_client_secret_set, 'Enter client secret');
@@ -1625,7 +1624,6 @@ async function loadSettings() {
   savedPh('reoon-key', data.reoon_api_key_set, '600 free/mo, reoon.com/email-verifier');
   savedPh('zerobounce-key', data.zerobounce_api_key_set, '100 free/mo, best for M365/Workspace catch-alls');
   savedPh('hunter-key', data.hunter_api_key_set, '50 free/mo + email-pattern lookup');
-  savedPh('linkedin-password', data.linkedin_password_set, 'Enter password');
   savedPh('cf-api-token', data.cloudflare_api_token_set, 'Your Cloudflare API Token');
 
   // Gmail auth status chip
@@ -1706,13 +1704,6 @@ async function saveEnv(payload, okMsg) {
 }
 
 // Secrets are only sent when typed: an empty box means "keep the saved one".
-function saveLinkedIn() {
-  const payload = {LINKEDIN_EMAIL: document.getElementById('linkedin-email').value.trim()};
-  const pass = document.getElementById('linkedin-password').value;
-  if (pass) payload.LINKEDIN_PASSWORD = pass;
-  saveEnv(payload, 'LinkedIn credentials saved.');
-}
-
 function saveCloudflare() {
   const payload = {CLOUDFLARE_ACCOUNT_ID: document.getElementById('cf-account-id').value.trim()};
   const token = document.getElementById('cf-api-token').value.trim();

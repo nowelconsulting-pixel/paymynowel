@@ -226,9 +226,7 @@ class SetupWizard:
         _print_step(2, total_steps, "Email Platform")
         await self._setup_email_platform()
 
-        # Step 3: LinkedIn (optional)
-        _print_step(3, total_steps, "LinkedIn (Optional)")
-        self._setup_linkedin()
+        # Step 3: LinkedIn — NOWEL RH : aucune automatisation (inventaire n° 34).
 
         # Step 4: Cloudflare crawling (optional)
         _print_step(4, total_steps, "Website Crawling (Optional)")
@@ -313,32 +311,6 @@ class SetupWizard:
         (inventaire n° 24) ; la boîte se connecte depuis l'administration."""
         _print_sellbird("Sending goes through a connected mailbox: Gmail, Microsoft 365 or SMTP.")
         _print_sellbird("Set channels.email.provider in sellbird.yaml (gmail by default).")
-
-    def _setup_linkedin(self):
-        """Configure LinkedIn credentials."""
-        _print_sellbird("I can search LinkedIn to find prospects matching your ICP.")
-        _print_sellbird("I'll log into your LinkedIn account using a browser, with")
-        _print_sellbird("conservative rate limits and human-like pacing.")
-        print("\n  ⚠  Heads up: automating LinkedIn violates their Terms of Service.")
-        print("     Accounts doing this can be restricted or banned. Only use an")
-        print("     account you're comfortable putting at risk, and keep the")
-        print("     default rate limits. This is entirely optional.")
-
-        use_linkedin = _ask_yes_no("Set up LinkedIn prospecting anyway?", default=False)
-
-        if use_linkedin:
-            email = _ask("LinkedIn email/username")
-            password = _ask("LinkedIn password (input hidden)", secret=True)
-            self.env_vars["LINKEDIN_EMAIL"] = email
-            self.env_vars["LINKEDIN_PASSWORD"] = password
-
-            _print_sellbird("Got it. I'll stay well under the rate limits and behave")
-            _print_sellbird("like a careful human, but the ToS risk is yours to own.")
-        else:
-            _print_sellbird("That's fine. I can still find prospects via Google")
-            _print_sellbird("and company websites. You can add LinkedIn later.")
-            self.env_vars["LINKEDIN_EMAIL"] = ""
-            self.env_vars["LINKEDIN_PASSWORD"] = ""
 
     def _setup_cloudflare(self):
         """Configure Cloudflare Browser Rendering for deep crawling."""
@@ -505,11 +477,6 @@ class SetupWizard:
                     "enabled": True,
                     "provider": "gmail",
                     "max_daily_sends": 50,
-                },
-                "linkedin": {
-                    "enabled": bool(self.env_vars.get("LINKEDIN_EMAIL")),
-                    "max_daily_connections": 20,
-                    "max_daily_messages": 10,
                 },
             },
             "usage": {
@@ -783,10 +750,6 @@ class SetupWizard:
                             _merge_answers(existing[section], self.config[section])
                 existing["usage"] = self.config.get("usage", existing.get("usage", {}))
                 existing["brain"] = self.config["brain"]
-                if "LINKEDIN_EMAIL" in self.env_vars:
-                    existing.setdefault("channels", {}).setdefault("linkedin", {})["enabled"] = bool(
-                        self.env_vars["LINKEDIN_EMAIL"]
-                    )
                 if "channels" in self.config:
                     existing.setdefault("channels", {})
                     if "email" in self.config["channels"]:
@@ -817,7 +780,6 @@ class SetupWizard:
         # Show what's configured
         checks = {
             "Claude Code CLI": _check_claude_cli(),
-            "LinkedIn": bool(self.env_vars.get("LINKEDIN_EMAIL")),
             "Cloudflare Crawl": bool(self.env_vars.get("CLOUDFLARE_ACCOUNT_ID")),
             "Product trained": _product_configured(),
             "Cold-email check (Precleared)": bool(

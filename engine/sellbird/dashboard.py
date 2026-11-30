@@ -255,7 +255,6 @@ _SETUP_FIX = {
     "verifier": {"fix": "settings", "field": "reoon-key", "fix_label": "Add a key"},
     "config": {"fix": "company", "field": "co-p-name", "fix_label": "Open Your company"},
     "product_trained": {"fix": "company", "fix_label": "Open Your company"},
-    "linkedin": {"fix": "settings", "fix_label": "Open Sending and keys"},
     "cloudflare": {"fix": "settings", "fix_label": "Open Sending and keys"},
     "warmup_service": {"fix": "inboxes", "fix_label": "Open Inboxes"},
     "find_sources": {"fix": "discover", "fix_label": "Open Find businesses"},
@@ -351,16 +350,6 @@ async def get_setup_status():
         "done": product_trained,
         "required": True,
         "help": "Sellbird reads your website to learn what you sell. Ask your agent: \"Train Sellbird on my website.\"",
-    })
-
-    # 7. LinkedIn (optional)
-    linkedin_email = env_vars.get("LINKEDIN_EMAIL", "") or os.getenv("LINKEDIN_EMAIL", "")
-    linkedin_pass = env_vars.get("LINKEDIN_PASSWORD", "") or os.getenv("LINKEDIN_PASSWORD", "")
-    checks.append({
-        "id": "linkedin", "label": "Connect LinkedIn",
-        "done": bool(linkedin_email) and bool(linkedin_pass),
-        "required": False,
-        "help": "Optional. Enter your LinkedIn credentials in Settings to enable LinkedIn prospecting.",
     })
 
     # 8. Cloudflare (optional)
@@ -604,7 +593,6 @@ async def get_settings():
     """Get current settings — presence flags only for secrets, never raw values."""
     env_vars = _read_env_file()
     all_keys = [
-        "LINKEDIN_EMAIL", "LINKEDIN_PASSWORD",
         "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN",
         "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET",
         "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
@@ -626,8 +614,6 @@ async def get_settings():
         "provider": _current_provider(),
         # Non-secret values echo back so fields repopulate; secrets are
         # presence-only so keys never leave the box.
-        "linkedin_email": env_vars.get("LINKEDIN_EMAIL", ""),
-        "linkedin_password_set": is_set("LINKEDIN_PASSWORD"),
         "cloudflare_account_id": env_vars.get("CLOUDFLARE_ACCOUNT_ID", ""),
         "cloudflare_api_token_set": is_set("CLOUDFLARE_API_TOKEN"),
         "gmail_client_id": env_vars.get("GMAIL_CLIENT_ID", ""),
@@ -663,8 +649,7 @@ async def save_env_settings(request: Request):
         return JSONResponse({"success": False, "message": "Invalid request body."}, status_code=400)
     async with _env_lock:
         updates = {}
-        for key in ["LINKEDIN_EMAIL", "LINKEDIN_PASSWORD",
-                     "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN",
+        for key in [             "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN",
                      "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET",
                      "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
                      "IMAP_HOST", "IMAP_PORT", "IMAP_USERNAME", "IMAP_PASSWORD",

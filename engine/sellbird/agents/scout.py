@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Scout — DIY prospecting without expensive tools.
 
 Architecture: Python does ALL web searching/scraping. Claude only
@@ -46,7 +47,6 @@ from sellbird.integrations.email_finder import (
     DEFAULT_PATTERN, SMALL_BUSINESS_PATTERN, find_email, site_email_evidence,
     verify_published_address,
 )
-from sellbird.integrations.linkedin import LinkedInAutomation
 from sellbird.models.company import Company
 from sellbird.models.prospect import COMPANY_INBOX_SOURCE, Prospect
 from sellbird.public_http import public_http_client
@@ -183,17 +183,12 @@ class Scout:
         # the mercy of Serper/Bing flakiness — cheapest, most reliable win
         # available before spending any queries.
         strategies.append(("known_companies", self._prospect_via_known_companies))
-        if self.config.channels.linkedin.enabled and self.env.linkedin_email:
-            strategies.append(("linkedin", self._prospect_via_linkedin))
         # Job boards first: hiring is the strongest intent signal, and the
         # strategy self-skips when python-jobspy isn't installed.
         strategies.append(("hiring_boards", self._prospect_via_hiring_boards))
-        # Web search for LinkedIn profiles yields names without a company or
-        # email, which Sellbird can't verify; it rides the same switch as the
-        # LinkedIn channel (and its login) so it is off unless LinkedIn
-        # prospecting is wanted, and doesn't spend the cycle's query budget.
-        if self.config.channels.linkedin.enabled and self.env.linkedin_email:
-            strategies.append(("profile_search", self._prospect_via_profile_search))
+        # NOWEL RH : aucune automatisation LinkedIn (connexion au compte ou
+        # recherche de profils) ; une file LinkedIn manuelle la remplacera
+        # (inventaire n° 34, décision 7 de PROMPT_MAITRE).
         strategies.append(("company_discovery", self._prospect_via_company_discovery))
 
         for name, strategy in strategies:
@@ -755,158 +750,7 @@ class Scout:
 
         return count
 
-    # ── Strategy 1: LinkedIn ──
 
-    async def _prospect_via_linkedin(self) -> int:
-        """Search LinkedIn for ICP-matching profiles."""
-        logger.info("Scout: Searching LinkedIn...")
-        linkedin = LinkedInAutomation(
-            self.env.linkedin_email, self.env.linkedin_password
-        )
-
-        try:
-            await linkedin.start()
-            if not await linkedin.login():
-                logger.warning("Scout: LinkedIn login failed. Skipping.")
-                return 0
-
-            count = 0
-            for title in self.config.icp.titles:
-                for industry in self.config.icp.industries:
-                    keywords = f"{title} {industry}"
-                    try:
-                        profiles = await linkedin.search_people(
-                            keywords=keywords, max_results=10
-                        )
-                    except Exception as e:
-                        logger.debug(f"LinkedIn search failed for '{keywords}': {e}")
-                        continue
-
-                    for profile in profiles or []:
-                        if not isinstance(profile, dict):
-                            continue
-
-                        first_name = (profile.get("first_name") or "").strip()
-                        last_name = (profile.get("last_name") or "").strip()
-                        p_title = (profile.get("title") or title).strip()
-                        company_name = (profile.get("company") or "").strip()
-                        li_url = (profile.get("linkedin_url") or "").strip()
-
-                        domain = ""
-                        company_id = ""
-                        if company_name:
-                            try:
-                                domain = await self._guess_domain(company_name)
-                            except Exception:
-                                domain = ""
-                            if domain:
-                                company_id = await self._ensure_company(
-                                    name=company_name,
-                                    domain=domain,
-                                    industry=industry,
-                                    source="linkedin_search",
-                                )
-
-                        email = ""
-                        email_status = ""
-                        if domain and first_name and last_name:
-                            email, email_status = await self._resolve_email(
-                                first_name, last_name, domain
-                            )
-
-                        prospect = Prospect(
-                            first_name=first_name,
-                            last_name=last_name,
-                            email=email,
-                            email_status=email_status,
-                            email_verified=(email_status == "verified"),
-                            linkedin_url=li_url,
-                            company=company_name,
-                            company_id=company_id,
-                            title=p_title,
-                            seniority=self._infer_seniority(p_title),
-                            industry=industry,
-                            source="linkedin_search",
-                            source_url=li_url,
-                        )
-
-                        if not prospect.is_valid():
-                            continue
-                        if await self._is_duplicate_prospect(prospect):
-                            continue
-
-                        await self.state.add_prospect(prospect)
-                        self._remember_prospect(prospect)
-                        count += 1
-                        logger.info(
-                            f"Scout: Added prospect {prospect.full_name()} "
-                            f"at {company_name}"
-                        )
-                        if count >= MAX_PROSPECTS_PER_CYCLE:
-                            return count
-
-            return count
-
-        finally:
-            try:
-                await linkedin.stop()
-            except Exception as e:
-                logger.debug(f"LinkedIn stop failed: {e}")
-
-    # ── Strategy 2: Web search → LinkedIn profiles ──
-
-    async def _prospect_via_profile_search(self) -> int:
-        """Find LinkedIn profiles via web search (any backend)."""
-        logger.info("Scout: Searching for LinkedIn profiles...")
-        count = 0
-
-        geo = self.config.icp.geography[0] if self.config.icp.geography else ""
-        industry = self.config.icp.industries[0] if self.config.icp.industries else ""
-
-        for title in self.config.icp.titles:
-            if self._queries_this_cycle >= MAX_QUERIES_PER_CYCLE:
-                break
-
-            query = f'site:linkedin.com/in "{title}"'
-            if industry:
-                query += f' "{industry}"'
-            if geo:
-                query += f' "{geo}"'
-
-            results = await self._web_search(query)
-
-            for url, snippet in results:
-                if "/in/" not in url:
-                    continue
-
-                parsed = self._parse_linkedin_url(url, snippet)
-                if not parsed:
-                    continue
-
-                prospect = Prospect(
-                    first_name=parsed.get("first_name", ""),
-                    last_name=parsed.get("last_name", ""),
-                    linkedin_url=url,
-                    title=title,
-                    seniority=self._infer_seniority(title),
-                    industry=industry,
-                    source="web_search",
-                    source_url=url,
-                )
-
-                if not prospect.is_valid():
-                    continue
-                if await self._is_duplicate_prospect(prospect):
-                    continue
-
-                await self.state.add_prospect(prospect)
-                self._remember_prospect(prospect)
-                count += 1
-
-                if count >= 15:
-                    return count
-
-        return count
 
     # ── Strategy 3: Find companies, then scrape team pages ──
 
@@ -2200,37 +2044,3 @@ Respond ONLY with the JSON array."""
                                   "superviseur", "contremaitre", "chef d'equipe"]):
             return "manager"
         return "individual"
-
-    def _parse_linkedin_url(self, url: str, snippet: str) -> dict | None:
-        """Parse a LinkedIn profile URL and snippet to extract a name.
-
-        Prefers the snippet (real cased names) and falls back to the URL slug.
-        """
-        # 1) Snippet often starts with "First Last - Title at Company".
-        if snippet:
-            name_match = re.match(
-                r"^\s*([A-Z][a-z]+)\s+([A-Z][a-z'\-]+)", snippet.strip()
-            )
-            if name_match:
-                return {
-                    "first_name": name_match.group(1),
-                    "last_name": name_match.group(2),
-                }
-
-        # 2) Fall back to the URL slug.
-        match = re.search(r"/in/([\w][\w-]+)", url)
-        if match:
-            slug = match.group(1)
-            # Remove trailing hex/numeric IDs that LinkedIn appends.
-            slug = re.sub(r"-[0-9a-f]{4,}$", "", slug)
-            slug = re.sub(r"-\d+$", "", slug)
-            parts = [p for p in slug.split("-") if p]
-            # Drop pure-numeric noise tokens.
-            parts = [p for p in parts if not p.isdigit()]
-            if len(parts) >= 2:
-                return {
-                    "first_name": parts[0].title(),
-                    "last_name": " ".join(p.title() for p in parts[1:]),
-                }
-
-        return None

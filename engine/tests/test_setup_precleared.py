@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for the optional Precleared step in `sellbird setup`: off unless the
 user says yes, saved answers are the defaults when setup is re-run, a free key
 can be had for an email address, a pasted key is read with hidden input, no
@@ -326,7 +327,7 @@ async def test_setup_asks_about_the_check_before_writing_anything(monkeypatch, c
     for name in ("_check_prerequisites", "_setup_email_platform", "_setup_product",
                  "_print_summary"):
         monkeypatch.setattr(wizard, name, record(name, is_async=True))
-    for name in ("_setup_linkedin", "_setup_cloudflare", "_setup_behavior",
+    for name in ("_setup_cloudflare", "_setup_behavior",
                  "_setup_compliance", "_write_env", "_write_config"):
         monkeypatch.setattr(wizard, name, record(name))
 
