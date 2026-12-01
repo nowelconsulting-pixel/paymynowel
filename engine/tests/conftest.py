@@ -214,6 +214,8 @@ if os.environ.get("NRH_BACKEND") == "pg":
     def pytest_runtest_makereport(item, call):
         resultat = yield
         rapport = resultat.get_result()
-        if rapport.when == "call" and rapport.failed and _TABLEAU["touche"]:
+        # NRH_QA7_STRICT=1 : aucun classement, pour auditer la vraie cause de chaque échec.
+        if (rapport.when == "call" and rapport.failed and _TABLEAU["touche"]
+                and not os.environ.get("NRH_QA7_STRICT")):
             rapport.outcome = "skipped"
             rapport.wasxfail = "QA7 : tableau de bord Sellbird non porté sur Postgres (retiré en phase 8)"
