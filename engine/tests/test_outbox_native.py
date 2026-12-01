@@ -311,7 +311,7 @@ async def _logged(state, action_type):
     import aiosqlite
     async with aiosqlite.connect(state.db_path) as db:
         async with db.execute(
-            "SELECT details_json FROM actions WHERE action_type = ?", (action_type,)
+            "SELECT details_json FROM actions_moteur WHERE action_type = ?", (action_type,)
         ) as cursor:
             return [json.loads(r[0]) for r in await cursor.fetchall()]
 
@@ -397,7 +397,7 @@ async def test_complaint_after_opt_out_still_reaches_a_human(state):
     assert [c.prospect_id for c in flagged] == [pid]
     import aiosqlite
     async with aiosqlite.connect(state.db_path) as db:
-        async with db.execute("SELECT action_type FROM actions") as cursor:
+        async with db.execute("SELECT action_type FROM actions_moteur") as cursor:
             logged = [r[0] for r in await cursor.fetchall()]
     assert "escalation" in logged
 
@@ -517,6 +517,6 @@ async def test_actions_are_indexed_by_type(state):
     import aiosqlite
     async with aiosqlite.connect(state.db_path) as db:
         async with db.execute("SELECT name FROM sqlite_master WHERE type = 'index' "
-                              "AND tbl_name = 'actions'") as cursor:
+                              "AND tbl_name = 'actions_moteur'") as cursor:
             names = {r[0] for r in await cursor.fetchall()}
     assert "idx_actions_type_created" in names

@@ -805,7 +805,7 @@ async def test_directory_title_still_filtered_after_adapter(provider, tmp_path, 
     assert report.new_companies == 1
     import sqlite3
     with closing(sqlite3.connect(state.db_path)) as db:
-        assert db.execute("SELECT domain, name FROM companies").fetchall() == [
+        assert db.execute("SELECT domain, name FROM comptes").fetchall() == [
             ("kettlemanroofing.com", "Kettleman Roofing")]
 
 

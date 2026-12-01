@@ -30,7 +30,7 @@ def _person(client, pid="p1", email="avery@example.com", **cols):  # noqa: F811
     client.get("/api/stats")     # creates the tables
     StateManager(str(client.db_path))
     run(StateManager(str(client.db_path)).init_db())
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, last_name, email, phone, status, company) "
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, last_name, email, phone, status, company) "
                          "VALUES (?, 'Avery', 'Stone', ?, ?, 'contacted', 'Example Roofing')",
          (pid, email, cols.get("phone", "+13035550119")))
     return pid
@@ -287,7 +287,7 @@ def test_an_import_checks_addresses_skips_the_never_email_list_and_emails_nobody
     pat = run(state.get_prospect_by_email("pat@example.com"))
     assert (pat.email_status, pat.source, pat.company) == ("verified", "import", "Example Plumbing")
     with sqlite3.connect(state.db_path) as conn:
-        assert conn.execute("SELECT lead_source, stage FROM prospects").fetchall() == [("import", "new")]
+        assert conn.execute("SELECT lead_source, stage FROM personnes").fetchall() == [("import", "new")]
         assert conn.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM consents").fetchone()[0] == 0     # a column is never a yes
 

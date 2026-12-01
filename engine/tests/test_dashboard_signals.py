@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Dashboard API for the signal-confirmation gate, cohorts, and Today.
 
 These cover the contract the UI depends on: Sellbird proposes signals, nothing
@@ -354,7 +355,7 @@ def test_cohort_over_previous_cap_and_stable_ties(client):
     asyncio.run(initialize())
     # Bulk seed rather than opening 10,001 individual connections.
     with closing(sqlite3.connect(client.db_path)) as db, db:
-        db.executemany('INSERT INTO companies (id, name) VALUES (?, ?)',
+        db.executemany('INSERT INTO comptes (id, name) VALUES (?, ?)',
                        [(f'{i:05}', 'Same') for i in range(10001)])
         db.executemany('INSERT INTO observations (id, company_id, signal_code, value_num) '
                        'VALUES (?, ?, ?, 1)',

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for the free PROFILE collector and the observation model."""
 
 import os
@@ -223,7 +224,7 @@ async def test_profile_upgrades_a_name_the_domain_does_not_back(state, monkeypat
                      {"id": derived, "name": "Grow With Us", "domain": "growwithus.us"}])
     import sqlite3
     with closing(sqlite3.connect(state.db_path)) as db:
-        names = dict(db.execute("SELECT domain, name FROM companies"))
+        names = dict(db.execute("SELECT domain, name FROM comptes"))
     assert names["managementharbor.com"] == "Management Harbor"
     assert names["birchmgt.com"] == "Birch Management"   # already right: untouched
     assert names["growwithus.us"] == "Grow Community Management"   # was domain-derived
@@ -259,8 +260,8 @@ async def test_profile_repairs_weak_names_and_retains_brands(
         await c.run([{"id": cid, "name": current, "domain": domain}])
     import sqlite3
     with closing(sqlite3.connect(state.db_path)) as db:
-        assert db.execute("SELECT name FROM companies WHERE id = ?", (cid,)).fetchone() == (expected,)
-        assert db.execute("SELECT company FROM prospects WHERE id = ?", (pid,)).fetchone() == (expected,)
+        assert db.execute("SELECT name FROM comptes WHERE id = ?", (cid,)).fetchone() == (expected,)
+        assert db.execute("SELECT company FROM personnes WHERE id = ?", (pid,)).fetchone() == (expected,)
 
 
 @pytest.mark.asyncio

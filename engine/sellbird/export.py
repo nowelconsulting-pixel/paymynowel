@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Prospect-list export — the list itself is the product.
 
 Produces a CSV that drops straight into Instantly, Smartlead, or any
@@ -64,7 +65,7 @@ async def collect_prospects(
             where.append(f"status IN ({placeholders})")
             params.extend(statuses)
 
-    sql = "SELECT * FROM prospects"
+    sql = "SELECT * FROM personnes"
     if where:
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY score DESC, created_at DESC"

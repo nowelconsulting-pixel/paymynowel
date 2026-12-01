@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The company register: every company Sellbird has found, one row each.
 
 Built on read from the database, so nothing is lost and it is always current:
@@ -102,14 +103,14 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
     """Every company (or just ``company_id``), best fit first, as register rows."""
     one, args = ("", ()) if company_id is None else (" AND {col} = ?", (company_id,))
     companies = await query_db(
-        "SELECT * FROM companies WHERE 1=1" + one.format(col="id") + " ORDER BY created_at", args)
+        "SELECT * FROM comptes WHERE 1=1" + one.format(col="id") + " ORDER BY created_at", args)
     if not companies:
         return []
     prospects = await query_db(
         "SELECT company_id, first_name, last_name, title, email, email_status, status "
-        "FROM prospects WHERE 1=1" + one.format(col="company_id"), args)
+        "FROM personnes WHERE 1=1" + one.format(col="company_id"), args)
     outbox = await query_db(
-        "SELECT p.company_id, o.status, o.send_at FROM outbox o JOIN prospects p ON p.id = o.prospect_id "
+        "SELECT p.company_id, o.status, o.send_at FROM outbox o JOIN personnes p ON p.id = o.prospect_id "
         "WHERE 1=1" + one.format(col="p.company_id"), args)
     observations = await query_db(
         "SELECT company_id, signal_code, value_text, value_num, observed_at FROM observations "

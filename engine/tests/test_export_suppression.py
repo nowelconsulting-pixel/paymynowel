@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Outreach exports honor opt-outs; raw exports retain them for inspection."""
 
 import asyncio
@@ -83,7 +84,7 @@ async def test_export_does_not_drop_legacy_null_pipeline_status(state):
     import aiosqlite
 
     async with aiosqlite.connect(state.db_path) as db:
-        await db.execute("UPDATE prospects SET status = NULL WHERE first_name = 'New'")
+        await db.execute("UPDATE personnes SET status = NULL WHERE first_name = 'New'")
         await db.commit()
     count, text = await export_prospects_csv(state)
     assert count == 3

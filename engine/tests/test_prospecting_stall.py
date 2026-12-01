@@ -60,7 +60,7 @@ async def age_all(state, days):
     from datetime import datetime, timedelta, timezone
     then = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)).isoformat()
     async with aiosqlite.connect(state.db_path) as db:
-        await db.execute("UPDATE prospects SET created_at = ?", (then,))
+        await db.execute("UPDATE personnes SET created_at = ?", (then,))
         await db.commit()
 
 

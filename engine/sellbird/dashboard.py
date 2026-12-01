@@ -460,20 +460,20 @@ async def get_suite():
         sending_ready = isinstance(setup, dict) and setup.get("percent", 0) == 100
         warmup = bool(await ti.get_choice(state)) or bool(os.getenv("TRULYINBOX_API_KEY", "").strip()) \
             or bool((_read_env_file().get("TRULYINBOX_API_KEY") or "").strip())
-        companies = await count("SELECT COUNT(*) AS n FROM companies")
-        campaigns = await count("SELECT COUNT(*) AS n FROM campaigns")
+        companies = await count("SELECT COUNT(*) AS n FROM comptes")
+        campaigns = await count("SELECT COUNT(*) AS n FROM campagnes")
         codes = await state.get_signal_codes()
         confirmed = sum(1 for c in codes if c.get("status") == "confirmed")
         proposed = sum(1 for c in codes if c.get("status") == "proposed")
         social_on = len(await state.active_social_playbooks())
-        leads = await count("SELECT COUNT(*) AS n FROM leads")
+        leads = await count("SELECT COUNT(*) AS n FROM demandes_entrantes")
         watches = len(await state.get_mention_watches(active_only=True))
         inbound = getattr(config, "inbound", None)
         form_senders = list(getattr(inbound, "form_senders", []) or [])
         booking_url = str(getattr(getattr(getattr(config, "product", None), "offer", None), "booking_url", "") or "")
         hooks = len(getattr(config, "webhooks", []) or [])
         agent_off = (await state.get_setting(AGENT_ACCESS_KEY) or "") == "off"
-        meetings = await count("SELECT COUNT(*) AS n FROM meetings")
+        meetings = await count("SELECT COUNT(*) AS n FROM rendez_vous")
 
         def part(name, what, st, screen, detail=""):
             return {"name": name, "what": what, "state": st, "label": SUITE_STATES[st],
@@ -531,11 +531,11 @@ async def campaign_report(campaign_id: str):
     state = _state()
     await state.init_db()
     if campaign_id == "latest":
-        rows = await query_db("SELECT id FROM campaigns ORDER BY created_at DESC LIMIT 1")
+        rows = await query_db("SELECT id FROM campagnes ORDER BY created_at DESC LIMIT 1")
         if not rows:
             return _refuse("There are no campaigns yet.", 404)
         campaign_id = rows[0]["id"]
-    rows = await query_db("SELECT id, name, status, prospect_ids_json, created_at FROM campaigns WHERE id = ?",
+    rows = await query_db("SELECT id, name, status, prospect_ids_json, created_at FROM campagnes WHERE id = ?",
                           (campaign_id,))
     if not rows:
         return _refuse("There is no such campaign.", 404)
@@ -555,9 +555,9 @@ async def campaign_report(campaign_id: str):
                       (campaign_id,))
     scheduled = await n("SELECT COUNT(*) AS n FROM outbox WHERE campaign_id = ? AND status = 'approved'",
                         (campaign_id,))
-    replied = await n(f"SELECT COUNT(*) AS n FROM prospects WHERE id IN ({marks}) AND status IN "
+    replied = await n(f"SELECT COUNT(*) AS n FROM personnes WHERE id IN ({marks}) AND status IN "
                       "('replied', 'interested', 'accepted_offer', 'meeting', 'not_interested')", tuple(people))
-    meetings = await n(f"SELECT COUNT(DISTINCT prospect_id) AS n FROM meetings WHERE prospect_id IN ({marks})",
+    meetings = await n(f"SELECT COUNT(DISTINCT prospect_id) AS n FROM rendez_vous WHERE prospect_id IN ({marks})",
                        tuple(people))
     reached = await n("SELECT COUNT(DISTINCT prospect_id) AS n FROM outbox WHERE campaign_id = ? AND status = 'sent'",
                       (campaign_id,))
@@ -901,8 +901,8 @@ async def get_companies():
     """Companies with contact counts, fit score and register status, best fit first."""
     rows = await query_db("""
         SELECT c.*,
-            (SELECT COUNT(*) FROM prospects p WHERE p.company_id = c.id) as contact_count
-        FROM companies c ORDER BY c.created_at DESC
+            (SELECT COUNT(*) FROM personnes p WHERE p.company_id = c.id) as contact_count
+        FROM comptes c ORDER BY c.created_at DESC
     """)
     try:
         from sellbird.config import load_config
@@ -941,7 +941,7 @@ async def export_companies():
 async def get_company_profile(company_id: str):
     """One company's facts for its detail card: the register row plus what
     Sellbird observed on its site (latest value per signal, with the page)."""
-    rows = await query_db("SELECT * FROM companies WHERE id = ?", (company_id,))
+    rows = await query_db("SELECT * FROM comptes WHERE id = ?", (company_id,))
     if not rows:
         return JSONResponse({"error": "not found"}, status_code=404)
     observations = await query_db(
@@ -965,7 +965,7 @@ async def get_company_profile(company_id: str):
 async def get_company_contacts(company_id: str):
     """Get all contacts for a specific company."""
     rows = await query_db(
-        "SELECT * FROM prospects WHERE company_id = ? ORDER BY score DESC",
+        "SELECT * FROM personnes WHERE company_id = ? ORDER BY score DESC",
         (company_id,),
     )
     return rows
@@ -994,7 +994,7 @@ async def add_feedback(request: Request):
         async with storage.connect(str(DB_PATH)) as db:
             # Ensure the table exists so feedback works even on a fresh install
             await db.execute(
-                """CREATE TABLE IF NOT EXISTS feedback (
+                """CREATE TABLE IF NOT EXISTS retours (
                     id TEXT PRIMARY KEY,
                     entity_type TEXT,
                     entity_id TEXT,
@@ -1003,7 +1003,7 @@ async def add_feedback(request: Request):
                 )"""
             )
             await db.execute(
-                "INSERT INTO feedback (id, entity_type, entity_id, comment) VALUES (?, ?, ?, ?)",
+                "INSERT INTO retours (id, entity_type, entity_id, comment) VALUES (?, ?, ?, ?)",
                 (feedback_id, entity_type, entity_id, comment),
             )
             await db.commit()
@@ -1017,7 +1017,7 @@ async def add_feedback(request: Request):
 async def get_feedback(entity_type: str, entity_id: str):
     """Get feedback for an entity."""
     rows = await query_db(
-        "SELECT * FROM feedback WHERE entity_type = ? AND entity_id = ? ORDER BY created_at DESC",
+        "SELECT * FROM retours WHERE entity_type = ? AND entity_id = ? ORDER BY created_at DESC",
         (entity_type, entity_id),
     )
     return rows
@@ -1182,13 +1182,13 @@ async def get_stats():
     """Pipeline overview stats."""
     try:
         prospects = await query_db(
-            "SELECT status, COUNT(*) as count FROM prospects GROUP BY status"
+            "SELECT status, COUNT(*) as count FROM personnes GROUP BY status"
         )
         prospect_total = sum(r["count"] for r in prospects)
         prospect_map = {r["status"]: r["count"] for r in prospects}
 
         campaigns = await query_db(
-            "SELECT status, COUNT(*) as count FROM campaigns GROUP BY status"
+            "SELECT status, COUNT(*) as count FROM campagnes GROUP BY status"
         )
         campaign_map = {r["status"]: r["count"] for r in campaigns}
 
@@ -1200,7 +1200,7 @@ async def get_stats():
         # Where each contact stands. Prospect status alone stops at
         # "replied"; how a reply went lives on its latest conversation.
         rows = await query_db("""
-            SELECT p.status, p.email_status, l.stage, l.intent, COUNT(*) AS count FROM prospects p
+            SELECT p.status, p.email_status, l.stage, l.intent, COUNT(*) AS count FROM personnes p
             LEFT JOIN (SELECT prospect_id, stage, intent, ROW_NUMBER() OVER (
                          PARTITION BY prospect_id ORDER BY updated_at DESC, created_at DESC) AS rn
                        FROM conversations) l ON l.prospect_id = p.id AND l.rn = 1
@@ -1212,14 +1212,14 @@ async def get_stats():
             pipeline[_pipeline_bucket(r["status"], r["stage"], r["intent"],
                                       r["email_status"])] += r["count"]
 
-        actions = await query_db("SELECT COUNT(*) as count FROM actions")
+        actions = await query_db("SELECT COUNT(*) as count FROM actions_moteur")
         action_count = actions[0]["count"] if actions else 0
 
         # usage_log rows are keyed by the LOCAL date (increment_usage /
         # get_usage_today use date.today()); SQLite's date('now') is UTC and
         # can select a different day's counts on either side of UTC midnight.
         usage = await query_db(
-            "SELECT claude_calls, codex_calls FROM usage_log WHERE date = ?",
+            "SELECT claude_calls, codex_calls FROM consommation_jour WHERE date = ?",
             (date.today().isoformat(),),
         )
         usage_today = (usage[0]["claude_calls"] or 0) if usage else 0
@@ -1299,12 +1299,12 @@ async def get_usage():
         ("week", "created_at >= datetime('now', '-7 days')"),
         ("month", "created_at >= datetime('now', '-30 days')"),
     ):
-        rows = await query_db(f"SELECT {_USAGE_SUM} FROM usage_events WHERE {where}")
+        rows = await query_db(f"SELECT {_USAGE_SUM} FROM consommation WHERE {where}")
         totals[label] = rows[0] if rows else {}
 
     def grouped(expr, alias):
         return (
-            f"SELECT {expr} AS {alias}, {_USAGE_SUM} FROM usage_events "
+            f"SELECT {expr} AS {alias}, {_USAGE_SUM} FROM consommation "
             f"WHERE created_at >= datetime('now', '-30 days') "
             f"GROUP BY {alias} ORDER BY output_tokens DESC LIMIT 25"
         )
@@ -1314,7 +1314,7 @@ async def get_usage():
     by_model = await query_db(grouped("CASE WHEN model = '' THEN 'unknown' ELSE model END", "model"))
     by_provider = await query_db(grouped("provider", "provider"))
     by_day = await query_db(
-        f"SELECT date(created_at) AS day, {_USAGE_SUM} FROM usage_events "
+        f"SELECT date(created_at) AS day, {_USAGE_SUM} FROM consommation "
         f"WHERE created_at >= datetime('now', '-30 days') "
         f"GROUP BY day ORDER BY day ASC"
     )
@@ -1347,10 +1347,10 @@ async def get_usage():
 
 @app.get("/api/prospects")
 async def get_prospects():
-    rows = await query_db("SELECT * FROM prospects ORDER BY created_at DESC LIMIT 200")
+    rows = await query_db("SELECT * FROM personnes ORDER BY created_at DESC LIMIT 200")
     # Someone whose opt-out was undone keeps a way to see what happened.
     undone = {r["pid"] for r in await query_db(
-        "SELECT DISTINCT json_extract(details_json, '$.prospect_id') AS pid FROM actions "
+        "SELECT DISTINCT json_extract(details_json, '$.prospect_id') AS pid FROM actions_moteur "
         "WHERE action_type = 'opt_out_undone' AND json_valid(details_json)")}
     for r in rows:
         r["opt_out_undone"] = r.get("id") in undone
@@ -1384,7 +1384,7 @@ async def get_leads():
         leads_ = await state.get_leads(limit=200)
         # The inbox a form's emails should go to: the first one Sellbird
         # reads, or the sender address from the config.
-        boxes = await query_db("SELECT address FROM mailboxes WHERE state != 'removed' ORDER BY created_at LIMIT 1")
+        boxes = await query_db("SELECT address FROM boites_envoi WHERE state != 'removed' ORDER BY created_at LIMIT 1")
         inbox = (boxes[0]["address"] if boxes else "") or (getattr(getattr(config, "persona", None), "email", "") or "")
         last_form = next((l for l in leads_ if l.get("via") == "form_email"), None)
         return {
@@ -1782,7 +1782,7 @@ async def get_email_records(domain: str = ""):
         config = load_config()
     except Exception as e:
         return {"error": f"Couldn't read {_resolve_config_file().name}: {e}"}
-    rows = await query_db("SELECT address FROM mailboxes WHERE state != 'retired'")
+    rows = await query_db("SELECT address FROM boites_envoi WHERE state != 'retired'")
     domains = _sending_domains(config, [r["address"] for r in rows])
     wanted = domain.strip().lower().rstrip(".")
     if wanted:
@@ -1811,7 +1811,7 @@ async def get_suppressions():
         state = _state()
         await state.init_db()
         rows = await state.list_suppressions(limit=SUPPRESSIONS_SHOWN)
-        counts = await query_db("SELECT reason, COUNT(*) AS n FROM suppressions GROUP BY reason")
+        counts = await query_db("SELECT reason, COUNT(*) AS n FROM oppositions GROUP BY reason")
         return {"rows": rows, "counts": {r["reason"]: r["n"] for r in counts},
                 "total": sum(r["n"] for r in counts), "shown": SUPPRESSIONS_SHOWN}
     except Exception as e:
@@ -1936,13 +1936,13 @@ async def agent_report(limit: int = 12):
         return int(next(iter(rows[0].values()))) if rows else 0
 
     day = {
-        "found": await one("SELECT COUNT(*) AS n FROM prospects WHERE created_at >= ?", (since,)),
+        "found": await one("SELECT COUNT(*) AS n FROM personnes WHERE created_at >= ?", (since,)),
         "written": await one("SELECT COUNT(*) AS n FROM outbox WHERE created_at >= ?", (since,)),
         "sent": await one("SELECT COUNT(*) AS n FROM outbox WHERE status = 'sent' AND sent_at >= ?", (since,)),
         "pending": await one("SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending_review'"),
     }
     actions = await query_db(
-        "SELECT action_type, agent, details_json, created_at FROM actions "
+        "SELECT action_type, agent, details_json, created_at FROM actions_moteur "
         "WHERE agent != 'main' ORDER BY created_at DESC LIMIT ?", (limit * 3,))
     log = []
     for a in actions:
@@ -2392,7 +2392,7 @@ async def get_prospect_stage(prospect_id: str):
     """One person's stage, source and every stage change, newest first."""
     state = _state()
     await state.init_db()
-    rows = await query_db("SELECT stage, lead_source FROM prospects WHERE id = ?", (prospect_id,))
+    rows = await query_db("SELECT stage, lead_source FROM personnes WHERE id = ?", (prospect_id,))
     if not rows:
         return _refuse("No such person.", 404)
     return {"stage": rows[0]["stage"] or "new", "source": rows[0]["lead_source"] or "cold_email",
@@ -2414,7 +2414,7 @@ async def set_prospect_stage(prospect_id: str, request: Request):
         return _refuse("stage must be one of: " + ", ".join(deals.STAGES), 400)
     state = _state()
     await state.init_db()
-    if not await query_db("SELECT id FROM prospects WHERE id = ?", (prospect_id,)):
+    if not await query_db("SELECT id FROM personnes WHERE id = ?", (prospect_id,)):
         return _refuse("No such person.", 404)
     change = await state.set_stage(prospect_id, stage, by=_who(request),
                                    reason=str(body.get("reason") or "")[:300], manual=True)
@@ -2441,7 +2441,7 @@ async def record_prospect_meeting(prospect_id: str, request: Request):
             return _refuse("starts_at must be a date and time like 2026-03-10T15:00", 400)
     state = _state()
     await state.init_db()
-    rows = await query_db("SELECT status FROM prospects WHERE id = ?", (prospect_id,))
+    rows = await query_db("SELECT status FROM personnes WHERE id = ?", (prospect_id,))
     if not rows:
         return _refuse("No such person.", 404)
     if rows[0]["status"] == "opted_out":
@@ -2479,10 +2479,10 @@ async def _with_context(items: list[dict]) -> list[dict]:
         "SELECT p.id, p.first_name, p.last_name, p.title, p.source, p.email_status, "
         "p.score, p.personalization_notes, p.company_id, c.name AS company_name, "
         "c.domain, c.website, c.description, c.industry AS found_by "
-        "FROM prospects p LEFT JOIN companies c ON c.id = p.company_id "
+        "FROM personnes p LEFT JOIN comptes c ON c.id = p.company_id "
         f"WHERE p.id IN ({_in(pids)})", tuple(pids)) if pids else [])}
     campaigns = {r["id"]: r["name"] for r in (await query_db(
-        f"SELECT id, name FROM campaigns WHERE id IN ({_in(cids)})",
+        f"SELECT id, name FROM campagnes WHERE id IN ({_in(cids)})",
         tuple(cids)) if cids else [])}
 
     company_ids = sorted({p["company_id"] for p in people.values() if p.get("company_id")})
@@ -2741,7 +2741,7 @@ def _extra_inboxes_connected() -> bool:
         return False
     try:
         with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as db:
-            row = db.execute("SELECT 1 FROM mailboxes WHERE state != 'retired' LIMIT 1").fetchone()
+            row = db.execute("SELECT 1 FROM boites_envoi WHERE state != 'retired' LIMIT 1").fetchone()
     except sqlite3.Error:
         return False   # no table yet: no extra inbox
     return row is not None
@@ -2822,7 +2822,7 @@ async def mark_prospect_sent(prospect_id: str, request: Request):
         if not isinstance(body, dict) or not isinstance(body.get("sent", True), bool):
             return _refuse('expected {"sent": true|false}', 400)
         sent = body.get("sent", True)
-        rows = await query_db("SELECT status FROM prospects WHERE id = ?", (prospect_id,))
+        rows = await query_db("SELECT status FROM personnes WHERE id = ?", (prospect_id,))
         if not rows:
             return _refuse("unknown prospect", 404)
         current = rows[0].get("status") or "new"
@@ -2943,7 +2943,7 @@ async def export_prospects(all: bool = False, min_score: int = 0, email_status: 
 
 @app.get("/api/campaigns")
 async def get_campaigns():
-    rows = await query_db("SELECT * FROM campaigns ORDER BY created_at DESC LIMIT 100")
+    rows = await query_db("SELECT * FROM campagnes ORDER BY created_at DESC LIMIT 100")
     sellbird_sends = _sellbird_can_send()
     send_as = "" if sellbird_sends else _send_as()
     footer = _compliance_view()["footer"]
@@ -2962,7 +2962,7 @@ async def get_campaigns():
         ids = row["prospect_ids"]
         row["recipients"] = await query_db(
             f"SELECT id, email, first_name, last_name, company, title, status, email_status, "
-            f"source, personalization_notes FROM prospects "
+            f"source, personalization_notes FROM personnes "
             f"WHERE id IN ({','.join('?' * len(ids))}) AND email != ''",
             tuple(ids),
         ) if ids else []
@@ -2987,7 +2987,7 @@ async def get_campaigns():
 @app.get("/api/prospects/{prospect_id}/opt-out")
 async def get_opt_out(prospect_id: str):
     """Why this person is opted out: the rule, the words and their message."""
-    rows = await query_db("SELECT status FROM prospects WHERE id = ?", (prospect_id,))
+    rows = await query_db("SELECT status FROM personnes WHERE id = ?", (prospect_id,))
     if not rows:
         return _refuse("unknown prospect", 404)
     status = rows[0].get("status") or "new"
@@ -3031,7 +3031,7 @@ async def undo_opt_out(prospect_id: str, request: Request):
         body = None
     if not isinstance(body, dict) or body.get("confirm") is not True:
         return _refuse('expected {"confirm": true}', 400)
-    rows = await query_db("SELECT email FROM prospects WHERE id = ?", (prospect_id,))
+    rows = await query_db("SELECT email FROM personnes WHERE id = ?", (prospect_id,))
     if not rows:
         return _refuse("unknown prospect", 404)
     state = _state()
@@ -3052,7 +3052,7 @@ async def get_offers_accepted():
     rows = await query_db("""
         SELECT c.id AS conversation_id, c.status, c.updated_at, c.prospect_id,
                p.first_name, p.last_name, p.email, p.title, p.company, p.company_id
-        FROM conversations c LEFT JOIN prospects p ON c.prospect_id = p.id
+        FROM conversations c LEFT JOIN personnes p ON c.prospect_id = p.id
         WHERE c.intent = 'accepted_offer'
         ORDER BY c.updated_at DESC LIMIT 100
     """)
@@ -3072,7 +3072,7 @@ async def get_conversations(awaiting: bool = False):
         SELECT c.*, p.first_name, p.last_name, p.email as prospect_email, p.company,
                p.status as prospect_status
         FROM conversations c
-        LEFT JOIN prospects p ON c.prospect_id = p.id
+        LEFT JOIN personnes p ON c.prospect_id = p.id
         ORDER BY c.updated_at DESC LIMIT 100
     """)
     # The stored thread holds replies and Sellbird's answers; the cold emails
@@ -3120,11 +3120,11 @@ async def _awaiting_reply() -> list[dict]:
         "SELECT o.prospect_id, o.step, o.subject, o.body, o.sent_at, "
         "p.first_name, p.last_name, p.email AS prospect_email, p.company, "
         "p.status AS prospect_status FROM outbox o "
-        "JOIN prospects p ON p.id = o.prospect_id "
+        "JOIN personnes p ON p.id = o.prospect_id "
         "WHERE o.kind = 'sequence' AND o.status = 'sent' "
         "AND p.status NOT IN ('replied', 'opted_out', 'lost', 'meeting', 'closed') "
         "AND COALESCE(p.email_status, '') != 'invalid' "
-        "AND NOT EXISTS (SELECT 1 FROM conversations c JOIN prospects q ON q.id = c.prospect_id "
+        "AND NOT EXISTS (SELECT 1 FROM conversations c JOIN personnes q ON q.id = c.prospect_id "
         "WHERE q.id = p.id OR (q.company_id = p.company_id AND COALESCE(p.company_id, '') != '')) "
         "ORDER BY o.sent_at DESC LIMIT 2000")
     for e in reversed(sent):
@@ -3190,7 +3190,7 @@ async def get_trend(days: int = 14, tz: int = 0):
 
     return {
         "days": labels,
-        "found": await per_day("prospects", "created_at"),
+        "found": await per_day("personnes", "created_at"),
         "sent": await per_day("outbox", "sent_at", "AND status = 'sent'"),
         "replies": await per_day("conversations", "created_at"),
     }
@@ -3202,10 +3202,10 @@ async def get_trend(days: int = 14, tz: int = 0):
 _ALL_DAYS = 730
 _METRIC_SQL = {
     # metric: (table and column it is dated by, extra WHERE, campaign column)
-    "found": ("prospects", "created_at", "", None),
+    "found": ("personnes", "created_at", "", None),
     "sent": ("outbox", "sent_at", "AND status = 'sent'", "campaign_id"),
     "replies": ("conversations", "created_at", "", "campaign_id"),
-    "meetings": ("meetings", "created_at", "AND status = 'booked'", None),
+    "meetings": ("rendez_vous", "created_at", "AND status = 'booked'", None),
 }
 
 
@@ -3218,7 +3218,7 @@ async def _range(days: int, tz: int):
     today = (datetime.now(timezone.utc) + timedelta(minutes=tz)).date()
     if days <= 0:
         first = None
-        for table, col in (("prospects", "created_at"), ("outbox", "sent_at"), ("conversations", "created_at")):
+        for table, col in (("personnes", "created_at"), ("outbox", "sent_at"), ("conversations", "created_at")):
             rows = await query_db(f"SELECT MIN(date({col}, ?)) AS d FROM {table} WHERE {col} IS NOT NULL", (shift,))
             d = rows[0]["d"] if rows else None
             if d and (first is None or d < first):
@@ -3245,7 +3245,7 @@ def _campaign_filter(metric: str, campaign: str) -> tuple[str, tuple]:
     if col:
         return f"AND {col} = ?", (campaign,)
     target = "id" if metric == "found" else "prospect_id"
-    return (f"AND {target} IN (SELECT j.value FROM campaigns c, json_each(c.prospect_ids_json) j "
+    return (f"AND {target} IN (SELECT j.value FROM campagnes c, json_each(c.prospect_ids_json) j "
             f"WHERE c.id = ?)"), (campaign,)
 
 
@@ -3275,12 +3275,12 @@ async def get_numbers(days: int = 30, tz: int = 0, campaign: str = ""):
         cextra, cargs = _campaign_filter("found", campaign)
         # The funnel follows one group: the people found in the range. Each
         # step is a part of the one before, so it never widens.
-        cohort = (f"SELECT id FROM prospects WHERE date(created_at, ?) >= ? {cextra}")
+        cohort = (f"SELECT id FROM personnes WHERE date(created_at, ?) >= ? {cextra}")
         cohort_args = (shift, start, *cargs)
         emailed = f"SELECT DISTINCT prospect_id FROM outbox WHERE status = 'sent' AND prospect_id IN ({cohort})"
         replied = f"SELECT DISTINCT prospect_id FROM conversations WHERE prospect_id IN ({emailed})"
-        met = (f"SELECT id FROM prospects WHERE id IN ({replied}) AND (stage IN ('meeting_booked', 'proposal', 'won') "
-               f"OR status = 'meeting' OR id IN (SELECT prospect_id FROM meetings WHERE status = 'booked'))")
+        met = (f"SELECT id FROM personnes WHERE id IN ({replied}) AND (stage IN ('meeting_booked', 'proposal', 'won') "
+               f"OR status = 'meeting' OR id IN (SELECT prospect_id FROM rendez_vous WHERE status = 'booked'))")
 
         async def count(q, args):
             rows = await query_db(f"SELECT COUNT(*) AS n FROM ({q})", args)
@@ -3291,7 +3291,7 @@ async def get_numbers(days: int = 30, tz: int = 0, campaign: str = ""):
             {"key": "replied", "label": "Replied", "n": await count(replied, cohort_args)},
             {"key": "meeting", "label": "Meeting", "n": await count(met, cohort_args)},
         ]
-        camps = await query_db("SELECT id, name, prospect_ids_json FROM campaigns ORDER BY created_at DESC")
+        camps = await query_db("SELECT id, name, prospect_ids_json FROM campagnes ORDER BY created_at DESC")
         sent_by = {r["campaign_id"]: r["n"] for r in await query_db(
             "SELECT campaign_id, COUNT(*) AS n FROM outbox WHERE status = 'sent' AND date(sent_at, ?) >= ? "
             "GROUP BY campaign_id", (shift, start))}
@@ -3306,7 +3306,7 @@ async def get_numbers(days: int = 30, tz: int = 0, campaign: str = ""):
                 people = 0
             by_campaign.append({"id": c["id"], "name": c.get("name") or "Untitled campaign", "people": people,
                                 "sent": sent_by.get(c["id"], 0), "replies": reply_by.get(c["id"], 0)})
-        boxes = await query_db("SELECT id, address FROM mailboxes ORDER BY created_at")
+        boxes = await query_db("SELECT id, address FROM boites_envoi ORDER BY created_at")
         box_sent = {r["mailbox_id"]: r["n"] for r in await query_db(
             "SELECT mailbox_id, COUNT(*) AS n FROM outbox WHERE status = 'sent' AND date(sent_at, ?) >= ? "
             "GROUP BY mailbox_id", (shift, start))}
@@ -3326,16 +3326,16 @@ async def get_numbers(days: int = 30, tz: int = 0, campaign: str = ""):
 # What each stat page lists under its chart.
 _STAT_LISTS = {
     "found": ("SELECT id, first_name, last_name, title, company, email, email_status, created_at AS at "
-              "FROM prospects WHERE date(created_at, ?) >= ? ORDER BY created_at DESC LIMIT 200"),
+              "FROM personnes WHERE date(created_at, ?) >= ? ORDER BY created_at DESC LIMIT 200"),
     "sent": ("SELECT o.id, o.prospect_id, o.to_email, o.subject, o.step, o.sent_at AS at, "
-             "p.first_name, p.last_name, p.company FROM outbox o LEFT JOIN prospects p ON p.id = o.prospect_id "
+             "p.first_name, p.last_name, p.company FROM outbox o LEFT JOIN personnes p ON p.id = o.prospect_id "
              "WHERE o.status = 'sent' AND date(o.sent_at, ?) >= ? ORDER BY o.sent_at DESC LIMIT 200"),
     "replies": ("SELECT c.id, c.prospect_id, c.stage, c.status, c.intent, c.created_at AS at, "
                 "p.first_name, p.last_name, p.company, p.email FROM conversations c "
-                "LEFT JOIN prospects p ON p.id = c.prospect_id "
+                "LEFT JOIN personnes p ON p.id = c.prospect_id "
                 "WHERE date(c.created_at, ?) >= ? ORDER BY c.created_at DESC LIMIT 200"),
     "meetings": ("SELECT m.id, m.prospect_id, m.starts_at, m.created_at AS at, p.first_name, p.last_name, "
-                 "p.company, p.email FROM meetings m LEFT JOIN prospects p ON p.id = m.prospect_id "
+                 "p.company, p.email FROM rendez_vous m LEFT JOIN personnes p ON p.id = m.prospect_id "
                  "WHERE m.status = 'booked' AND date(m.created_at, ?) >= ? ORDER BY m.created_at DESC LIMIT 200"),
 }
 
@@ -3420,7 +3420,7 @@ async def get_calendar(start: str = "", days: int = 7, tz: int = 0):
         meetings = await query_db(
             "SELECT p.id, p.first_name, p.last_name, p.email, p.title, p.company, "
             "COALESCE(m.created_at, p.updated_at) AS updated_at, m.starts_at, m.note "
-            "FROM prospects p LEFT JOIN meetings m ON m.id = (SELECT id FROM meetings "
+            "FROM personnes p LEFT JOIN rendez_vous m ON m.id = (SELECT id FROM rendez_vous "
             "  WHERE prospect_id = p.id AND status = 'booked' ORDER BY created_at DESC LIMIT 1) "
             "WHERE p.stage = 'meeting_booked' OR p.status = 'meeting' "
             "ORDER BY COALESCE(m.starts_at, m.created_at, p.updated_at) DESC LIMIT 50")
@@ -3444,7 +3444,7 @@ async def get_calendar(start: str = "", days: int = 7, tz: int = 0):
 
 @app.get("/api/activity")
 async def get_activity():
-    rows = await query_db("SELECT * FROM actions ORDER BY created_at DESC LIMIT 100")
+    rows = await query_db("SELECT * FROM actions_moteur ORDER BY created_at DESC LIMIT 100")
     for row in rows:
         try:
             row["details"] = json.loads(row.get("details_json", "{}"))
@@ -3708,16 +3708,16 @@ async def get_live_status():
     """
     now = datetime.now(timezone.utc).replace(tzinfo=None)  # DB stores naive UTC
     has_site = "COALESCE(domain, '') != ''"
-    companies = await _scalar("SELECT COUNT(*) FROM companies")
-    with_site = await _scalar(f"SELECT COUNT(*) FROM companies WHERE {has_site}")
+    companies = await _scalar("SELECT COUNT(*) FROM comptes")
+    with_site = await _scalar(f"SELECT COUNT(*) FROM comptes WHERE {has_site}")
     no_site = companies - with_site
     profiled = await _scalar(
-        f"SELECT COUNT(*) FROM companies WHERE {has_site} AND profile_checked_at IS NOT NULL")
+        f"SELECT COUNT(*) FROM comptes WHERE {has_site} AND profile_checked_at IS NOT NULL")
     checked = await _scalar(
-        f"SELECT COUNT(*) FROM companies WHERE {has_site} "
+        f"SELECT COUNT(*) FROM comptes WHERE {has_site} "
         "AND profile_checked_at IS NOT NULL AND prospects_checked_at IS NOT NULL")
 
-    prospects = await query_db("SELECT id, email, email_status, status FROM prospects")
+    prospects = await query_db("SELECT id, email, email_status, status FROM personnes")
     with_email = [p for p in prospects if p.get("email")]
     by_status: dict[str, int] = {}
     for p in with_email:
@@ -3730,7 +3730,7 @@ async def get_live_status():
 
     # Drafts are counted per person, not per campaign: one campaign can cover many.
     drafted: set[str] = set()
-    for row in await query_db("SELECT prospect_ids_json FROM campaigns"):
+    for row in await query_db("SELECT prospect_ids_json FROM campagnes"):
         try:
             ids = json.loads(row.get("prospect_ids_json") or "[]")
         except (json.JSONDecodeError, TypeError):
@@ -3751,11 +3751,11 @@ async def get_live_status():
                    and (p.get("email_status") or "guess") in HAND_SENDABLE_EMAIL}
     replies = sum(1 for p in prospects if p.get("status") in REPLY_STATUSES)
     cost = float(await _first(
-        "SELECT COALESCE(SUM(cost_usd), 0) AS c FROM runs", key="c") or 0)
+        "SELECT COALESCE(SUM(cost_usd), 0) AS c FROM executions", key="c") or 0)
 
     running, stopped = [], []
     for run in await query_db(
-            "SELECT * FROM runs WHERE status = 'running' ORDER BY started_at"):
+            "SELECT * FROM executions WHERE status = 'running' ORDER BY started_at"):
         started = _parse_ts(run.get("started_at"))
         elapsed = max(0.0, (now - started).total_seconds()) if started else 0.0
         last = _parse_ts(await _first(
@@ -3768,7 +3768,7 @@ async def get_live_status():
             continue
         if run.get("stage") == "profile" and started:
             done_in_run = await _scalar(
-                f"SELECT COUNT(*) FROM companies WHERE {has_site} AND profile_checked_at >= ?",
+                f"SELECT COUNT(*) FROM comptes WHERE {has_site} AND profile_checked_at >= ?",
                 (run["started_at"],))
             left = max(0, with_site - profiled)
             if left and done_in_run and elapsed > 0:
@@ -3776,7 +3776,7 @@ async def get_live_status():
         running.append(item)
 
     last_contact = _parse_ts(await _first(
-        "SELECT MAX(prospects_checked_at) AS t FROM companies"))
+        "SELECT MAX(prospects_checked_at) AS t FROM comptes"))
     finding_emails = bool(
         last_contact and (now - last_contact).total_seconds() < CONTACT_ACTIVE_SECONDS)
     reading = any(r["stage"] == "profile" for r in running)
@@ -3893,7 +3893,7 @@ async def get_today():
             "SELECT COUNT(*) AS n FROM conversations WHERE status = 'needs_human'"
         )
         needs_human = handed[0]["n"] if handed else 0
-        companies = await query_db("SELECT COUNT(*) AS n FROM companies")
+        companies = await query_db("SELECT COUNT(*) AS n FROM comptes")
         n_companies = companies[0]["n"] if companies else 0
 
         unprofiled_count = await state.count_companies_needing_profile()

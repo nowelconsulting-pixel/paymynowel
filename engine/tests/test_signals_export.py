@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for tech detection, company signals storage, and prospect export."""
 
 import os
@@ -81,7 +82,7 @@ async def test_legacy_company_rows_parse(state):
     import aiosqlite
     async with aiosqlite.connect(state.db_path) as db:
         await db.execute(
-            "INSERT INTO companies (id, name, domain, tech_stack_json, signals_json) "
+            "INSERT INTO comptes (id, name, domain, tech_stack_json, signals_json) "
             "VALUES ('c1', 'Old Co', 'old.com', '', 'not-json')"
         )
         await db.commit()

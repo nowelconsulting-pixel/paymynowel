@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The dashboard's frame: six places in a dock, every older tab still
 reachable, a layout that reads its own container, and the Calendar route."""
 
@@ -105,7 +106,7 @@ def test_calendar_counts_each_day_by_what_is_due(client):
     for i, (oid, status, send_at, sent_at) in enumerate(rows):
         _sql(client.db_path, "INSERT INTO outbox (id, prospect_id, step, to_email, status, send_at, sent_at) "
              "VALUES (?, 'p1', ?, 'a@example.com', ?, ?, ?)", (oid, i + 1, status, send_at, sent_at))
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, last_name, company, status) "
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, last_name, company, status) "
          "VALUES ('p1', 'Avery', 'Example', 'Acme', 'meeting')")
     _sql(client.db_path, "INSERT INTO conversations (id, prospect_id, created_at) VALUES ('c1', 'p1', ?)", (at(0),))
 

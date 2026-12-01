@@ -452,7 +452,7 @@ async def test_campaign_text_counts_as_ours_without_an_outbox_row(state):
     pid = await seed_prospect(state, status="contacted")
     with closing(sqlite3.connect(state.db_path)) as db, db:
         db.execute(
-            "INSERT INTO campaigns (id, name, channel, sequence_json, prospect_ids_json, status) "
+            "INSERT INTO campagnes (id, name, channel, sequence_json, prospect_ids_json, status) "
             "VALUES ('c9', 'x', 'email', ?, ?, 'active')",
             (json.dumps([{"step": 1, "subject": "hi", "delay_days": 0,
                           "body": "Hi {{first_name}}, we help attorney offices grow.\n\n" + old}]),
@@ -521,7 +521,7 @@ async def test_template_lines_with_merge_tags_are_recognised_when_quoted(state):
     pid = await seed_prospect(state, status="contacted")
     with closing(sqlite3.connect(state.db_path)) as db, db:
         db.execute(
-            "INSERT INTO campaigns (id, name, channel, sequence_json, prospect_ids_json, status) "
+            "INSERT INTO campagnes (id, name, channel, sequence_json, prospect_ids_json, status) "
             "VALUES ('c9', 'x', 'email', ?, ?, 'active')",
             (json.dumps([{"step": 1, "subject": "hi", "delay_days": 0,
                           "body": "We help {{company}} attorney offices grow."}]),

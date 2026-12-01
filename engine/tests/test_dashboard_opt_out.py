@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Why someone is opted out, and undoing it from the dashboard.
 
 An opt-out is permanent to Sellbird (state.update_prospect_status never moves
@@ -21,7 +22,7 @@ def _sql(db, query, params=()):
 
 def _seed(db, status="opted_out"):
     asyncio.run(StateManager(str(db)).init_db())
-    _sql(db, "INSERT INTO prospects (id, first_name, email, email_status, status) "
+    _sql(db, "INSERT INTO personnes (id, first_name, email, email_status, status) "
              "VALUES ('p1', 'Iris', 'i@x.test', 'verified', ?)", (status,))
 
 
@@ -29,7 +30,7 @@ def _record_opt_out(db, **details):
     d = {"prospect_id": "p1", "prospect_email": "i@x.test", "rule": "only_words",
          "matched": "stop", "why": 'Their reply was only "stop".', "message": "STOP",
          "conversation_id": "c1", **details}
-    _sql(db, "INSERT INTO actions (id, action_type, agent, details_json, created_at) "
+    _sql(db, "INSERT INTO actions_moteur (id, action_type, agent, details_json, created_at) "
              "VALUES ('a1', 'opt_out', 'handler', ?, '2026-10-20T09:00:00')", (json.dumps(d),))
 
 
@@ -68,7 +69,7 @@ def test_undo_needs_an_explicit_confirm(client):
     for body in (None, {}, {"confirm": False}, {"confirm": "yes"}, [1]):
         r = client.post("/api/prospects/p1/opt-out/undo", json=body)
         assert r.status_code == 400
-    assert _sql(client.db_path, "SELECT status FROM prospects")[0][0] == "opted_out"
+    assert _sql(client.db_path, "SELECT status FROM personnes")[0][0] == "opted_out"
 
 
 def test_undo_puts_them_back_as_replied_and_keeps_the_record(client):
@@ -81,14 +82,14 @@ def test_undo_puts_them_back_as_replied_and_keeps_the_record(client):
     assert r.status_code == 200 and r.json() == {"success": True, "status": "replied"}
 
     # 'replied' never restarts the sequence: what the opt-out cancelled stays cancelled.
-    assert _sql(client.db_path, "SELECT status FROM prospects")[0][0] == "replied"
+    assert _sql(client.db_path, "SELECT status FROM personnes")[0][0] == "replied"
     assert _sql(client.db_path, "SELECT status FROM outbox")[0][0] == "cancelled"
 
     data = client.get("/api/prospects/p1/opt-out").json()
     assert data["opted_out"] is False
     assert [h["action"] for h in data["history"]] == ["opt_out", "opt_out_undone"]
     [undone] = [json.loads(d) for (d,) in _sql(
-        client.db_path, "SELECT details_json FROM actions WHERE action_type = 'opt_out_undone'")]
+        client.db_path, "SELECT details_json FROM actions_moteur WHERE action_type = 'opt_out_undone'")]
     assert undone["prospect_id"] == "p1" and undone["previous_why"] == 'Their reply was only "stop".'
 
 
@@ -167,7 +168,7 @@ def test_an_undone_opt_out_without_a_reason_still_shows_their_message(client):
 
 def test_the_contact_list_flags_an_undone_opt_out(client):
     _seed(client.db_path)
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, email, status) VALUES ('p2', 'Ben', 'b@x.test', 'new')")
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, email, status) VALUES ('p2', 'Ben', 'b@x.test', 'new')")
     assert client.post("/api/prospects/p1/opt-out/undo", json={"confirm": True}).status_code == 200
     flags = {p["id"]: p["opt_out_undone"] for p in client.get("/api/prospects").json()}
     assert flags == {"p1": True, "p2": False}

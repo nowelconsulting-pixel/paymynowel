@@ -112,7 +112,7 @@ async def test_a_new_lead_is_a_person_with_the_form_source_and_one_event(state):
     record = await state.person_record(result["prospect_id"])
     assert record["person"]["lead_source"] == "form" and record["person"]["stage"] == "new"
     async with state._connect() as db:
-        async with db.execute("SELECT type, payload_json FROM events") as cur:
+        async with db.execute("SELECT type, payload_json FROM evenements_sortants") as cur:
             events = await cur.fetchall()
     assert [e[0] for e in events] == ["lead.created"]
     assert json.loads(events[0][1])["person"]["source"] == "form"

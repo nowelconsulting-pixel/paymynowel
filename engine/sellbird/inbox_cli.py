@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """`sellbird inboxes`: connect and run the extra inboxes you send from.
 
 Nothing here prints a token or password. SMTP passwords are asked for with
@@ -193,7 +194,7 @@ async def _find(store: MailboxStore, address: str) -> dict | None:
 
 
 async def _find_campaign(store: MailboxStore, ref: str) -> str | None:
-    rows = await store._rows("SELECT id, name FROM campaigns WHERE id = ? OR name = ?",
+    rows = await store._rows("SELECT id, name FROM campagnes WHERE id = ? OR name = ?",
                              (ref, ref))
     if len(rows) != 1:
         print(f"\n  {'No' if not rows else 'More than one'} campaign matches {ref!r}. "

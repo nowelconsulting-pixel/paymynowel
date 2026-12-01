@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """/api/numbers, /api/stat/{metric}, the calendar's hours and the setup
 steps' fix links: every figure from a record. Every name here is made up."""
 
@@ -24,16 +25,16 @@ def _sql(db, query, params=()):
 def _seed(db):
     # Three found this week, one found 10 days ago (the period before a 7-day range).
     for i in range(3):
-        _sql(db, "INSERT INTO prospects (id, first_name, company, created_at) VALUES (?, ?, 'Example Co', ?)",
+        _sql(db, "INSERT INTO personnes (id, first_name, company, created_at) VALUES (?, ?, 'Example Co', ?)",
              (f"p{i}", f"Pat{i}", _ts(1)))
-    _sql(db, "INSERT INTO prospects (id, first_name, created_at) VALUES ('old', 'Sam', ?)", (_ts(10),))
-    _sql(db, "INSERT INTO campaigns (id, name, prospect_ids_json) VALUES ('c1', 'Example run', '[\"p0\", \"p1\"]')")
+    _sql(db, "INSERT INTO personnes (id, first_name, created_at) VALUES ('old', 'Sam', ?)", (_ts(10),))
+    _sql(db, "INSERT INTO campagnes (id, name, prospect_ids_json) VALUES ('c1', 'Example run', '[\"p0\", \"p1\"]')")
     for i in range(2):
         _sql(db, "INSERT INTO outbox (id, campaign_id, prospect_id, status, sent_at, created_at) "
                  "VALUES (?, 'c1', ?, 'sent', ?, ?)", (f"o{i}", f"p{i}", _ts(1), _ts(2)))
     _sql(db, "INSERT INTO conversations (id, prospect_id, campaign_id, created_at) VALUES ('v1', 'p0', 'c1', ?)",
          (_ts(0),))
-    _sql(db, "UPDATE prospects SET stage = 'meeting_booked' WHERE id = 'p0'")
+    _sql(db, "UPDATE personnes SET stage = 'meeting_booked' WHERE id = 'p0'")
 
 
 def test_numbers_series_previous_and_funnel(client):  # noqa: F811

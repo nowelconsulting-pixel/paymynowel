@@ -157,13 +157,13 @@ class MailboxStore(StateManager):
 
     async def list_mailboxes(self, *, include_retired: bool = False) -> list[dict]:
         where = "" if include_retired else " WHERE state != 'retired'"
-        return await self._rows(f"SELECT * FROM mailboxes{where} ORDER BY created_at, address")
+        return await self._rows(f"SELECT * FROM boites_envoi{where} ORDER BY created_at, address")
 
     async def get_mailbox(self, mailbox_id: str) -> dict | None:
-        return await self._one("SELECT * FROM mailboxes WHERE id = ?", (mailbox_id,))
+        return await self._one("SELECT * FROM boites_envoi WHERE id = ?", (mailbox_id,))
 
     async def get_mailbox_by_address(self, address: str) -> dict | None:
-        return await self._one("SELECT * FROM mailboxes WHERE address = ?", (_norm(address),))
+        return await self._one("SELECT * FROM boites_envoi WHERE address = ?", (_norm(address),))
 
     async def add_mailbox(self, *, mailbox_id: str, address: str, provider: str,
                           connection: str, display_name: str = "", credential_ref: str = "",
@@ -177,7 +177,7 @@ class MailboxStore(StateManager):
             # An inbox removed before and connected again: the same row,
             # active again with its new connection (its id names it everywhere).
             cur = await db.execute(
-                "UPDATE mailboxes SET state = 'active', provider = ?, connection = ?,"
+                "UPDATE boites_envoi SET state = 'active', provider = ?, connection = ?,"
                 " display_name = ?, credential_ref = ?, settings_json = ?,"
                 " warmup_started_at = ?, paused_reason = '', cap_override = NULL"
                 " WHERE id = ? AND address = ? AND state = 'retired'",
@@ -190,13 +190,13 @@ class MailboxStore(StateManager):
                 # The UNIQUE address is the duplicate check, so two connects
                 # of one address at once can't both get in.
                 await db.execute(
-                    "INSERT INTO mailboxes (id, address, display_name, provider, connection,"
+                    "INSERT INTO boites_envoi (id, address, display_name, provider, connection,"
                     " credential_ref, settings_json, warmup_started_at)"
                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (mailbox_id, addr, (display_name or "").strip(), provider, connection,
                      credential_ref, json.dumps(settings or {}), warmup_started_at or None))
             except sqlite3.IntegrityError as e:
-                if "mailboxes.address" in str(e):
+                if "address" in str(e):   # SQLite : boites_envoi.address ; Postgres : boites_envoi_address_key
                     raise MailboxExists(addr) from None
                 raise
             await db.commit()
@@ -205,7 +205,7 @@ class MailboxStore(StateManager):
     async def set_pause(self, mailbox_id: str, reason: str) -> bool:
         """Pause an inbox with a reason; an empty reason resumes it."""
         async with self._connect() as db:
-            cur = await db.execute("UPDATE mailboxes SET paused_reason = ? WHERE id = ?",
+            cur = await db.execute("UPDATE boites_envoi SET paused_reason = ? WHERE id = ?",
                                    ((reason or "").strip(), mailbox_id))
             await db.commit()
             return cur.rowcount > 0
@@ -216,14 +216,14 @@ class MailboxStore(StateManager):
                                 or not 1 <= cap <= HARD_MAX_INBOX_CAP):
             raise ValueError(f"cap must be between 1 and {HARD_MAX_INBOX_CAP}")
         async with self._connect() as db:
-            cur = await db.execute("UPDATE mailboxes SET cap_override = ? WHERE id = ?",
+            cur = await db.execute("UPDATE boites_envoi SET cap_override = ? WHERE id = ?",
                                    (cap, mailbox_id))
             await db.commit()
             return cur.rowcount > 0
 
     async def set_display_name(self, mailbox_id: str, name: str) -> bool:
         async with self._connect() as db:
-            cur = await db.execute("UPDATE mailboxes SET display_name = ? WHERE id = ?",
+            cur = await db.execute("UPDATE boites_envoi SET display_name = ? WHERE id = ?",
                                    ((name or "").strip(), mailbox_id))
             await db.commit()
             return cur.rowcount > 0
@@ -233,29 +233,29 @@ class MailboxStore(StateManager):
         another inbox at the next send; threads already started there end."""
         async with self._connect() as db:
             cur = await db.execute(
-                "UPDATE mailboxes SET state = 'retired' WHERE id = ? AND state != 'retired'",
+                "UPDATE boites_envoi SET state = 'retired' WHERE id = ? AND state != 'retired'",
                 (mailbox_id,))
-            await db.execute("DELETE FROM campaign_mailboxes WHERE mailbox_id = ?", (mailbox_id,))
+            await db.execute("DELETE FROM campagnes_boites WHERE mailbox_id = ?", (mailbox_id,))
             await db.commit()
             return cur.rowcount > 0
 
     async def set_campaign_pool(self, campaign_id: str, mailbox_ids: list[str]) -> None:
         """Replace which inboxes a campaign sends from (empty = every inbox)."""
         async with self._connect() as db:
-            await db.execute("DELETE FROM campaign_mailboxes WHERE campaign_id = ?", (campaign_id,))
+            await db.execute("DELETE FROM campagnes_boites WHERE campaign_id = ?", (campaign_id,))
             await db.executemany(
-                "INSERT INTO campaign_mailboxes (campaign_id, mailbox_id) VALUES (?, ?)",
+                "INSERT INTO campagnes_boites (campaign_id, mailbox_id) VALUES (?, ?)",
                 [(campaign_id, m) for m in dict.fromkeys(mailbox_ids)])
             await db.commit()
 
     async def campaign_pool(self, campaign_id: str) -> set[str]:
         rows = await self._rows(
-            "SELECT mailbox_id FROM campaign_mailboxes WHERE campaign_id = ?", (campaign_id,))
+            "SELECT mailbox_id FROM campagnes_boites WHERE campaign_id = ?", (campaign_id,))
         return {r["mailbox_id"] or MAIN for r in rows}
 
     async def campaign_pools(self) -> dict[str, set[str]]:
         pools: dict[str, set[str]] = {}
-        for r in await self._rows("SELECT campaign_id, mailbox_id FROM campaign_mailboxes"):
+        for r in await self._rows("SELECT campaign_id, mailbox_id FROM campagnes_boites"):
             pools.setdefault(r["campaign_id"], set()).add(r["mailbox_id"] or MAIN)
         return pools
 

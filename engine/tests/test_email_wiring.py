@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for email_status persistence and sender/scout wiring."""
 
 import os
@@ -80,7 +81,7 @@ async def test_migration_downgrades_legacy_verified(state):
     import aiosqlite
     async with aiosqlite.connect(state.db_path) as db:
         await db.execute(
-            "INSERT INTO prospects (id, first_name, last_name, email, "
+            "INSERT INTO personnes (id, first_name, last_name, email, "
             "email_verified, email_status, title, status) "
             "VALUES ('leg1','Old','Row','old@acme.com',1,'guess','VP','new')"
         )
@@ -158,7 +159,7 @@ async def _contacted_at(state, email, utc_iso, status="contacted"):
         email_status="verified", email_verified=True, status=status,
     ))
     async with aiosqlite.connect(state.db_path) as db:
-        await db.execute("UPDATE prospects SET updated_at = ? WHERE id = ?", (utc_iso, pid))
+        await db.execute("UPDATE personnes SET updated_at = ? WHERE id = ?", (utc_iso, pid))
         await db.commit()
 
 

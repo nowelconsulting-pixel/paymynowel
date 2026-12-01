@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The Outbox review desk: the facts behind each draft, and editing it.
 
 Reviewing a cold email means checking its claims against what Sellbird actually
@@ -160,7 +161,7 @@ def test_an_edit_is_logged_with_what_it_replaced(client):
     _, item_id = asyncio.run(_seed(client.db_path))
     client.post(f"/api/outbox/{item_id}/edit", json={"subject": "your portal", "body": "New text"})
     rows = asyncio.run(dash.query_db(
-        "SELECT details_json FROM actions WHERE action_type = 'outbox_edited'"))
+        "SELECT details_json FROM actions_moteur WHERE action_type = 'outbox_edited'"))
     assert len(rows) == 1
     details = json.loads(rows[0]["details_json"])
     assert details["outbox_id"] == item_id
@@ -179,7 +180,7 @@ def test_every_open_role_shows_and_unlabelled_signals_keep_their_code(client):
     state, _ = asyncio.run(_seed(client.db_path))
 
     async def more():
-        cid = (await dash.query_db("SELECT id FROM companies"))[0]["id"]
+        cid = (await dash.query_db("SELECT id FROM comptes"))[0]["id"]
         await state.add_observations([
             {"company_id": cid, "signal_code": "HIRING_ROLE", "value_text": "Roofing estimator",
              "run_id": "r1"},
@@ -207,7 +208,7 @@ def test_an_approved_edit_is_what_gets_sent(client):
 
     async def send():
         async with aiosqlite.connect(client.db_path) as db:
-            await db.execute("UPDATE prospects SET email_status = 'verified'")
+            await db.execute("UPDATE personnes SET email_status = 'verified'")
             await db.commit()
         provider = FakeProvider()
         await make_sender(state, provider)._drain_due()
@@ -222,7 +223,7 @@ def test_a_closed_role_shows_as_not_hiring_to_the_reviewer(client):
     state, _ = asyncio.run(_seed(client.db_path))
 
     async def more():
-        cid = (await dash.query_db("SELECT id FROM companies"))[0]["id"]
+        cid = (await dash.query_db("SELECT id FROM comptes"))[0]["id"]
         await state.add_observations([
             {"company_id": cid, "signal_code": "HIRING_ROLE", "value_text": "Head of Growth",
              "run_id": "r1", "observed_at": "2026-09-01 10:00:00"},

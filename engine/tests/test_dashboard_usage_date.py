@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Daily dashboard counters use the same local date as usage_log writers."""
 
 import asyncio
@@ -19,7 +20,7 @@ def test_stats_use_local_day_when_sqlite_utc_day_differs(client, monkeypatch, of
         utc_day = date.fromisoformat(db.execute("SELECT date('now')").fetchone()[0])
         local_day = utc_day + timedelta(days=offset)
         db.executemany(
-            "INSERT INTO usage_log (id, date, claude_calls, codex_calls) VALUES (?, ?, ?, ?)",
+            "INSERT INTO consommation_jour (id, date, claude_calls, codex_calls) VALUES (?, ?, ?, ?)",
             [("utc", utc_day.isoformat(), 91, 92),
              ("local", local_day.isoformat(), 3, 7)],
         )

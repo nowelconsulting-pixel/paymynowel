@@ -101,7 +101,7 @@ async def days_pass(state, days=4):
 async def logged_receipts(state):
     async with aiosqlite.connect(state.db_path) as db:
         async with db.execute(
-            "SELECT details_json FROM actions WHERE action_type = 'email_sent'"
+            "SELECT details_json FROM actions_moteur WHERE action_type = 'email_sent'"
         ) as cursor:
             rows = await cursor.fetchall()
     return [json.loads(r[0]).get("precleared_receipt", "") for r in rows]
