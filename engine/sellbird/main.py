@@ -498,6 +498,15 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
             except Exception as e:
                 logger.warning(f"Events: delivery pass failed: {type(e).__name__}")
 
+            # 6c. NOWEL RH (phases 6 et 7) : réveils programmés et dossiers de transmission
+            # des rendez-vous du lendemain. Une erreur ici n'arrête jamais le cycle.
+            try:
+                from sellbird import dossier, parcours
+                await parcours.reveiller(state)
+                await dossier.generer_la_veille(state)
+            except Exception as e:
+                logger.warning(f"Parcours : réveils ou dossiers impossibles ({type(e).__name__}).")
+
             # 7. Extensions' tick steps (sellbird.extensions). Each is
             # isolated: a failing step is logged and never stops the loop.
             await run_tick_steps(config, state)

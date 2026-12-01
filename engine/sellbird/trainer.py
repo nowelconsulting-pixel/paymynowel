@@ -1041,3 +1041,15 @@ if __name__ == "__main__":
     from sellbird.textio import utf8_stdio
     utf8_stdio()
     main()
+
+
+async def amorcer_playbook(state, chemin_texte, idcc: str = "1486", role_cible: str = "dirigeant") -> dict:
+    """NOWEL RH (phase 7) : amorce le playbook d'une convention à partir d'un texte fourni
+    (par défaut deploy/playbook-1486.md), sans appel réseau ni modèle. La version proposée est
+    inactive : seule une personne l'active (sellbird.playbooks)."""
+    from pathlib import Path as _Path
+
+    from sellbird import playbooks
+    texte = _Path(chemin_texte).read_text(encoding="utf-8")
+    return await playbooks.proposer_version(state, texte, idcc=idcc, role_cible=role_cible, propose_par="agent",
+                                            justification=f"amorcé depuis {_Path(chemin_texte).name}")

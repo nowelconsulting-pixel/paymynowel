@@ -683,6 +683,11 @@ class BrainConfig(BaseModel):
 
     provider: str = "claude"
     model: str = ""  # empty = the provider's own default
+    # NOWEL RH (phase 7) : langue des consignes et des guides (« fr » : prompts/fr et skills/fr,
+    # paie Syntec ; repli sur le texte d'origine quand une version française manque).
+    langue: str = "en"
+    # NOWEL RH (phase 7) : le lecteur de réponses remplit la grille et classe les signaux.
+    lecteur: bool = True
 
     @field_validator("provider", mode="before")
     @classmethod

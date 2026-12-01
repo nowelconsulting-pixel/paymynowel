@@ -773,6 +773,24 @@ MIGRATIONS: list[str] = [
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS opportunites_compte_idx ON opportunites(compte_id, created_at);
     """,
+    # ── v32 (NOWEL RH, phase 7) : rendez-vous transmis (objectif, dossier de transmission, résultat)
+    # et playbooks versionnés, comme dans Postgres (0003, 0004). ──
+    """
+    ALTER TABLE rendez_vous ADD COLUMN opportunite_id TEXT;
+    ALTER TABLE rendez_vous ADD COLUMN objectif TEXT DEFAULT '';
+    ALTER TABLE rendez_vous ADD COLUMN dossier_transmission TEXT;
+    ALTER TABLE rendez_vous ADD COLUMN dossier_genere_le TIMESTAMP;
+    ALTER TABLE rendez_vous ADD COLUMN resultat TEXT;
+    ALTER TABLE rendez_vous ADD COLUMN resultat_note TEXT DEFAULT '';
+    ALTER TABLE rendez_vous ADD COLUMN resultat_le TIMESTAMP;
+    CREATE TABLE IF NOT EXISTS playbooks (
+      id TEXT PRIMARY KEY, idcc TEXT NOT NULL, role_cible TEXT DEFAULT 'dirigeant', version INTEGER NOT NULL,
+      actif BOOLEAN DEFAULT 0, axes TEXT DEFAULT '[]', arguments TEXT DEFAULT '[]', problematiques TEXT DEFAULT '[]',
+      questions TEXT DEFAULT '[]', instructions TEXT DEFAULT '', prompt TEXT DEFAULT '', modeles TEXT DEFAULT '[]',
+      sequence TEXT DEFAULT '[]', propose_par TEXT DEFAULT 'florian', justification TEXT DEFAULT '',
+      valide_par TEXT, valide_le TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (idcc, role_cible, version));
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
