@@ -28,11 +28,8 @@ Passe de nuit (suite) du 01/12/2026 : enchaîner phase 7 (branche `phase-7` ← 
 
 Phase 7 :
 1. FAIT : QA16 (maturité : bulletins ≥ 10 s'il est connu) ; transmission = rendez-vous + objectif écrit ; SQLite v32 (rendez_vous NOWEL, playbooks).
-2. À FAIRE : `sellbird/lecteur.py` (grille + signaux depuis une réponse, prompt `prompts/fr/lecteur.md`, branché dans le Handler) ;
-3. playbook IDCC 1486 (`sellbird/playbooks.py`, amorçage par `trainer.py` depuis `deploy/playbook-1486.md`) ;
-4. dossier de transmission la veille (`sellbird/dossier.py`, branché dans le cycle) ;
-5. `brain.langue: fr` + `prompts/fr/` et `skills/fr/` ;
-6. tests simulés, suites complètes, `docs/phases/phase-7.md`, PR.
+2-5. FAIT : lecteur de réponses, playbook 1486, dossier de transmission, consignes et guides en français ; tests `tests/test_phase7.py`.
+6. À FAIRE : suites complètes, `docs/phases/phase-7.md`, PR phase-7 → phase-6 ; puis phase 8 réduite (branche `phase-8`).
 
 ## Comment travailler
 

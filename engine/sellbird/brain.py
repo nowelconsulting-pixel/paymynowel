@@ -556,10 +556,21 @@ class Brain:
             return ""
         return str(text or "")
 
+    def _lire_langue(self, folder: str, name: str) -> str:
+        """NOWEL RH : la version dans la langue configurée (``<folder>/fr/<name>.md``) si elle
+        existe, sinon le texte d'origine."""
+        langue = getattr(self.config, "langue", "en") or "en"
+        if langue != "en":
+            try:
+                return _read_knowledge(folder, f"{langue}/{name}")
+            except FileNotFoundError:
+                pass
+        return _read_knowledge(folder, name)
+
     def load_prompt(self, prompt_name: str, **kwargs) -> str:
         """Load a prompt template from the prompts/ directory and fill in variables."""
         try:
-            template = _read_knowledge("prompts", prompt_name)
+            template = self._lire_langue("prompts", prompt_name)
         except FileNotFoundError:
             logger.warning(f"Prompt file not found: {prompt_name}.md")
             return ""
@@ -579,7 +590,7 @@ class Brain:
     def load_skill(self, skill_name: str) -> str:
         """Load a skill knowledge file from the skills/ directory."""
         try:
-            return _read_knowledge("skills", skill_name)
+            return self._lire_langue("skills", skill_name)
         except FileNotFoundError:
             logger.warning(f"Skill file not found: {skill_name}.md")
             return ""

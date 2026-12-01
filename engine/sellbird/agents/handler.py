@@ -836,6 +836,17 @@ class Handler:
             await self._record_after_opt_out(prospect, reply_text, campaign_id, escalate)
             return
 
+        # NOWEL RH (phase 7) : le lecteur de réponses remplit la grille et classe les signaux.
+        # Une erreur de lecture n'empêche jamais le traitement de la réponse.
+        if getattr(self.brain, "think", None) is not None and getattr(getattr(self.config, "brain", None), "lecteur", True):
+            try:
+                from sellbird import lecteur
+                await lecteur.lire(self.brain, self.state, prospect, reply_text,
+                                   source="reponse:" + (reply_uuid or (reply_meta or {}).get("provider_id")
+                                                         or (reply_meta or {}).get("message_id") or "sans-identifiant"))
+            except Exception as e:
+                logger.warning(f"Handler: lecture de la réponse impossible ({type(e).__name__}).")
+
         # Update prospect status + stop-on-reply: a human answered, so every
         # queued sequence email for them is now wrong to send.
         await self.state.update_prospect_status(prospect.id, "replied")
@@ -1212,6 +1223,7 @@ class Handler:
                             "thread_ref": msg.thread_ref,
                             "message_id": msg.message_id,
                             "subject": msg.subject,
+                            "provider_id": msg.provider_id,   # NOWEL RH : source d'un fait lu
                             **({"mailbox_id": mailbox_id} if mailbox_id is not None else {}),
                         },
                     )
