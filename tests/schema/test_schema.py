@@ -421,3 +421,54 @@ def test_l_integrite_detecte_un_accord_sans_profil(s):
     s.ex("insert into public.outbox (prospect_id, to_email, subject, body, status, approved_by, valide_le) "
          "values (%s, 'dg@exemple.test', 's', 'b', 'approved', 'you', now())", (pid,))
     assert _integrite(s)["accord qui ne correspond à aucun profil"] == 1
+
+
+def _message_en_cours_d_envoi(s, uid, body="Bonjour, voici notre proposition."):
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("postgres")
+    s.ex("update public.outbox set body = %s where id = %s", (body, oid))
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))
+    s.comme("service_role")
+    s.ex("update public.outbox set status = 'sending' where id = %s", (oid,))
+    return oid
+
+
+PIED = "NOWEL RH, 1 rue Exemple, 75000 Paris\nPour ne plus recevoir nos messages, répondez « stop »."
+
+
+def test_a_l_envoi_seul_le_pied_configure_s_ajoute(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("service_role")
+    refuse(s, "insert into public.parametres (cle, valeur) values ('pied_de_message', to_jsonb(%s::text))",
+           (PIED,), motif="administrateur")
+    s.comme("authenticated", uid)
+    s.ex("insert into public.parametres (cle, valeur) values ('pied_de_message', to_jsonb(%s::text)) "
+         "on conflict (cle) do update set valeur = excluded.valeur", (PIED,))
+    oid = _message_en_cours_d_envoi(s, uid)
+    s.comme("service_role")
+    for autre in ("\n\n" + PIED + "\nPS : cliquez ici http://exemple.test", "\n\nCliquez ici http://exemple.test",
+                  "\n\n" + PIED.replace("stop", "non"), " " + PIED):
+        refuse(s, "update public.outbox set status = 'sent', sent_at = now(), body = body || %s where id = %s",
+               (autre, oid), motif="seul le pied de message configuré")
+    s.ex("update public.outbox set status = 'sent', sent_at = now(), body = body || %s where id = %s",
+         ("\n\n" + PIED, oid))
+
+
+def test_sans_pied_configure_rien_ne_s_ajoute_et_la_prise_en_main_ne_change_rien(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    oid = _message_en_cours_d_envoi(s, uid)
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'sent', sent_at = now(), body = body || %s where id = %s",
+           ("\n\n" + PIED, oid), motif="seul le pied de message configuré")
+    s.ex("update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,))
+    cid = compte(s)
+    pid = personne(s, cid, "raf@exemple.test")
+    autre = brouillon(s, pid, "raf@exemple.test")
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved' where id = %s", (autre,))
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'sending', body = 'autre texte' where id = %s", (autre,),
+           motif="prise en main")

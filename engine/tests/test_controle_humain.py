@@ -372,3 +372,39 @@ async def test_a_reply_is_not_held_by_the_idcc_rule(state):
     provider = FakeProvider()
     await make_sender(state, provider)._drain_due()
     assert [m["to"] for m in provider.sent] == ["jane@acme.com"]
+
+
+# ── 0017 : à l'envoi, seul le pied de message enregistré s'ajoute ───────────
+
+@pytest.mark.pied_libre
+@pytest.mark.asyncio
+async def test_a_footer_other_than_the_registered_one_is_never_sent(state):
+    """Florian a enregistré un pied de message ; la configuration du moteur en ajoute un autre :
+    rien ne part, le message est « à corriger » et le refus est journalisé (Postgres)."""
+    if not _pg(state):
+        pytest.skip("règle de la base Postgres (0017)")
+    from sellbird.gate import FOOTER_MISMATCH
+    await base_directe.enregistrer_pied(state.db_path, "NOWEL RH, 1 rue Exemple\nRépondez « stop » pour ne plus rien recevoir.")
+    pid = await seed_prospect(state)
+    item = await _approved(state, pid)
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert provider.sent == []
+    row = await state.get_outbox_item(item)
+    assert row["status"] == "a_corriger" and FOOTER_MISMATCH in row["error"]
+    assert [e["outbox_id"] for e in await _blocked_log(state)] == [item]
+
+
+@pytest.mark.asyncio
+async def test_the_database_guards_are_active_for_the_engine(state):
+    """Les tests de ce fichier passent par les gardes de la base : la connexion du moteur est en
+    mode normal (« origin ») et les triggers de garde sont actifs (Postgres)."""
+    if not _pg(state):
+        pytest.skip("gardes de la base Postgres")
+    async with state._connect() as db:
+        async with db.execute("SELECT current_setting('session_replication_role')") as cur:
+            assert (await cur.fetchone())[0] == "origin"
+        async with db.execute("SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.outbox'::regclass "
+                              "AND tgname IN ('outbox_garde', 'outbox_garde_contenu')") as cur:
+            assert sorted((r[0], r[1]) for r in await cur.fetchall()) == [
+                ("outbox_garde", "O"), ("outbox_garde_contenu", "O")]

@@ -263,6 +263,7 @@ NO_INFORMATION_NOTICE = "sans mention d'information (ligne d'opposition absente)
 ACCOUNT_EXCLUDED = "compte exclu"
 IDCC_NOT_CONFIRMED = "convention collective non confirmée"
 IDCC_REQUIRED = "prospection réservée aux comptes à convention collective vérifiée"
+FOOTER_MISMATCH = "pied de message différent de celui enregistré (mention d'information)"
 
 
 def human_approval_problem(item: dict) -> str:

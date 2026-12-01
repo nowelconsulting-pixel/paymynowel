@@ -3316,6 +3316,25 @@ class StateManager:
             await db.commit()
         return obs_id
 
+    async def pied_de_message(self) -> str | None:
+        """NOWEL RH (0017) : le pied de message enregistré par un administrateur (Postgres),
+        seul ajout permis au texte approuvé à l'envoi ; « » s'il n'y en a pas. None sur SQLite
+        (pas de règle en base : usage local)."""
+        if not storage.manages_schema(self.db_path):
+            return None
+        async with self._connect() as db:
+            async with db.execute("SELECT valeur FROM parametres WHERE cle = 'pied_de_message'") as cur:
+                row = await cur.fetchone()
+        if row is None:
+            return ""
+        valeur = row[0]
+        if isinstance(valeur, str):
+            try:
+                valeur = json.loads(valeur)
+            except json.JSONDecodeError:
+                pass
+        return valeur if isinstance(valeur, str) else ""
+
     async def compte_pour_envoi(self, company_id: str) -> dict | None:
         """NOWEL RH (phase 4) : ce que la garde avant envoi lit d'un compte (exclusion,
         conventions déclarées et leur certitude), ou None sans compte."""

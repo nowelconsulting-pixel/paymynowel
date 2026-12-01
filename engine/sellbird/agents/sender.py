@@ -24,7 +24,7 @@ from sellbird.config import (
     compliance_of, live_do_not_contact, operator_timezone, send_window_of,
 )
 from sellbird import extensions
-from sellbird.gate import human_approval_problem, human_control_problems, pre_send_check
+from sellbird.gate import FOOTER_MISMATCH, human_approval_problem, human_control_problems, pre_send_check
 from sellbird.send_hooks import NO_HEADERS_HOLD, SendCheck, SendHookError, extra_headers, first_verdict
 from sellbird.send_window import in_window, next_send_time, recipient_country, recipient_zone
 from sellbird.integrations.mail_provider import NATIVE_PROVIDERS, get_mail_provider
@@ -620,8 +620,15 @@ class Sender:
         problems = human_control_problems(
             item, self._outgoing_body(item), compliance_of(self.config).opt_out_line, account,
             idcc_required=compliance_of(self.config).idcc_verifiee_obligatoire)
+        # NOWEL RH (0017) : seul le pied de message enregistré s'ajoute au texte approuvé.
+        sortant = self._outgoing_body(item)
+        if sortant != item["body"]:
+            pied = await self.state.pied_de_message()
+            if pied is not None and sortant != item["body"].rstrip() + "\n\n" + pied:
+                problems.append(("a_corriger", FOOTER_MISMATCH))
         if problems:
-            status = "cancelled" if any(st == "cancelled" for st, _ in problems) else "pending_review"
+            status = ("cancelled" if any(st == "cancelled" for st, _ in problems)
+                      else "a_corriger" if any(st == "a_corriger" for st, _ in problems) else "pending_review")
             return status, "; ".join(motif for _, motif in problems)[:300]
         # Extensions' send rules (sellbird.send_hooks): after every built-in
         # check, so they can only hold or cancel, never let through.

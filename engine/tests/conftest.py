@@ -27,6 +27,7 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_claude_cli: runs the installed Claude CLI (no stand-in)")
     config.addinivalue_line("markers", "idcc_verifiee: test de la règle QA12 (IDCC vérifiée), active")
+    config.addinivalue_line("markers", "pied_libre: banc Postgres, le pied de message n'est pas enregistré")
 
 
 @pytest.fixture(autouse=True)
@@ -137,6 +138,18 @@ if os.environ.get("NRH_BACKEND") == "pg":
             for nom in list(_BASES.values()) + [_MODELE]:
                 c.execute(f'drop database if exists "{nom}" with (force)')
 
+    async def _enregistrer_pied(locator: str, pied: str) -> None:
+        import json
+
+        async with await psycopg.AsyncConnection.connect(dsn_for(locator[3:]), autocommit=True) as c:
+            await c.execute("select set_config('request.jwt.claims', %s, false)",
+                            (json.dumps({"sub": _BANC["uid"], "role": "authenticated"}),))
+            await c.execute("insert into public.parametres (cle, valeur) values ('pied_de_message', to_jsonb(%s::text)) "
+                            "on conflict (cle) do update set valeur = excluded.valeur", (pied,))
+
+    from tests import base_directe as _bd  # noqa: E402
+    _bd.enregistrer_pied = _enregistrer_pied     # pour les tests du pied de message (0017)
+
     async def _approuver_comme_humain(locator: str, item_id: str) -> int:
         """Accord d'un utilisateur authentifié (request.jwt.claims), comme depuis le cockpit."""
         import json
@@ -149,7 +162,8 @@ if os.environ.get("NRH_BACKEND") == "pg":
             return cur.rowcount
 
     @pytest.fixture(autouse=True)
-    def _postgres_pour_chaque_base(monkeypatch):
+    def _postgres_pour_chaque_base(monkeypatch, request):
+        _BANC["pied_libre"] = bool(request.node.get_closest_marker("pied_libre"))
         init = _state_mod.StateManager.__init__
 
         def __init__(self, db_path=None):
@@ -213,6 +227,21 @@ if os.environ.get("NRH_BACKEND") == "pg":
             return await maj(self, item_id, **kwargs)
 
         monkeypatch.setattr(_state_mod.StateManager, "update_outbox_item", update_outbox_item)
+
+        # 0017 : sur Postgres, seul le pied de message enregistré par un administrateur s'ajoute
+        # à l'envoi. Le banc l'enregistre (comme Florian à la mise en service) avec le pied que
+        # la configuration du test produit, sauf pour les tests marqués « pied_libre ».
+        import sellbird.agents.sender as sender_mod
+        vider = sender_mod.Sender._drain_due
+
+        async def _drain_due(sender_self, *a, **k):
+            if not _BANC.get("pied_libre"):
+                from sellbird.config import compliance_footer_lines
+                await _enregistrer_pied(sender_self.state.db_path,
+                                        "\n".join(compliance_footer_lines(sender_self.config)))
+            return await vider(sender_self, *a, **k)
+
+        monkeypatch.setattr(sender_mod.Sender, "_drain_due", _drain_due)
 
         async def approve_outbox(self, item_id=None):
             # Sur Postgres, le moteur n'approuve jamais (0016) : l'accord donné par
