@@ -34,6 +34,7 @@ const { chromium } = require('playwright');
     };
     GA.auth.current = () => ({ id: 'u-florian', nom: 'Florian', role: 'admin' });
     document.querySelector('#login').hidden = true; document.querySelector('#app').hidden = false;
+    document.querySelectorAll('main.view').forEach(m => { m.hidden = m.id !== 'view-validation'; });
     return GA.validation.demarrer();
   });
   const verifs = {};

@@ -1298,3 +1298,23 @@ path.ex-sig-new{animation:sig-in .8s ease}
 .alertes li small { flex: 1; }
 .alertes li.niv-immediat b { color: #c0392b; }
 @media (max-width: 760px) { .val-grid { grid-template-columns: 1fr; } }
+
+/* NOWEL RH — cockpit pilote (phase 8 réduite) */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: inherit; }
+.tabs a.on { background: #eef3fb; font-weight: 600; }
+.now { max-width: 760px; margin: 24px auto; }
+.now .now-k { text-transform: uppercase; font-size: 12px; letter-spacing: .04em; color: #667; }
+.now.niv-immediat { border-left: 4px solid #c0392b; }
+.now .actions, .grille .btn { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+table.t { width: 100%; border-collapse: collapse; }
+table.t th, table.t td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+tr.partie { opacity: .55; }
+.grille label { display: block; margin: 6px 0; }
+.grille textarea, .grille input, #c-q { width: 100%; box-sizing: border-box; font: inherit; }
+.hist { list-style: none; padding: 0; }
+.hist li { padding: 4px 0; border-bottom: 1px solid #f2f2f2; }
+.jauge { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; max-width: 420px; }
+.jauge i { display: block; height: 100%; background: #2eb886; }
+.budget label { display: block; margin: 8px 0; }
+@media (max-width: 760px) { table.t { font-size: 13px; } }

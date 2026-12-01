@@ -219,6 +219,64 @@ GA.createSupabaseRepository = function (client) {
         .eq('id', id).is('resolue_le', null).select('id')));
     },
 
+    /* ---- Cockpit pilote (phase 8 réduite) : Maintenant, fiche compte, budget ---- */
+    async compterMessagesAValider() {
+      const { count, error } = await client.from('outbox').select('id', { count: 'exact', head: true })
+        .in('status', ['pending_review', 'a_corriger']);
+      if (error) throw new Error(message(error));
+      return count || 0;
+    },
+    async rendezVousProches() {
+      const fin = new Date(Date.now() + 2 * 86400000).toISOString();
+      return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
+        .gte('starts_at', new Date().toISOString()).lte('starts_at', fin).order('starts_at'));
+    },
+    async chercherComptes(texte) {
+      let r = client.from('comptes').select('id, name, siren, company_size, location, etat_relation, idcc, idcc_certitude')
+        .order('updated_at', { ascending: false }).limit(50);
+      const t = String(texte || '').trim();
+      if (t) r = /^\d{9}$/.test(t) ? r.eq('siren', t) : r.ilike('name', `%${t}%`);
+      return q(r);
+    },
+    async ficheCompte(id) {
+      const [compte, personnes, faits, opportunites, journal, messages, rdv] = await Promise.all([
+        q(client.from('comptes').select('*').eq('id', id).maybeSingle()),
+        q(client.from('personnes').select('id, first_name, last_name, title, email, email_status, role_achat, pouvoir, influence, engagement, principal, statut_poste, certitude')
+          .eq('company_id', id).order('created_at')),
+        q(client.from('observations').select('id, signal_code, value_text, value_num, certitude, evidence_url, extrait, observed_at, collector')
+          .eq('company_id', id).order('observed_at', { ascending: false }).limit(50)),
+        q(client.from('opportunites').select('*').eq('compte_id', id).order('created_at', { ascending: false })),
+        q(client.from('evenements').select('id, created_at, entite, type, acteur, commentaire').eq('compte_id', id)
+          .order('created_at', { ascending: false }).limit(30)),
+        q(client.from('outbox').select('id, status, step, kind, subject, to_email, sent_at, created_at, personne:personnes!inner(company_id)')
+          .eq('personne.company_id', id).order('created_at', { ascending: false }).limit(30)),
+        q(client.from('rendez_vous').select('id, starts_at, objectif, resultat, dossier_transmission, personne:personnes!inner(company_id, first_name, last_name)')
+          .eq('personne.company_id', id).order('starts_at', { ascending: false })),
+      ]);
+      if (!compte) throw new Error('Compte introuvable.');
+      return { compte, personnes, faits, opportunites, journal, messages, rdv };
+    },
+    // Grille de qualification : seulement ces champs ; la maturité est recalculée par le moteur.
+    async enregistrerGrille(opportuniteId, grille) {
+      const champs = {};
+      for (const k of ['douleur', 'declencheur', 'circuit_decision', 'cout_actuel', 'echeance']) if (k in grille) champs[k] = String(grille[k] || '');
+      if ('nb_bulletins' in grille) champs.nb_bulletins = grille.nb_bulletins === '' || grille.nb_bulletins == null ? null : Number(grille.nb_bulletins);
+      return one(await q(client.from('opportunites').update(champs).eq('id', opportuniteId).select('*')));
+    },
+    async budget() {
+      const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
+      const [lignes, params] = await Promise.all([
+        q(client.from('consommation').select('cost_usd, agent, task, created_at').gte('created_at', debut.toISOString())),
+        q(client.from('parametres').select('cle, valeur').in('cle', ['budget_mois_eur', 'budget_reconduction', 'taux_usd_eur'])),
+      ]);
+      const p = Object.fromEntries((params || []).map(x => [x.cle, x.valeur]));
+      return { lignes: lignes || [], budgetMoisEur: Number(p.budget_mois_eur ?? 20), reconduction: p.budget_reconduction !== false,
+               tauxUsdEur: p.taux_usd_eur == null ? null : Number(p.taux_usd_eur) };
+    },
+    async enregistrerParametre(cle, valeur) {
+      return one(await q(client.from('parametres').upsert({ cle, valeur }).select('cle')));
+    },
+
     // Liens temporaires (1 heure) : le stockage est privé.
     async documentUrls(chemins) {
       if (!chemins.length) return {};

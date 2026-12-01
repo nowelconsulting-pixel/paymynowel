@@ -11,9 +11,18 @@
 <div id="app" hidden>
   <header class="top">
     <div class="brand"><span class="logo">N</span><div><b>NOWEL RH</b><small>La Paie Augmentée</small></div></div>
+    <nav class="tabs" id="tabs">
+      <a href="#maintenant" data-v="maintenant">Maintenant</a>
+      <a href="#validation" data-v="validation">Validation</a>
+      <a href="#comptes" data-v="comptes">Comptes</a>
+      <a href="#budget" data-v="budget">Budget</a>
+    </nav>
     <div id="user-box" class="user-box"></div>
   </header>
-  <main class="view" id="view-validation"></main>
+  <main class="view" id="view-maintenant"></main>
+  <main class="view" id="view-validation" hidden></main>
+  <main class="view" id="view-comptes" hidden></main>
+  <main class="view" id="view-budget" hidden></main>
 </div>
 <script src="js/config.js"></script>
 <script src="js/vendor/supabase-js-2.118.0.js"></script>
@@ -26,6 +35,9 @@
 <script src="js/ui/dom.js"></script>
 <script src="js/ui/login.js"></script>
 <script src="js/ui/validation.js"></script>
+<script src="js/ui/maintenant.js"></script>
+<script src="js/ui/fiche.js"></script>
+<script src="js/ui/budget.js"></script>
 <script src="js/app.js"></script>
 <div id="toasts" class="toasts"></div>
 </body>
