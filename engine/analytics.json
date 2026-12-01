@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-12-01T07:01:07.988358",
+  "pipeline": {
+    "contacted": 1
+  },
+  "campaigns": [],
+  "intents": {},
+  "stages": {},
+  "insights": [
+    "ACTION: Prospect pool is nearly empty (0 new). Scout should run next cycle; if it keeps coming up dry, broaden the ICP in sellbird.yaml."
+  ]
+}

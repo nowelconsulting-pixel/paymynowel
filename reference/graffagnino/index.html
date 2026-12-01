@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f4">
+<title>GRAFFAGNINO - To the Moon</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chewy&family=Fraunces:opsz,wght,SOFT@9..144,500..700,100&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="js/vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- Page de connexion -->
+<main id="login" class="login" hidden></main>
+
+<!-- Application -->
+<div id="app" hidden>
+  <header class="topbar">
+    <a class="brand brand-link" href="#bord" id="brand-home" title="Cockpit"><span class="logo">G</span><b>GRAFFAGNINO</b></a>
+    <nav class="nav" aria-label="Menu principal">
+      <a href="#bord" data-route="bord" data-short="Cockpit"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span class="nl">Cockpit</span></a>
+      <a href="#carte" data-route="carte" data-short="Carte"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="nl">Carte</span></a>
+      <a href="#opp" data-route="opp" data-short="Trouver"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></span><span class="nl">Trouver</span></a>
+      <a href="#crm" data-route="crm" data-short="Pipeline"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg></span><span class="nl">Pipeline</span></a>
+      <a href="#relances" data-route="relances" data-short="À faire"><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/></svg></span><span class="nl">À faire</span> <span class="nav-badge" id="nav-relances" hidden></span></a>
+      <a href="#admin" data-route="admin" data-short="Admin" hidden><span class="ni" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="nl">Administration</span></a>
+    </nav>
+    <span class="grow"></span>
+    <button class="btn primary btn-visite" id="btn-visite" title="Saisir une visite terrain : compte rendu, photos, position">+ Visite</button>
+    <div class="user-box" id="user-box"></div>
+  </header>
+  <div class="persist-warn" id="persist-warn" hidden>Le navigateur refuse le stockage local : les modifications seront perdues au rechargement.</div>
+
+  <section id="view-carte" class="view" hidden>
+    <iframe id="mapframe" title="Carte de prospection" data-src="carte/carte.html"></iframe>
+  </section>
+
+  <section id="view-crm" class="view page" hidden>
+    <div class="page-h">
+      <div><h1>Pipeline</h1><span class="muted" id="crm-count"></span></div>
+      <span class="grow"></span>
+      <div class="seg" id="crm-mode" role="group" aria-label="Affichage"><button data-mode="table">Tableau</button><button data-mode="kanban">Kanban</button></div>
+      <button class="btn" id="crm-export" title="Toutes les fiches, échanges et utilisateurs (sauvegarde)">Exporter Excel</button>
+      <button class="btn primary" id="crm-new">+ Nouvelle fiche</button>
+    </div>
+    <div class="toolbar" id="crm-toolbar"></div>
+    <div id="crm-body"></div>
+  </section>
+
+  <section id="view-opp" class="view page" hidden>
+    <div class="page-h"><div><h1>Trouver des emplacements</h1><span class="muted">Études d’implantation, zones de la carte et emplacements repérés</span></div></div>
+    <div class="tabs-h opp-tabs" role="tablist"><button class="tab on" data-otab="etudes">Études d’implantation</button><button class="tab" data-otab="zones">Zones et emplacements</button></div>
+    <div id="opp-etudes"></div>
+    <div id="opp-body" hidden></div>
+  </section>
+
+  <section id="view-relances" class="view page" hidden>
+    <div class="page-h">
+      <div><h1>À faire</h1><span class="muted" id="rel-count"></span></div>
+      <span class="grow"></span>
+      <div class="seg" id="rel-who" role="group" aria-label="Dossiers"><button data-who="me">Mes dossiers</button><button data-who="all">Tous</button></div>
+    </div>
+    <div id="rel-body"></div>
+  </section>
+
+  <section id="view-bord" class="view page" hidden>
+    <div class="page-h">
+      <div><h1 id="bord-title">Bonjour</h1><span class="muted" id="bord-sub"></span></div>
+      <span class="grow"></span>
+      <button class="btn" id="bord-export">Exporter Excel</button>
+    </div>
+    <div id="bord-body"></div>
+  </section>
+
+  <section id="view-admin" class="view page" hidden>
+    <div class="page-h">
+      <div><h1>Administration</h1><span class="muted">Utilisateurs, réseau, objectifs, concurrents et réglages</span></div>
+      <span class="grow"></span>
+      <button class="btn primary" id="admin-new">+ Nouvel utilisateur</button>
+    </div>
+    <div id="admin-body"></div>
+  </section>
+
+  <aside id="panel" class="panel" hidden aria-label="Fiche de prospection"></aside>
+</div>
+
+<div id="modal-root"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<!-- Configuration et données -->
+<script src="js/config.js"></script>
+<script src="js/data/zones.js"></script>
+<script src="js/vendor/supabase-js-2.118.0.js"></script>
+<script src="js/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script src="js/data/supabase-repository.js"></script>
+<script src="js/data/repository.js"></script>
+<!-- Logique métier -->
+<script src="js/services/auth.js"></script>
+<script src="js/services/permissions.js"></script>
+<script src="js/services/prospects.js"></script>
+<script src="js/services/pipeline.js"></script>
+<script src="js/services/sourcing.js"></script>
+<script src="js/services/entreprises.js"></script>
+<script src="js/services/export-xlsx.js"></script>
+<script src="js/services/images.js"></script>
+<script src="js/services/moteur.js"></script>
+<script src="js/services/exploration.js"></script>
+<!-- Interface -->
+<script src="js/ui/dom.js"></script>
+<script src="js/ui/login.js"></script>
+<script src="js/ui/map-view.js"></script>
+<script src="js/ui/crm-view.js"></script>
+<script src="js/ui/pipeline-ui.js"></script>
+<script src="js/ui/record-panel.js"></script>
+<script src="js/ui/admin-view.js"></script>
+<script src="js/ui/entreprises-view.js"></script>
+<script src="js/ui/relances-view.js"></script>
+<script src="js/ui/documents-view.js"></script>
+<script src="js/ui/visite-view.js"></script>
+<script src="js/ui/foncier-view.js"></script>
+<script src="js/ui/score-view.js"></script>
+<script src="js/ui/opportunites-view.js"></script>
+<script src="js/ui/elan.js"></script>
+<script src="js/ui/appel.js"></script>
+<script src="js/ui/briefing.js"></script>
+<script src="js/ui/radar.js"></script>
+<script src="js/ui/exploration-view.js"></script>
+<script src="js/ui/dashboard-view.js"></script>
+<script src="js/ui/sourcing-view.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

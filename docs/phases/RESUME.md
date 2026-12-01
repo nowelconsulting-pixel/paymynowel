@@ -1,0 +1,65 @@
+# Résumé du travail autonome
+
+Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jour : 01/12/2026, fin de la phase 5 resserrée (A, C.1 à C.4).
+
+## Phases
+
+| Phase | État | Branche | Pull request |
+|---|---|---|---|
+| 1 — Dépôt unifié et nettoyage | ✅ Terminée | `phase-1` | https://github.com/nowelconsulting-pixel/paymynowel/pull/1 |
+| 2 — Schéma Supabase cible | ✅ Terminée (validation du schéma par Florian en attente) | `phase-2` | https://github.com/nowelconsulting-pixel/paymynowel/pull/2 |
+| 3 — Moteur sur Postgres | ✅ Terminée (100 % hors tableau de bord ; un écart signalé, QA11) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 |
+| 4 — Contrôle humain renforcé | ✅ Terminée | `phase-4` | https://github.com/nowelconsulting-pixel/paymynowel/pull/4 |
+| 5 — Circuit étroit (A, C.1 à C.4) | ✅ Fait ; échantillon réel et mise en service en attente de Florian | `phase-5` | https://github.com/nowelconsulting-pixel/paymynowel/pull/5 |
+
+## Tests (avant / après)
+
+| Phase | Avant | Après |
+|---|---|---|
+| 1 | Moteur : 4 011 réussis, 40 ignorés | Moteur : 2 869 réussis, 480 ignorés (dont 462 reportés), 0 échec ; `node --check` 12/12 ; cockpit chargé sans erreur |
+| 2 | Schéma : — | Schéma : 35 réussis sur Postgres 16 local ; moteur inchangé (2 869 / 480 / 0) ; intégrité : 13 contrôles à 0 |
+| 3 | Moteur sur Postgres : 2 145 réussis, 693 échecs, 36 erreurs | Moteur sur Postgres : **2 787 réussis, 0 échec** (81 échecs attendus du tableau de bord, QA7 ; 9 tests propres à SQLite ignorés) ; sur SQLite : 2 876 / 481 / 0 (vert à chaque commit) ; schéma : 49 réussis |
+
+| 4 | Moteur SQLite : 2 876 / 481 / 0 ; Postgres : 2 787 / 0 échec | SQLite : **2 817 réussis, 0 échec** (85 cas du pilote retirés, 30 ajoutés) ; Postgres : **2 728 réussis, 0 échec** (81 attendus, QA7) ; schéma : 51 |
+
+## Critères d'acceptation
+
+- Phase 1 : tous prouvés (`docs/phases/phase-1.md` § 5).
+- Phase 3 : prouvés (`docs/phases/phase-3.md` § 4) : 100 % hors tableau de bord, signatures de `StateManager` inchangées, boucle complète en simulation sur Postgres, cycle unique et verrou. **Un écart** : une ligne de `agents/sender.py` (nom de table dans une requête, QA11).
+- Phase 4 : prouvés (`docs/phases/phase-4.md` § 3) : pilote automatique retiré du code et de l'interface ; garde (accord humain qui/quand, mention d'information, opposition, compte exclu, convention non vérifiée) ; chaque refus journalisé ; un essai d'envoi non validé par chemin (agent, API, commande, base) ; migration 0015.
+- Phase 2 : techniques prouvés (`docs/phases/phase-2.md` § 4) ; **en attente de vous** : relecture et validation du schéma avant tout projet distant ; vérification sur un vrai Supabase.
+
+## Décisions prises seul
+
+- [Structure du dépôt et nom du paquet](../decisions/2026-11-30-structure-depot.md)
+- [Périmètre de web/ en phase 1](../decisions/2026-11-30-perimetre-web-phase-1.md)
+- [Base Postgres locale (pas de Docker)](../decisions/2026-12-01-postgres-local.md)
+- [Conventions du schéma](../decisions/2026-12-01-conventions-schema.md)
+- [Architecture du portage sur Postgres](../decisions/2026-12-01-architecture-portage-postgres.md) (avec son complément sur les fonctions de date)
+- [Réglages techniques du moteur](../decisions/2026-12-01-reglages-moteur.md) (validé, QA8)
+- [Banc Postgres des tests](../decisions/2026-12-01-banc-postgres-des-tests.md)
+- [Corrections du schéma 0011 à 0014](../decisions/2026-12-01-corrections-schema-phase-3.md)
+- [Contrôle humain renforcé (phase 4)](../decisions/2026-12-01-controle-humain.md)
+
+## Questions pour Florian (les plus importantes d'abord)
+
+1. **Validation du schéma** (PR 2, QA4) : en cours de votre côté. La phase 3 ajoute 4 migrations de correction (0011 à 0014) sans toucher 0001 à 0010 ; elles sont à relire avec le reste. Rien n'a été créé à distance.
+2. **QA10** : plan de retrait de la compatibilité de transition (fonctions `datetime`, `instr`… et vue `stage_events`) après la phase 8 ; `rowid` gardé. D'accord ?
+3. **QA11** : une ligne de `agents/sender.py` modifiée (nom de table), seul écart au critère « aucun agent modifié ». La laisser jusqu'à la reprise de l'agent ?
+4. **QA9** : une personne connue seulement par son numéro de téléphone (migration 0012) : acceptable ?
+5. **QA12 à QA14** (phase 4) : n'écrire qu'aux comptes à convention vérifiée ? texte RGPD de la mention d'information ; réutiliser l'ancienne détection des liens « plantés » comme avertissement au relecteur ?
+6. QA1, QA3, QA6 : toujours ouvertes (nom du paquet, limite de contacts en phase 5, personnes sans compte).
+
+Détail : [questions-en-attente.md](questions-en-attente.md).
+
+## Session du 01/12/2026 (jour)
+
+- Réponses de Florian consignées (QA2, QA5, QA7, QA8) ; `RESUME-NUIT.md` devient `RESUME.md`.
+- Les 30 fichiers de test qui ouvraient SQLite passent par `StateManager` : le banc Postgres mesure réellement le moteur. Il a révélé 7 défauts de requêtes propres à SQLite, corrigés.
+- Phase 3 terminée et prouvée (PR 3 prête à relire).
+- Phase 4 terminée et prouvée : pilote automatique retiré, garde renforcée et journalisée (PR 4).
+- Arrêt après la phase 4, comme demandé : la phase 5 attend votre feu vert.
+
+## Incident signalé
+
+Un commit de la phase 3 (`79d9b5b`) annonçait « Schéma : 35 réussis » alors qu'un test du schéma échouait (rejeu des migrations). Corrigé dans le commit suivant (`1e2065e`), dont le message le dit explicitement.
