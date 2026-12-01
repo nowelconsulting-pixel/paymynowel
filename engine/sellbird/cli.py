@@ -134,7 +134,7 @@ def cmd_run(args):
     """Start Sellbird's heartbeat loop."""
     from sellbird.main import main
 
-    main()
+    main(une_fois=getattr(args, "un_cycle", False))
 
 
 def cmd_train(args):
@@ -1301,6 +1301,8 @@ def main():
 
     # sellbird run
     sub = subparsers.add_parser("run", help="Start Sellbird's heartbeat loop")
+    sub.add_argument("--un-cycle", action="store_true",
+                     help="NOWEL RH : un seul cycle puis arrêt (hébergement par GitHub Actions)")
     sub.set_defaults(func=cmd_run)
 
     # sellbird train <url>

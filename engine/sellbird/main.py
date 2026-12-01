@@ -270,10 +270,19 @@ async def record_send_phase(state, held_reason: str):
         logger.warning(f"Couldn't record the send hold: {e}")
 
 
-async def heartbeat(stop_event: asyncio.Event | None = None):
-    """Sellbird's main loop. Wakes up, decides, acts, sleeps. Repeat."""
+async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = False):
+    """Sellbird's main loop. Wakes up, decides, acts, sleeps. Repeat.
+
+    NOWEL RH : ``une_fois`` (mode « cycle unique », hébergement par GitHub Actions) fait un
+    seul passage puis rend la main : là où la boucle dormirait, elle s'arrête.
+    """
     if stop_event is None:
         stop_event = asyncio.Event()
+
+    async def dormir(seconds: float) -> bool:
+        if une_fois:
+            return True
+        return await _interruptible_sleep(seconds, stop_event)
 
     logger.info("=" * 60)
     logger.info("Sellbird is online.")
@@ -344,7 +353,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                 # of however long the missed timer would have run.
                 shutting_down = False
                 while in_quiet_hours(config):
-                    if await _interruptible_sleep(QUIET_HOURS_POLL_SECONDS, stop_event):
+                    if await dormir(QUIET_HOURS_POLL_SECONDS):
                         shutting_down = True
                         break
                 if shutting_down:
@@ -359,7 +368,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                     f"Quiet hours. No cold email can go now; checking again in "
                     f"{config.usage.heartbeat_interval_minutes} minutes."
                 )
-                if await _interruptible_sleep(interval, stop_event):
+                if await dormir(interval):
                     break
                 continue
 
@@ -373,7 +382,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                     f"Sellbird is paused: {problem} Nothing was sent or changed. "
                     f"Re-checking in {config.usage.heartbeat_interval_minutes} minutes."
                 )
-                if await _interruptible_sleep(interval, stop_event):
+                if await dormir(interval):
                     break
                 continue
 
@@ -387,7 +396,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                     f"({config.usage.max_daily_claude_percent}% of quota or "
                     f"{max_calls} calls). Sleeping 1h, then re-checking."
                 )
-                if await _interruptible_sleep(3600, stop_event):
+                if await dormir(3600):
                     break
                 continue
 
@@ -504,7 +513,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
             logger.info(
                 f"Cycle complete. Sleeping for {config.usage.heartbeat_interval_minutes} minutes."
             )
-            if await _interruptible_sleep(interval, stop_event):
+            if await dormir(interval):
                 break
 
         except (KeyboardInterrupt, asyncio.CancelledError):
@@ -520,7 +529,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                 exc_info=True,
             )
             logger.info(f"Recovering... sleeping {backoff}s before retry.")
-            if await _interruptible_sleep(backoff, stop_event):
+            if await dormir(backoff):
                 break
 
     logger.info("Sellbird shutting down. Deals don't close themselves, but I need a break.")
@@ -559,7 +568,7 @@ def _needs_setup() -> bool:
     return False
 
 
-async def _run_with_signals():
+async def _run_with_signals(une_fois: bool = False):
     """Run the heartbeat with SIGINT/SIGTERM wired to a graceful shutdown."""
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -578,11 +587,16 @@ async def _run_with_signals():
             # Windows / non-main-thread fallback
             signal.signal(sig, lambda s, f: _request_shutdown(signal.Signals(s).name))
 
-    await heartbeat(stop_event)
+    await heartbeat(stop_event, une_fois=une_fois)
 
 
-def main():
-    """Entry point."""
+def main(une_fois: bool = False):
+    """Entry point.
+
+    NOWEL RH : ``une_fois`` lance un seul cycle (``sellbird run --un-cycle``). Sur Postgres, un
+    verrou consultatif de la base garantit un seul moteur à la fois, même sur des machines
+    différentes ; le verrou de fichier reste pour SQLite.
+    """
     # Check for first-time setup
     if _needs_setup():
         if not sys.stdin.isatty():
@@ -602,14 +616,24 @@ def main():
         print(f"Sellbird is already running{f' (pid {running})' if running else ''}. "
               "Stop it first, from the dashboard or with Ctrl+C in its terminal.")
         sys.exit(1)
+    from sellbird import storage
+    from sellbird.storage_pg import verrou_moteur
+    base = StateManager().db_path
+    verrou = verrou_moteur(base) if storage.split(base)[0] is not None else None
+    if verrou is False:
+        release_loop_lock(lock)
+        print("Un autre moteur NOWEL RH tient déjà le verrou de la base : ce cycle ne démarre pas.")
+        sys.exit(1)
     write_pid_file()
     try:
-        asyncio.run(_run_with_signals())
+        asyncio.run(_run_with_signals(une_fois=une_fois))
     except KeyboardInterrupt:
         logger.info("Goodbye.")
     finally:
         remove_pid_file()
         release_loop_lock(lock)
+        if verrou is not None:
+            verrou.close()
 
 
 if __name__ == "__main__":

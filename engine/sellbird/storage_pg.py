@@ -216,6 +216,25 @@ class PgBackend:
             return False
 
 
+# Verrou « un seul moteur » (PROMPT_MAITRE § 6.2) : clé fixe de pg_try_advisory_lock. Le verrou
+# appartient à la session : il tombe quand sa connexion se ferme, même si le processus meurt.
+CLE_VERROU_MOTEUR = 1486_3043
+
+
+def verrou_moteur(locator: str):
+    """Prend le verrou du moteur sur la base Postgres du locator ``pg:<base>``.
+
+    Rend la connexion qui le tient (à fermer pour le relâcher), ou ``False`` si un autre
+    moteur le tient déjà. Connexion synchrone et dédiée : elle vit le temps du moteur.
+    """
+    _, nom = storage.split(locator)
+    conn = psycopg.connect(dsn_for(nom), autocommit=True)
+    if conn.execute("select pg_try_advisory_lock(%s)", (CLE_VERROU_MOTEUR,)).fetchone()[0]:
+        return conn
+    conn.close()
+    return False
+
+
 def register() -> None:
     """Enregistre le backend sous ``pg:`` (idempotent)."""
     storage.register_backend("pg", PgBackend())
