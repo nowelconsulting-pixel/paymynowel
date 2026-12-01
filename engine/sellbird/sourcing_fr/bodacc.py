@@ -26,7 +26,8 @@ class Annonce:
     lien: str
 
 
-async def annonces(siren: str, client: httpx.AsyncClient | None = None, limiteur=LIMITEUR) -> list[Annonce]:
+async def annonces(siren: str, client: httpx.AsyncClient | None = None, limiteur=LIMITEUR,
+                   essais: int = 5) -> list[Annonce]:
     if not (siren.isdigit() and len(siren) == 9):
         raise ValueError(f"SIREN invalide : {siren!r}")
     params = {"where": f'registre like "{siren}"', "limit": 50, "order_by": "dateparution desc",
@@ -34,12 +35,12 @@ async def annonces(siren: str, client: httpx.AsyncClient | None = None, limiteur
     propre = client is None
     client = client or httpx.AsyncClient(timeout=25)
     try:
-        for essai in range(3):
+        for essai in range(essais):
             await limiteur.attendre()
             try:
                 reponse = await client.get(URL, params=params)
             except httpx.TransportError:
-                if essai == 2:
+                if essai == essais - 1:
                     raise
                 await asyncio.sleep(1 + 2 * essai)
                 continue
