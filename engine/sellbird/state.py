@@ -737,6 +737,14 @@ MIGRATIONS: list[str] = [
     ALTER TABLE observations ADD COLUMN certitude TEXT DEFAULT 'probable';
     ALTER TABLE observations ADD COLUMN extrait TEXT DEFAULT '';
     """,
+    # ── v30 (NOWEL RH, phase 7 resserrée) : alertes, comme dans Postgres (0004) ──
+    """
+    CREATE TABLE IF NOT EXISTS alertes (
+      id TEXT PRIMARY KEY, niveau TEXT NOT NULL, motif TEXT NOT NULL, compte_id TEXT,
+      personne_id TEXT, signal_id TEXT, echeance TIMESTAMP, resolue_par TEXT, resolue_le TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS alertes_ouvertes_idx ON alertes(niveau, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -1132,7 +1140,13 @@ class StateManager:
                  json.dumps(fields or {}), status, note, mailbox_id or "", dedup_key or "",
                  _utcnow().isoformat()))
             await db.commit()
-            return lead_id if cursor.rowcount == 1 else None
+            nouveau = cursor.rowcount == 1
+        if nouveau:
+            # NOWEL RH (phase 7 resserrée) : toute demande entrante crée une alerte immédiate.
+            qui = (name or email or phone or "inconnu").strip()
+            await self.creer_alerte("immediat", f"Demande entrante ({form_name or source}) : {qui}",
+                                    personne_id=prospect_id)
+        return lead_id if nouveau else None
 
     @staticmethod
     def _lead_from_row(row) -> dict:
@@ -3315,6 +3329,44 @@ class StateManager:
                  certitude, extrait))
             await db.commit()
         return obs_id
+
+    async def creer_alerte(self, niveau: str, motif: str, *, compte_id: str = "",
+                           personne_id: str = "") -> str:
+        """NOWEL RH : une alerte pour Florian (immediat, aujourdhui, semaine, information)."""
+        if niveau not in ("immediat", "aujourdhui", "semaine", "information"):
+            raise ValueError(f"niveau d'alerte inconnu : {niveau!r}")
+        alerte_id = _new_id()
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO alertes (id, niveau, motif, compte_id, personne_id, echeance) "
+                "VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?)",
+                (alerte_id, niveau, motif[:500], compte_id, personne_id,
+                 _utcnow().isoformat() if niveau == "immediat" else None))
+            await db.commit()
+        return alerte_id
+
+    async def alertes_ouvertes(self, limit: int = 100) -> list[dict]:
+        async with self._connect() as db:
+            db.row_factory = storage.ligne
+            async with db.execute(
+                "SELECT id, niveau, motif, compte_id, personne_id, created_at FROM alertes "
+                "WHERE resolue_le IS NULL ORDER BY created_at DESC LIMIT ?", (int(limit),)) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+
+    async def prospects_recrutement_paie(self) -> list[str]:
+        """NOWEL RH : contacts à adresse vérifiée, encore jamais contactés, des comptes à IDCC
+        1486 vérifiée qui recrutent en paie (fait OFFRE_EMPLOI_PAIE) et sans procédure collective."""
+        async with self._connect() as db:
+            async with db.execute(
+                "SELECT p.id FROM personnes p JOIN comptes c ON c.id = p.company_id "
+                "WHERE c.idcc_certitude = 'verifie' AND CAST(c.idcc AS TEXT) LIKE '%1486%' "
+                "AND p.email_status = 'verified' AND p.status = 'new' "
+                "AND EXISTS (SELECT 1 FROM observations o WHERE o.company_id = c.id "
+                "            AND o.signal_code = 'OFFRE_EMPLOI_PAIE') "
+                "AND NOT EXISTS (SELECT 1 FROM observations o WHERE o.company_id = c.id "
+                "                AND o.signal_code = 'PROCEDURE_COLLECTIVE') "
+                "ORDER BY p.created_at") as cur:
+                return [r[0] for r in await cur.fetchall()]
 
     async def pied_de_message(self) -> str | None:
         """NOWEL RH (0017) : le pied de message enregistré par un administrateur (Postgres),

@@ -29,8 +29,8 @@ Consigne du 01/12/2026 (après phases 3 et 4) : A (schéma 0016) puis C.1 (phase
 - A : fait (migration 0016, tests du schéma 60, banc Postgres adapté). Décision : `docs/decisions/2026-12-01-accord-humain-positif.md`.
 - C.1, à faire dans cet ordre :
   1-5. FAIT : `sellbird/sourcing_fr/` (Recherche d'entreprises, BODACC, France Travail, enrichissement, pipeline), garde QA12, tests `test_sourcing_fr.py`. Réseau : environnement personnel « paymynowel » (deux hôtes publics autorisés) ; filtre IDCC réel = `id_convention_collective`.
-  6. BLOQUÉ PAR LE RÉSEAU (01/12/2026) : la liaison vers les deux API publiques est coupée (proxy de sortie : « ws_closed_mid_exchange », puis plus aucune réponse). Script prêt : `cd engine && python -m sellbird.sourcing_fr.echantillon 30 ../docs/phases/phase-5-echantillon.md`. Échantillon réel 30 entreprises IDCC 1486 10-49 salariés → `docs/phases/phase-5-echantillon.md`.
-- Puis C.2 (gabarit de séquence), C.3 (écran de validation), C.4 (`docs/phases/mise-en-service.md`).
+  6. Workflow `echantillon-phase-5` prêt (à lancer par Florian). Avant : BLOQUÉ PAR LE RÉSEAU (01/12/2026) : la liaison vers les deux API publiques est coupée (proxy de sortie : « ws_closed_mid_exchange », puis plus aucune réponse). Script prêt : `cd engine && python -m sellbird.sourcing_fr.echantillon 30 ../docs/phases/phase-5-echantillon.md`. Échantillon réel 30 entreprises IDCC 1486 10-49 salariés → `docs/phases/phase-5-echantillon.md`.
+- FAIT aussi : 0017 (pied de message strict). FAIT : C.2 (séquence `sequences_fr.py`, alertes sur réponse et demande entrante, formulaires via `inbound.form_senders`, tests `test_parcours_paie.py`). À FAIRE : C.3 (écran de validation dans `web/`, Supabase), C.4 (`docs/phases/mise-en-service.md`).
 
 Mesures après A : SQLite 2 816 réussis / 0 échec ; Postgres 0 échec (81 attendus, tableau de bord) ; schéma 60. Version de schéma attendue : 16.
 
