@@ -11,7 +11,6 @@ import json
 import tempfile
 from pathlib import Path
 
-import aiosqlite
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,6 +21,7 @@ from sellbird.models.campaign import Campaign
 from sellbird.models.prospect import Prospect
 from sellbird.signals import seed_signal_catalog
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest.fixture
@@ -139,7 +139,7 @@ def test_a_reply_with_a_folded_subject_can_still_have_its_body_edited(client):
     state, item_id = asyncio.run(_seed(client.db_path, kind="reply"))
 
     async def fold():
-        async with aiosqlite.connect(client.db_path) as db:
+        async with base_directe.connexion_async(client.db_path) as db:
             await db.execute("UPDATE outbox SET subject = 'Re: your client\n portal' WHERE id = ?",
                              (item_id,))
             await db.commit()
@@ -187,7 +187,7 @@ def test_every_open_role_shows_and_unlabelled_signals_keep_their_code(client):
             {"company_id": cid, "signal_code": "HIRING_ROLE", "value_text": "Crew foreman",
              "run_id": "r1"},
         ])
-        async with aiosqlite.connect(client.db_path) as db:
+        async with base_directe.connexion_async(client.db_path) as db:
             await db.execute("UPDATE signal_codes SET label = '' WHERE code = 'TECH_STACK'")
             await db.commit()
     asyncio.run(more())
@@ -207,7 +207,7 @@ def test_an_approved_edit_is_what_gets_sent(client):
     assert client.post(f"/api/outbox/{item_id}/approve").json()["success"]
 
     async def send():
-        async with aiosqlite.connect(client.db_path) as db:
+        async with base_directe.connexion_async(client.db_path) as db:
             await db.execute("UPDATE personnes SET email_status = 'verified'")
             await db.commit()
         provider = FakeProvider()

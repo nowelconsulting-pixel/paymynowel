@@ -2,7 +2,6 @@
 """Daily dashboard counters use the same local date as usage_log writers."""
 
 import asyncio
-import sqlite3
 from contextlib import closing
 from datetime import date, timedelta
 
@@ -11,12 +10,13 @@ import pytest
 import sellbird.dashboard as dash
 from sellbird.state import StateManager
 from tests.test_dashboard_signals import client  # noqa: F401
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest.mark.parametrize("offset", [-1, 1])
 def test_stats_use_local_day_when_sqlite_utc_day_differs(client, monkeypatch, offset):
     asyncio.run(StateManager(str(client.db_path)).init_db())
-    with closing(sqlite3.connect(client.db_path)) as db, db:
+    with closing(base_directe.connexion(client.db_path)) as db, db:
         utc_day = date.fromisoformat(db.execute("SELECT date('now')").fetchone()[0])
         local_day = utc_day + timedelta(days=offset)
         db.executemany(

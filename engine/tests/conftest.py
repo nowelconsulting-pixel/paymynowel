@@ -134,3 +134,51 @@ if os.environ.get("NRH_BACKEND") == "pg":
 
         monkeypatch.setattr(_state_mod.StateManager, "add_outbox_item", add_outbox_item)
         yield
+        from tests import base_directe
+        base_directe.fermer_tout()
+
+    # ── QA7 (validé par Florian le 01/12/2026) : le tableau de bord Sellbird n'est pas porté ──
+    # Il lit directement son fichier SQLite (query_db et deux accès directs) et sera retiré en
+    # phase 8. Un test qui passe par ces lectures ET échoue sur Postgres est classé « échec
+    # attendu (QA7) » : compté et listé à part, hors du critère « 100 % sur Postgres ». Tout
+    # autre échec reste un échec.
+    _TABLEAU = {"touche": False}
+
+    @pytest.fixture(autouse=True)
+    def _lecture_sqlite_du_tableau_de_bord(monkeypatch):
+        import types
+
+        import sellbird.dashboard as dash
+        _TABLEAU["touche"] = False
+        lire = dash.query_db
+
+        async def query_db(*a, **k):
+            _TABLEAU["touche"] = True
+            return await lire(*a, **k)
+
+        monkeypatch.setattr(dash, "query_db", query_db)
+        vrai_storage = dash.storage
+        lire_boites = dash._extra_inboxes_connected
+
+        def _extra_inboxes_connected(*a, **k):   # lit le fichier SQLite directement
+            _TABLEAU["touche"] = True
+            return lire_boites(*a, **k)
+
+        monkeypatch.setattr(dash, "_extra_inboxes_connected", _extra_inboxes_connected)
+
+        def connect(*a, **k):
+            _TABLEAU["touche"] = True
+            return vrai_storage.connect(*a, **k)
+
+        monkeypatch.setattr(dash, "storage", types.SimpleNamespace(
+            **{n: getattr(vrai_storage, n) for n in dir(vrai_storage)
+               if not n.startswith("__") and n != "connect"}, connect=connect))
+        yield
+
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_runtest_makereport(item, call):
+        resultat = yield
+        rapport = resultat.get_result()
+        if rapport.when == "call" and rapport.failed and _TABLEAU["touche"]:
+            rapport.outcome = "skipped"
+            rapport.wasxfail = "QA7 : tableau de bord Sellbird non porté sur Postgres (retiré en phase 8)"

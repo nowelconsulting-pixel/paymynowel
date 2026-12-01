@@ -9,7 +9,6 @@ sends are counted per person; an empty or missing database never errors.
 
 import asyncio
 import json
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -18,6 +17,7 @@ from fastapi.testclient import TestClient
 import sellbird.dashboard as dash
 from sellbird.signals import seed_signal_catalog
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 ORIGIN = "http://127.0.0.1:5555"
 
@@ -50,7 +50,7 @@ def client(env):
 
 
 def _sql(env, query, params=()):
-    with sqlite3.connect(env["db"]) as db:
+    with base_directe.connexion(env["db"]) as db:
         db.execute(query, params)
 
 

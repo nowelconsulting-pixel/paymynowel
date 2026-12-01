@@ -10,7 +10,6 @@ import tempfile
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-import aiosqlite
 import httpx
 import pytest
 import pytest_asyncio
@@ -31,6 +30,7 @@ from tests.test_outbox_native import (
 )
 
 import pytest as _pytest_reporter  # NOWEL RH : fonction reportée
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 pytestmark = _pytest_reporter.mark.skip(reason="Reporter : vérification juridique Precleared (inventaire n° 25), ignoré pour l'instant")
 
 
@@ -92,14 +92,14 @@ async def queue(state, pid, step=1, kind="sequence", to="jane@acme.com", campaig
 
 async def days_pass(state, days=4):
     """Move every sent email back in time, so a follow-up's gap has passed."""
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         await db.execute("UPDATE outbox SET sent_at = datetime(sent_at, ?) "
                          "WHERE status = 'sent'", (f"-{days} days",))
         await db.commit()
 
 
 async def logged_receipts(state):
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         async with db.execute(
             "SELECT details_json FROM actions_moteur WHERE action_type = 'email_sent'"
         ) as cursor:

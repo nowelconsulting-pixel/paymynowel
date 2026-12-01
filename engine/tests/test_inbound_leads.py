@@ -18,6 +18,7 @@ from tests.test_outbox_native import (  # noqa: F401  (fixture)
     FakeProvider, InboundMessage, make_handler, state,
 )
 from tests.test_suite_screens import agent, run  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 NOTIFICATION = """You have a new submission.
 
@@ -46,7 +47,7 @@ def _config(**inbound):
 
 
 def _rows(db, query, params=()):
-    with closing(sqlite3.connect(db)) as conn, conn:
+    with closing(base_directe.connexion(db)) as conn, conn:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute(query, params).fetchall()]
 

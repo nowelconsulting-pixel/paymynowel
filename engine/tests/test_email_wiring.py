@@ -5,12 +5,12 @@ import os
 import tempfile
 from datetime import datetime, timedelta, timezone
 
-import aiosqlite
 import pytest
 import pytest_asyncio
 
 from sellbird.state import StateManager
 from sellbird.models.prospect import Prospect
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest_asyncio.fixture
@@ -78,8 +78,7 @@ async def test_save_email_pattern_updates_catch_all_independently(state):
 async def test_migration_downgrades_legacy_verified(state):
     """v4 migration must strip the old inflated verified flag to 'guess'."""
     # Simulate a pre-v4 row: email_verified=1 written directly
-    import aiosqlite
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         await db.execute(
             "INSERT INTO personnes (id, first_name, last_name, email, "
             "email_verified, email_status, title, status) "
@@ -158,7 +157,7 @@ async def _contacted_at(state, email, utc_iso, status="contacted"):
         first_name="Pat", last_name="Example", title="VP", email=email,
         email_status="verified", email_verified=True, status=status,
     ))
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         await db.execute("UPDATE personnes SET updated_at = ? WHERE id = ?", (utc_iso, pid))
         await db.commit()
 

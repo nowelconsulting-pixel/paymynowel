@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 import sellbird.dashboard as dash
 from sellbird.signals import SIGNAL_CATALOG
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest.fixture
@@ -345,7 +346,6 @@ def test_cohort_over_previous_cap_and_stable_ties(client):
     import asyncio
     import csv
     import io
-    import sqlite3
     from contextlib import closing
     async def initialize():
         state = StateManager(str(client.db_path))
@@ -354,7 +354,7 @@ def test_cohort_over_previous_cap_and_stable_ties(client):
         await seed_signal_catalog(state)
     asyncio.run(initialize())
     # Bulk seed rather than opening 10,001 individual connections.
-    with closing(sqlite3.connect(client.db_path)) as db, db:
+    with closing(base_directe.connexion(client.db_path)) as db, db:
         db.executemany('INSERT INTO comptes (id, name) VALUES (?, ?)',
                        [(f'{i:05}', 'Same') for i in range(10001)])
         db.executemany('INSERT INTO observations (id, company_id, signal_code, value_num) '

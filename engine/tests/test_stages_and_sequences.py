@@ -3,7 +3,6 @@
 that stop follow-ups."""
 
 import asyncio
-import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +14,7 @@ from sellbird.booking import said_they_booked
 from sellbird.config import WriterConfig
 from sellbird.email_style import BREAKUP_MAX_WORDS, FOLLOW_UP_MAX_WORDS, max_words
 from sellbird.state import MEETING_BOOKED, StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def run(coro):
@@ -22,7 +22,7 @@ def run(coro):
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         rows = conn.execute(query, params).fetchall()
     conn.close()
     return rows

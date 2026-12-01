@@ -7,14 +7,14 @@ human needs to see what triggered it before deciding."""
 
 import asyncio
 import json
-import sqlite3
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         rows = conn.execute(query, params).fetchall()
     conn.close()
     return rows

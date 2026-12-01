@@ -4,14 +4,14 @@ answers live in the Outbox, not in the stored thread."""
 
 import asyncio
 import json
-import sqlite3
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 
@@ -75,7 +75,7 @@ def test_an_escalated_conversation_shows_on_today_and_can_be_handed_back(client)
     assert any(i["key"] == "needs-human" and i["tab"] == "conversations" for i in today["items"])
 
     assert client.post("/api/conversations/c1/status", json={"status": "open"}).json()["success"]
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         assert conn.execute("SELECT status FROM conversations WHERE id='c1'").fetchone()[0] == "open"
         logged = conn.execute("SELECT details_json FROM actions_moteur WHERE action_type='conversation_status'").fetchone()
     conn.close()
@@ -130,7 +130,7 @@ def test_awaiting_reply_lists_everyone_emailed_who_has_not_replied(client):
 def test_awaiting_reply_creates_no_conversation_rows(client):
     _seed(client.db_path)
     client.get("/api/conversations?awaiting=1")
-    with sqlite3.connect(client.db_path) as conn:
+    with base_directe.connexion(client.db_path) as conn:
         assert conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == 1
     conn.close()
 

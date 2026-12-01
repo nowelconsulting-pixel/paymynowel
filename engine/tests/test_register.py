@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from sellbird.register import build_register, company_status, to_csv
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 CO = {"id": "c1", "name": "Acme Forge", "domain": "acme.example", "industry": "forging company",
       "location": "Springfield", "website": "https://acme.example", "created_at": "2026-01-02 10:00",
@@ -115,7 +116,6 @@ async def test_register_keeps_companies_without_contacts_and_is_spreadsheet_safe
 
 def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     import asyncio
-    import sqlite3
 
     import sellbird.config as sellbird_config
     import sellbird.state as sellbird_state
@@ -124,7 +124,7 @@ def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
 
     db = tmp_path / "sellbird.db"
     asyncio.run(StateManager(db_path=str(db)).init_db())
-    with sqlite3.connect(db) as c:
+    with base_directe.connexion(db) as c:
         c.execute("INSERT INTO comptes (id, name, domain, industry, location) "
                   "VALUES ('c1', 'Acme Forge', 'acme.example', 'forging company', 'Springfield')")
     monkeypatch.setattr(sellbird_state, "DB_PATH", db)

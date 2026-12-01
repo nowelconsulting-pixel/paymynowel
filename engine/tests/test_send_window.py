@@ -35,6 +35,7 @@ from sellbird.send_window import (
 )
 from sellbird.state import MIGRATIONS, StateManager
 from tests.test_outbox_native import FakeProvider, make_sender, seed_campaign
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 BASE = {
     "persona": {"name": "H", "company": "A", "role": "B", "email": "e", "linkedin": "", "tone": "t"},
@@ -970,6 +971,7 @@ def _utc_now_iso():
 
 # ── Storage ──
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_existing_prospects_get_an_empty_zone_on_upgrade(tmp_path):
     db_path = str(tmp_path / "old.db")

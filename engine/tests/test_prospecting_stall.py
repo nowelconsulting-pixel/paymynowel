@@ -15,6 +15,7 @@ import pytest_asyncio
 from sellbird.main import decide_next_action
 from sellbird.models.prospect import Prospect
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 CONFIG = SimpleNamespace(channels=SimpleNamespace(email=SimpleNamespace(
     provider="gmail", require_approval=True)))
@@ -56,10 +57,9 @@ async def test_guessed_emails_alone_lead_back_to_prospecting(state):
 
 async def age_all(state, days):
     """Pretend every prospect was found ``days`` ago."""
-    import aiosqlite
     from datetime import datetime, timedelta, timezone
     then = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)).isoformat()
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         await db.execute("UPDATE personnes SET created_at = ?", (then,))
         await db.commit()
 

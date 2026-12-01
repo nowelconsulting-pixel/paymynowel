@@ -19,6 +19,7 @@ from sellbird.config import ConfigError, load_config, refresh_sending_mode, set_
 from sellbird.paths import PROJECT_ROOT
 from sellbird.state import MIGRATIONS, StateManager
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest.fixture
@@ -107,6 +108,7 @@ async def test_autopilot_rows_are_marked_as_such(state):
     assert (await state.get_outbox_item(waiting))["status"] == "approved"   # yours stays
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_rows_approved_before_the_upgrade_count_as_approved(tmp_path):
     db = tmp_path / "old.db"
@@ -133,7 +135,7 @@ async def test_with_approval_back_on_autopilot_rows_wait_and_yours_go(state):
     mine = await _row(state, "pending_review")
     await state.approve_outbox(mine)
     old = await _row(state, "pending_review")
-    with sqlite3.connect(state.db_path) as db:
+    with base_directe.connexion(state.db_path) as db:
         db.execute("UPDATE outbox SET status = 'approved', approved_by = 'earlier' WHERE id = ?", (old,))
     provider = FakeProvider()
     await make_sender(state, provider, require_approval=True)._drain_due()
@@ -289,7 +291,7 @@ def test_a_config_not_loaded_from_a_file_is_never_refreshed(monkeypatch):
 @pytest.mark.asyncio
 async def test_off_also_brings_back_rows_from_before_the_upgrade(state):
     row = await _row(state, "approved")
-    with sqlite3.connect(state.db_path) as db:
+    with base_directe.connexion(state.db_path) as db:
         db.execute("UPDATE outbox SET approved_by = 'earlier' WHERE id = ?", (row,))
     assert await state.requeue_autopilot_approved() == 1
 
@@ -340,7 +342,7 @@ async def test_a_hand_edit_back_to_approval_noticed_by_the_sender_still_holds_ev
     set_require_approval(False, yaml_file)
     config = load_config(str(yaml_file))
     row = await _row(state, "approved")
-    with sqlite3.connect(state.db_path) as db:
+    with base_directe.connexion(state.db_path) as db:
         db.execute("UPDATE outbox SET approved_by = 'earlier' WHERE id = ?", (row,))
     yaml_file.write_text(yaml_file.read_text().replace("require_approval: false", "require_approval: true"))
     sender = Sender(brain=None, state=state, config=config, env=Env())

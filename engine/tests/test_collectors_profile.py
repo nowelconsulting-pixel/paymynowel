@@ -13,6 +13,7 @@ from sellbird.models.company import Company
 from sellbird.models.prospect import Prospect
 from sellbird.signals import SIGNAL_CATALOG, seed_signal_catalog
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest_asyncio.fixture
@@ -222,8 +223,7 @@ async def test_profile_upgrades_a_name_the_domain_does_not_back(state, monkeypat
                       "domain": "managementharbor.com"},
                      {"id": keep, "name": "Birch Management", "domain": "birchmgt.com"},
                      {"id": derived, "name": "Grow With Us", "domain": "growwithus.us"}])
-    import sqlite3
-    with closing(sqlite3.connect(state.db_path)) as db:
+    with closing(base_directe.connexion(state.db_path)) as db:
         names = dict(db.execute("SELECT domain, name FROM comptes"))
     assert names["managementharbor.com"] == "Management Harbor"
     assert names["birchmgt.com"] == "Birch Management"   # already right: untouched
@@ -258,8 +258,7 @@ async def test_profile_repairs_weak_names_and_retains_brands(
     monkeypatch.setattr("sellbird.collectors.profile.asyncio.sleep", no_sleep)
     async with ProfileCollector(state, set()) as c:
         await c.run([{"id": cid, "name": current, "domain": domain}])
-    import sqlite3
-    with closing(sqlite3.connect(state.db_path)) as db:
+    with closing(base_directe.connexion(state.db_path)) as db:
         assert db.execute("SELECT name FROM comptes WHERE id = ?", (cid,)).fetchone() == (expected,)
         assert db.execute("SELECT company FROM personnes WHERE id = ?", (pid,)).fetchone() == (expected,)
 

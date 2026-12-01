@@ -19,6 +19,7 @@ from sellbird.models.campaign import Campaign, EmailStep
 from tests.test_outbox_native import (  # noqa: F401  (state is a fixture)
     FakeProvider, StubBrain, make_handler, make_sender, seed_prospect, state,
 )
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 ADDRESS = "Acme Co, 100 Main St, Austin, TX 78701"
 LINE = ComplianceConfig().opt_out_line
@@ -385,12 +386,11 @@ def test_no_opt_out_line_is_warned_about_too():
 
 
 def test_an_edit_the_footer_would_push_over_the_limit_is_refused(client, monkeypatch, env):
-    import sqlite3
     import sellbird.config
     monkeypatch.setattr(sellbird.config, "load_config", lambda: SimpleNamespace(
         channels=SimpleNamespace(email=SimpleNamespace(enabled=True)),
         compliance=ComplianceConfig(postal_address=ADDRESS)))
-    with closing(sqlite3.connect(env["db"])) as db, db:
+    with closing(base_directe.connexion(env["db"])) as db, db:
         db.execute("INSERT INTO outbox (id, prospect_id, campaign_id, step, kind, to_email, "
                    "subject, body, send_at, status) VALUES ('o1', 'p1', 'c1', 1, 'sequence', "
                    "'a@acme.test', 's', 'b', '2026-01-01T00:00:00', 'pending_review')")
@@ -447,10 +447,9 @@ async def test_outlook_mailto_annotations_dont_hide_our_line(state):
 async def test_campaign_text_counts_as_ours_without_an_outbox_row(state):
     # Instantly sends and hand sends never pass through the Outbox.
     import json
-    import sqlite3
     old = 'Reply "unsubscribe" to stop hearing from me.'
     pid = await seed_prospect(state, status="contacted")
-    with closing(sqlite3.connect(state.db_path)) as db, db:
+    with closing(base_directe.connexion(state.db_path)) as db, db:
         db.execute(
             "INSERT INTO campagnes (id, name, channel, sequence_json, prospect_ids_json, status) "
             "VALUES ('c9', 'x', 'email', ?, ?, 'active')",
@@ -517,9 +516,8 @@ async def test_a_reply_quoting_the_previous_default_footer_is_not_an_opt_out(sta
 @pytest.mark.asyncio
 async def test_template_lines_with_merge_tags_are_recognised_when_quoted(state):
     import json
-    import sqlite3
     pid = await seed_prospect(state, status="contacted")
-    with closing(sqlite3.connect(state.db_path)) as db, db:
+    with closing(base_directe.connexion(state.db_path)) as db, db:
         db.execute(
             "INSERT INTO campagnes (id, name, channel, sequence_json, prospect_ids_json, status) "
             "VALUES ('c9', 'x', 'email', ?, ?, 'active')",

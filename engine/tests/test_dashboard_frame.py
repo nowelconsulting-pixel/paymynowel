@@ -5,7 +5,6 @@ reachable, a layout that reads its own container, and the Calendar route."""
 import asyncio
 import re
 import shutil
-import sqlite3
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +13,7 @@ import pytest
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 WEB = Path(__file__).resolve().parent.parent / "sellbird" / "web"
 PLACES = ["today", "outbound", "inbound", "people", "calendar", "numbers", "setup"]
@@ -90,7 +90,7 @@ console.log(JSON.stringify([run('#outbox'), run('#token=' + 'T'.repeat(43))]));
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 

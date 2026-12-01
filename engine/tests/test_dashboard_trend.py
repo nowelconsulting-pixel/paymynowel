@@ -2,15 +2,15 @@
 """/api/trend: daily counts for the dashboard's sparklines."""
 
 import asyncio
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 

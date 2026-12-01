@@ -18,6 +18,7 @@ import pytest_asyncio
 from sellbird.sending_mode import held_message
 from sellbird.state import SENDS_HELD_KEY, StateManager
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest_asyncio.fixture
@@ -187,8 +188,7 @@ def test_the_outbox_card_on_today_says_which_mode(client, monkeypatch):
     from tests.test_outbox_native import _now_iso
     st = StateManager(str(client.db_path))
     asyncio.run(st.init_db())
-    import sqlite3
-    db = sqlite3.connect(client.db_path)
+    db = base_directe.connexion(client.db_path)
     with db:   # commits; close() below lets Windows delete the temp database
         db.execute("INSERT INTO outbox (id, prospect_id, kind, step, to_email, subject, body, status, send_at) "
                    "VALUES ('o1', 'p', 'reply', 1, 'a@x.test', 's', 'b', 'pending_review', ?)", (_now_iso(),))

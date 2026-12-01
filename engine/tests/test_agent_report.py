@@ -5,12 +5,12 @@ wrote it. Every name here is made up."""
 
 import asyncio
 import json
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import sellbird.dashboard as dash
 from sellbird.state import StateManager
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _ts(minutes_ago=0, seconds=0):
@@ -19,7 +19,7 @@ def _ts(minutes_ago=0, seconds=0):
 
 
 def _sql(db, query, params=()):
-    conn = sqlite3.connect(db)
+    conn = base_directe.connexion(db)
     with conn:
         conn.execute(query, params)
     conn.close()
