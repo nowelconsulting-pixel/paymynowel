@@ -2,6 +2,16 @@
 
 Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l'ordre, une branche et une pull request par phase, chacune partant de la précédente ; aucune fusion dans `main` ; aucun projet Supabase distant, aucun appel externe, aucun envoi réel ; `RESUME.md` mis à jour à chaque fin de session).
 
+## Mode économe (consigne de Florian du 01/12/2026, toutes les sessions)
+
+1. Reprendre d'ici ; ne relire PROMPT_MAITRE.md et les annexes que par sections utiles.
+2. Lire les fichiers par extraits (recherche ciblée, plages de lignes).
+3. Pendant le travail : seulement les tests concernés (`pytest -q -x --tb=short`). Suites complètes SQLite + Postgres en fin de phase, sortie dans un fichier, ne rapporter que le résumé et les échecs.
+4. Messages courts ; compte rendu seulement en fin de phase.
+5. Pas d'exploration « au cas où » : information manquante → question consignée, on continue.
+6. Mettre à jour ce fichier (où on en est, prochaine étape exacte) après chaque commit.
+7. Contexte plein → /compact plutôt que relire.
+
 ## État
 
 | Phase | Branche | État | Compte rendu |
