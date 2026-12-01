@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """A logo under every email: loading it safely, the HTML around Sellbird's
 text, the MIME layout for Gmail/SMTP, and the outbox holding when the logo
 can't be used. Microsoft's Graph calls are tested in test_microsoft.py."""
@@ -249,7 +250,7 @@ async def test_outbox_holds_while_the_logo_is_unusable(tmp_path, logo, monkeypat
     pid = await seed_prospect(state)
     item = await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="hello", body="Hi Jane.",
-        send_at=_now_iso(), status="approved", campaign_id="c1", step=1,
+        send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1,
     )
     provider = FakeProvider()
     sender = make_sender(state, provider)
@@ -269,7 +270,7 @@ async def test_outbox_holds_while_the_logo_is_unusable(tmp_path, logo, monkeypat
 
 
 def test_an_unusable_logo_is_explained_on_today():
-    from sellbird.sending_mode import held_message
+    from sellbird.send_hold import held_message
     title, detail = held_message(
         {"reason": "email signature: logo file not found: logo.png", "since": "2026-10-31T10:00:00"}, 2)
     assert "logo" in title and "inbox" not in title
@@ -306,7 +307,7 @@ async def test_a_logo_that_breaks_mid_drain_leaves_email_waiting_not_failed(tmp_
     pid = await seed_prospect(state)
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="hello", body="Hi Jane.",
-        send_at=_now_iso(), status="approved", campaign_id="c1", step=1,
+        send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1,
     )
     provider = FakeProvider()
 

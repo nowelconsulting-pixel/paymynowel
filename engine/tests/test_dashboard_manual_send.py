@@ -294,8 +294,8 @@ def test_a_body_that_is_not_an_object_is_refused(client, env, payload):
 
 
 class _Email:
-    def __init__(self, enabled=True, provider="smtp", approval=False):
-        self.enabled, self.provider, self.require_approval = enabled, provider, approval
+    def __init__(self, enabled=True, provider="smtp"):
+        self.enabled, self.provider = enabled, provider
 
 
 class _Cfg:

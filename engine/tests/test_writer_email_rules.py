@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """writer.email_rules: the operator's own shape for the emails Sellbird drafts.
 
 The Writer's prompts end with a built-in shape (email 1 under 75 words, an
@@ -50,7 +51,7 @@ class RecordingBrain:
 
 def config(provider="gmail", email_rules="", compliance=None):
     return SimpleNamespace(
-        channels=SimpleNamespace(email=SimpleNamespace(provider=provider, require_approval=True)),
+        channels=SimpleNamespace(email=SimpleNamespace(provider=provider)),
         product=SimpleNamespace(name="P", description="D", key_benefits=[], pricing=""),
         persona=SimpleNamespace(name="S", company="C", role="R", tone="t"),
         writer=SimpleNamespace(humanizer=False, email_rules=email_rules),

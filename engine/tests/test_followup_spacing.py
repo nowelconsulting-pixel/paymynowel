@@ -45,11 +45,11 @@ async def test_a_follow_up_whose_first_email_never_went_out_waits(state):
     pid = await seed_prospect(state, status="queued")
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="s1", body="One. Question?",
-        send_at=(_now() + timedelta(days=1)).isoformat(), status="approved",
+        send_at=(_now() + timedelta(days=1)).isoformat(), status="approved", approved_by="you",
         campaign_id="c1", step=1)
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="s2", body="Two. Question?",
-        send_at=(_now() - timedelta(minutes=1)).isoformat(), status="approved",
+        send_at=(_now() - timedelta(minutes=1)).isoformat(), status="approved", approved_by="you",
         campaign_id="c1", step=2)
     provider = FakeProvider()
     await make_sender(state, provider)._drain_due()
@@ -59,7 +59,7 @@ async def test_a_follow_up_whose_first_email_never_went_out_waits(state):
 async def _sequence(state, pid, step, status, send_at, campaign="c1", to="jane@acme.com"):
     return await state.add_outbox_item(
         prospect_id=pid, to_email=to, subject=f"s{step}", body=f"Step {step}. Question?",
-        send_at=send_at.isoformat(), status=status, campaign_id=campaign, step=step)
+        send_at=send_at.isoformat(), status=status, approved_by="you", campaign_id=campaign, step=step)
 
 
 async def _sent(state, item_id, at):
@@ -131,7 +131,7 @@ async def test_a_page_of_waiting_follow_ups_never_holds_up_a_reply_or_new_email(
     warm = await seed_prospect(state, email="bob@beta.com", status="replied")
     await state.add_outbox_item(
         prospect_id=warm, to_email="bob@beta.com", subject="Re: hi", body="Tuesday works.",
-        send_at=_now().isoformat(), status="approved", kind="reply")
+        send_at=_now().isoformat(), status="approved", approved_by="you", kind="reply")
     fresh = await seed_prospect(state, email="ann@gamma.com", status="queued")
     await _sequence(state, fresh, 1, "approved", _now() - timedelta(minutes=1),
                     campaign="c2", to="ann@gamma.com")

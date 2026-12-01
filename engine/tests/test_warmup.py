@@ -50,7 +50,7 @@ async def _approved(state, pid, kind, step=1, campaign="c1"):
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com",
         subject="hello there", body="A short, plain note. Question?", send_at=_now_iso(),
-        status="approved", campaign_id=campaign if kind == "sequence" else "", step=step, kind=kind)
+        status="approved", approved_by="you", campaign_id=campaign if kind == "sequence" else "", step=step, kind=kind)
 
 
 def _ramped_sender(state, provider, monkeypatch, days_in, **ramp):
@@ -69,7 +69,7 @@ async def test_while_warming_cold_email_waits_but_replies_go(state, monkeypatch)
     warm = await seed_prospect(state, email="bob@acme.com", status="replied")
     await state.add_outbox_item(
         prospect_id=warm, to_email="bob@acme.com", subject="Re: hi",
-        body="Sure, Tuesday works.", send_at=_now_iso(), status="approved", kind="reply")
+        body="Sure, Tuesday works.", send_at=_now_iso(), status="approved", approved_by="you", kind="reply")
     provider = FakeProvider()
     await _ramped_sender(state, provider, monkeypatch, days_in=3, min_days=14)._drain_due()
     assert [m["to"] for m in provider.sent] == ["bob@acme.com"]
@@ -82,7 +82,7 @@ async def test_after_warming_cold_email_is_capped_at_todays_ramp(state, monkeypa
         pid = await seed_prospect(state, email=f"p{n}@acme.com", status="queued")
         await state.add_outbox_item(
             prospect_id=pid, to_email=f"p{n}@acme.com", subject="hello there",
-            body="A short, plain note. Question?", send_at=_now_iso(), status="approved",
+            body="A short, plain note. Question?", send_at=_now_iso(), status="approved", approved_by="you",
             campaign_id="c1", step=1)
     provider = FakeProvider()
     # Day 15 of a 14-day warmup: start_sends + one day's increase = 2.

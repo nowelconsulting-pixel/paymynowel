@@ -42,11 +42,11 @@ WRITABLE_EMAIL_STATUSES = ("verified", "risky")
 MANUAL_SEND_KEY = "manual_send:"
 # Outbox cancel reason for mail the user sent by hand instead; undo restores it.
 HAND_SENT_REASON = "sent_by_hand"
-# Set when you undo someone's opt-out: Sellbird's first reply to them after
-# that waits for your approval, even on autopilot. Cleared once it has.
+# Set when you undo someone's opt-out until Sellbird's next reply to them is
+# queued (NOWEL RH : toute réponse attend désormais un accord humain).
 REVIEW_NEXT_REPLY_KEY = "review_next_reply:"
-# Outbox error prefix for an email autopilot held for a human (gate.
-# autopilot_review): approved one by one (NOWEL RH : « tout approuver » supprimé, Q3).
+# Outbox error prefix for an email held for a human's edit (writing rules):
+# approved one by one (NOWEL RH : « tout approuver » supprimé, Q3).
 HELD_FOR_REVIEW = "held for your review: "
 # Set while the heartbeat holds sending because replies couldn't all be read
 # (JSON: since, last_seen, reason), so Today and `sellbird status` can say so.
@@ -105,8 +105,6 @@ def _company_answered(p: str) -> str:
     """SQL: someone at prospect ``p``'s company has replied."""
     return (f"EXISTS (SELECT 1 FROM personnes c, reglages_moteur s "
             f"WHERE s.key = '{COMPANY_STOP_KEY}' || c.id AND {_colleagues(p, 'c')})")
-# Outbox error on what autopilot had approved when it was turned off.
-AUTOPILOT_OFF_REASON = "waiting for you: autopilot was turned off before it went out"
 # Outbox error on an approved cold email the compliance check couldn't answer
 # for: it was moved back and is tried again then (sender: _retry_later).
 RECHECK_PREFIX = "Precleared couldn't check this address; trying again after "
@@ -517,8 +515,8 @@ MIGRATIONS: list[str] = [
     """
     CREATE INDEX IF NOT EXISTS idx_actions_type_created ON actions(action_type, created_at);
     """,
-    # ── v13: who approved an outbox row: 'you' (a human), 'autopilot',
-    # 'earlier' (approved before this was recorded), '' (not approved) ──
+    # ── v13: who approved an outbox row ('earlier': approved before this was
+    # recorded; NOWEL RH : seul un humain nommé approuve, voir gate.NOT_A_HUMAN) ──
     """
     ALTER TABLE outbox ADD COLUMN approved_by TEXT DEFAULT '';
     UPDATE outbox SET approved_by = 'earlier' WHERE status IN ('approved', 'sending');
@@ -721,6 +719,14 @@ MIGRATIONS: list[str] = [
     ALTER TABLE campagnes_boites_v27 RENAME TO campagnes_boites;
     CREATE UNIQUE INDEX IF NOT EXISTS campagnes_boites_uq
       ON campagnes_boites (campaign_id, COALESCE(mailbox_id, ''));
+    """,
+    # ── v28 (NOWEL RH, phase 4) : exclusion et convention collective d'un compte, comme
+    # dans Postgres (supabase/migrations/0002), lues par la garde avant envoi. idcc est une
+    # liste JSON ('[]' : aucune convention déclarée). ──
+    """
+    ALTER TABLE comptes ADD COLUMN exclusion TEXT;
+    ALTER TABLE comptes ADD COLUMN idcc TEXT DEFAULT '[]';
+    ALTER TABLE comptes ADD COLUMN idcc_certitude TEXT DEFAULT 'hypothese';
     """,
 ]
 
@@ -1644,7 +1650,7 @@ class StateManager:
         They go to 'replied', not back into the sequence: Sellbird sends
         nothing new on its own (the sender never stages 'replied'), and what
         the opt-out cancelled stays cancelled. Sellbird's first reply to them
-        after this waits for approval even on autopilot (REVIEW_NEXT_REPLY_KEY).
+        after this waits for approval, like every email (REVIEW_NEXT_REPLY_KEY).
         The status, that flag, lifting their opt-out suppression and the
         opt_out_undone log entry are one write (a bounce or a suppression the
         user added stays). False, and nothing written, when they weren't
@@ -1819,15 +1825,16 @@ class StateManager:
     ) -> str | None:
         """Queue one outgoing email. Returns its id, or None when the
         (campaign, prospect, step) slot already exists — the double-send guard.
-        ``approved_by="autopilot"`` when it's queued approved on autopilot.
-        ``mailbox_id`` is the inbox it leaves from ('' = the main mailbox)."""
+        ``mailbox_id`` is the inbox it leaves from ('' = the main mailbox).
+
+        NOWEL RH (phase 4) : un message créé déjà approuvé (ou envoyé) doit nommer
+        l'humain qui l'a approuvé ; l'accord est daté. Sinon : refus."""
+        from sellbird.gate import NOT_A_HUMAN
         item_id = _new_id()
-        # NOWEL RH : un message créé déjà approuvé porte son accord daté (qui, quand) ;
-        # sans auteur enregistré, l'étiquette existante « earlier » (accord non attribué)
-        # est posée. La phase 4 rend chaque accord humain et nominatif.
         accord = status in ("approved", "sending", "sent")
-        if accord and not approved_by:
-            approved_by = "earlier"
+        if accord and (approved_by or "").strip() in NOT_A_HUMAN:
+            raise ValueError("an approved email must name the human who approved it "
+                             f"(approved_by={approved_by!r})")
         async with self._connect() as db:
             cursor = await db.execute(
                 """INSERT INTO outbox
@@ -2004,7 +2011,8 @@ class StateManager:
         # NOWEL RH : une référence de boîte vide (la boîte principale) est écrite NULL (Q8).
         sets = ", ".join(f"{k} = NULLIF(?, '')" if k == "mailbox_id" else f"{k} = ?" for k in fields)
         if fields.get("status") in ("approved", "sending", "sent"):
-            # NOWEL RH : tout accord est daté ; sans auteur enregistré : « earlier ».
+            # NOWEL RH : tout accord est daté ; sans auteur enregistré : « earlier »,
+            # que la garde avant envoi refuse (gate.NOT_A_HUMAN).
             sets += (", valide_le = COALESCE(valide_le, ?),"
                      " approved_by = CASE WHEN approved_by = '' THEN 'earlier' ELSE approved_by END")
             fields["_valide_le"] = _utcnow().isoformat()
@@ -2126,9 +2134,8 @@ class StateManager:
     async def approve_outbox(self, item_id: str | None = None) -> int:
         """Approve ONE pending item.
 
-        A human's approval (dashboard or CLI): marked approved_by 'you', so
-        the autopilot review (gate.autopilot_review) doesn't hold it again,
-        and any reason it was held is cleared.
+        A human's approval (dashboard or CLI): marked approved_by 'you' and
+        dated (valide_le), and any reason it was held is cleared.
 
         NOWEL RH (Q3 du 30/11/2026) : « tout approuver » est supprimé ; chaque
         message est approuvé individuellement. Sans identifiant : refus."""
@@ -2167,23 +2174,8 @@ class StateManager:
             return None
         return hold
 
-    async def requeue_autopilot_approved(self) -> int:
-        """Autopilot was turned off: everything it approved that hasn't gone
-        out waits for you instead, and so does what was approved before
-        Sellbird recorded who approved ('earlier'; it can't tell). Yours stays
-        approved. Returns how many."""
-        async with self._connect() as db:
-            cursor = await db.execute(
-                "UPDATE outbox SET status = 'pending_review', approved_by = '', "
-                "error = ?, updated_at = ? WHERE status = 'approved' "
-                "AND approved_by IN ('autopilot', 'earlier')",
-                (AUTOPILOT_OFF_REASON, _utcnow().isoformat()),
-            )
-            await db.commit()
-            return cursor.rowcount
-
     async def count_held_for_review(self) -> int:
-        """Emails autopilot sent back for a human, still waiting."""
+        """Emails held for a human's edit, still waiting."""
         async with self._connect() as db:
             async with db.execute(
                 "SELECT COUNT(*) FROM outbox WHERE status = 'pending_review' AND error LIKE ?",
@@ -3267,6 +3259,28 @@ class StateManager:
             await db.commit()
 
     # ── Actions Log ──
+
+    async def compte_pour_envoi(self, company_id: str) -> dict | None:
+        """NOWEL RH (phase 4) : ce que la garde avant envoi lit d'un compte (exclusion,
+        conventions déclarées et leur certitude), ou None sans compte."""
+        if not company_id:
+            return None
+        async with self._connect() as db:
+            db.row_factory = storage.ligne
+            async with db.execute(
+                "SELECT exclusion, idcc, idcc_certitude FROM comptes WHERE id = ?", (company_id,)
+            ) as cursor:
+                row = await cursor.fetchone()
+        if row is None:
+            return None
+        idcc = row["idcc"]
+        if isinstance(idcc, str):
+            try:
+                idcc = json.loads(idcc or "[]")
+            except json.JSONDecodeError:
+                idcc = [idcc]
+        return {"exclusion": row["exclusion"] or "", "idcc": [str(i) for i in (idcc or [])],
+                "idcc_certitude": row["idcc_certitude"] or "hypothese"}
 
     async def log_action(self, action_type: str, agent: str, details: dict | None = None):
         async with self._connect() as db:

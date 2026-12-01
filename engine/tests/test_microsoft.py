@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Microsoft 365 provider: token rotation, draft-then-send, threaded replies,
 reading the inbox without touching it, and failing loudly."""
 
@@ -619,7 +620,7 @@ async def _handler_with_prospect(tmp_path, graph):
     pid = await seed_prospect(state, email="jane@acme.com", status="contacted")
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="s2", body="b",
-        send_at=_now_iso(), status="approved", campaign_id="c1", step=2,
+        send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=2,
     )
     return state, pid, make_handler(state, provider(graph))
 

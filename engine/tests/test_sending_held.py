@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock
 import pytest
 import pytest_asyncio
 
-from sellbird.sending_mode import held_message
+from sellbird.send_hold import held_message
 from sellbird.state import SENDS_HELD_KEY, StateManager
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from tests import base_directe  # NOWEL RH : base résolue par StateManager
@@ -185,7 +185,6 @@ def test_when_the_heartbeat_records_a_hold(unread, paused, problem, expected):
 
 
 def test_the_outbox_card_on_today_says_which_mode(client, monkeypatch):
-    import sellbird.dashboard as dash
     from tests.test_outbox_native import _now_iso
     st = StateManager(str(client.db_path))
     asyncio.run(st.init_db())
@@ -194,7 +193,6 @@ def test_the_outbox_card_on_today_says_which_mode(client, monkeypatch):
         db.execute("INSERT INTO outbox (id, prospect_id, kind, step, to_email, subject, body, status, send_at) "
                    "VALUES ('o1', 'p', 'reply', 1, 'a@x.test', 's', 'b', 'pending_review', ?)", (_now_iso(),))
     db.close()
-    for approval, words in ((True, "Nothing sends until you approve it"), (False, "Autopilot sends the rest")):
-        monkeypatch.setattr(dash, "_require_approval_now", lambda a=approval: a)
-        [card] = [i for i in client.get("/api/today").json()["items"] if i["key"] == "outbox"]
-        assert words in card["detail"]
+    # NOWEL RH (phase 4) : une seule façon d'envoyer, avec un accord humain.
+    [card] = [i for i in client.get("/api/today").json()["items"] if i["key"] == "outbox"]
+    assert "Nothing sends until you approve it" in card["detail"]

@@ -135,7 +135,7 @@ def test_a_csv_cell_cannot_start_a_formula():
 
 def test_limits_show_the_stop_button_state_and_every_limit(client):  # noqa: F811
     data = client.get("/api/limits").json()
-    assert data["paused"] == "" and data["mode"] in ("approval", "autopilot")
+    assert data["paused"] == "" and data["mode"] == "approval"
     for key in ("max_daily_sends", "per_inbox_daily_cap", "max_bounce_rate", "quiet_hours",
                 "sequence_length", "follow_ups", "send_to_risky"):
         assert key in data, key

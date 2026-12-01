@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Sellbird never emails someone the user already emailed by hand.
 
 Marking a prospect sent from the dashboard leaves a durable marker. Whatever
@@ -23,7 +24,7 @@ async def _approved(state, pid, step, campaign_id="c1"):
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="hello there",
         body="A short, plain note. Question?", send_at=_now_iso(),
-        status="approved", campaign_id=campaign_id, step=step,
+        status="approved", approved_by="you", campaign_id=campaign_id, step=step,
     )
 
 
@@ -82,7 +83,7 @@ async def test_restore_reschedules_from_now_keeping_the_gaps(state):
     for step, days in ((1, 0), (2, 3)):
         await state.add_outbox_item(
             prospect_id=pid, to_email="jane@acme.com", subject="s", body="b",
-            send_at=(old + timedelta(days=days)).isoformat(), status="approved",
+            send_at=(old + timedelta(days=days)).isoformat(), status="approved", approved_by="you",
             campaign_id="c1", step=step)
     await state.cancel_pending_outbox_for_prospect(pid, reason="sent_by_hand")
     assert await state.restore_hand_cancelled_outbox(pid, reason="sent_by_hand") == 2

@@ -814,7 +814,7 @@ async function loadToday() {
       '<button class="btn btn-sm rowbtn ' + (tone === 'good' ? 'btn-secondary' : 'btn-primary') +
         '" onclick="goTab(' + jsq(it.tab) + ')">' + escHtml(it.action) + '</button>' +
     '</div>';
-  }).join('') + '<p class="w-f">Nothing sends until you approve it, unless you turned on autopilot.</p></div>';
+  }).join('') + '<p class="w-f">Nothing sends until you approve it.</p></div>';
 }
 
 // Words on a button that ask for a decision. Anything else only opens a screen.
@@ -1934,8 +1934,7 @@ async function loadUsage() {
 // wait in the rail.
 
 async function loadOutbox() {
-  const [data, mode] = await Promise.all([api('/api/outbox'), api('/api/sending-mode')]);
-  _sendingMode = mode && !mode.error ? mode : null;
+  const data = await api('/api/outbox');
   const banner = document.getElementById('outbox-banner');
   const desk = document.getElementById('outbox-desk');
   const list = document.getElementById('outbox-list');
@@ -1971,7 +1970,7 @@ async function loadOutbox() {
 
   // The kill switch gets a banner only when it's actually on — a permanent
   // bar for a thing that isn't happening is just noise.
-  banner.innerHTML = sendingModeBanner(_sendingMode) + (data.paused
+  banner.innerHTML = sendingModeBanner() + (data.paused
     ? '<div class="banner bad">' + icon('alert') + '<div><b>Sending is paused</b>' +
         '<p>' + escHtml(data.paused) + '. Approved mail stays queued until you resume.</p></div></div>'
     : '');
@@ -1989,9 +1988,7 @@ async function loadOutbox() {
   outboxLog();
   desk.innerHTML = pending.length ? renderDesk(pending) :
     '<div class="card">' + emptyState(icon('check'), 'Nothing to review',
-      _sendingMode && _sendingMode.mode === 'autopilot'
-        ? 'Autopilot is on, so Sellbird sends on its own. Anything it holds for you shows up here.'
-        : 'Every draft Sellbird writes lands here first. Approve one and it sends on schedule.') +
+      'Every draft Sellbird writes lands here first. Approve one and it sends on schedule.') +
     '</div>';
 
   // Each group is a panel: a title, its count, one action.
@@ -2072,112 +2069,22 @@ function renderDeskContext(ctx) {
   '</div>';
 }
 
-// ── Approval or autopilot ──
-// Approval (the default): every email waits in the Outbox for you.
-// Autopilot (channels.email.require_approval: false): Sellbird sends on its
-// own, and still holds what gate.autopilot_review flags. Turning autopilot
-// on takes typing the word; turning it off is one click and works at once.
-let _sendingMode = null, _autopilotArmed = false, _modeBusy = false;
-
-function sendingModeBanner(m) {
-  if (!m) return '';
-  if (m.mode === 'autopilot') {
-    return '<div class="banner wait mode-banner">' + icon('alert') + '<div><b>Autopilot is on</b>' +
-      '<p>Sellbird sends email on its own. It holds anything that links to a site that isn’t yours or ' +
-      'quotes its own instructions; those wait here' + (m.held ? ' (' + m.held + ' now)' : '') + '.</p></div>' +
-      '<button class="btn btn-secondary btn-sm" onclick="setSendingMode(\'approval\')"' +
-        (_modeBusy ? ' disabled' : '') + '>Turn off autopilot</button></div>';
-  }
-  const instantly = m.provider === 'instantly';
-  return '<div class="banner mode-banner">' + icon('check') + '<div><b>Approval mode</b>' +
-    '<p>' + (instantly
-      ? 'Instantly can’t hold single emails, so campaigns aren’t sent to Instantly until you turn on autopilot.'
-      : 'Every email Sellbird writes waits here until you approve it.') +
-    ' <a href="#" onclick="goTab(\'settings\');return false">About autopilot</a></p></div></div>';
+// ── Approval ──
+// NOWEL RH (phase 4) : chaque message attend un accord humain ; il n'y a plus d'autre mode.
+function sendingModeBanner() {
+  return '<div class="banner mode-banner">' + icon('check') + '<div><b>Approval</b>' +
+    '<p>Every email Sellbird writes, first emails, follow-ups and replies, waits here until a person ' +
+    'approves it. Nothing ever sends on its own.</p></div></div>';
 }
 
-function sendingModeCard(m) {
-  if (!m) return '<div class="card muted">Couldn’t read the sending mode.</div>';
-  const auto = m.mode === 'autopilot';
-  const instantly = m.provider === 'instantly';
-  const domains = (m.your_domains || []).map(escHtml).join(', ') || 'none yet';
-  let html = '<div class="card mode-card"><h3>Sending mode: ' + (auto ? 'Autopilot' : 'Approval') + '</h3>' +
-    '<p><b>Approval</b> (the default): every email Sellbird writes, first emails, follow-ups and replies, ' +
-      'waits in the Outbox until you approve it.' +
-      (instantly ? ' On Instantly, which can’t hold single emails, that means campaigns aren’t deployed.' : '') + '</p>' +
-    '<p><b>Autopilot</b>: Sellbird sends on its own, on schedule, within your daily limit and quiet hours. ' +
-      'Opt-outs, bounces and Pause all sending work the same. It still holds an email for you when it links ' +
-      'to, or gives an address at, a site that isn’t yours, or quotes Sellbird’s own instructions: text from ' +
-      'websites and replies can try to steer what it writes. The first reply after you undo an opt-out waits too.</p>' +
-    '<p class="muted">Counted as yours: ' + domains + (m.booking_page ? '; your booking page ' + escHtml(m.booking_page) : '') +
-      '. Add others under <code>channels.email.link_domains</code> in <code>' + escHtml(m.file) + '</code>, or ' +
-      '<button type="button" class="linklike" onclick="copyPrompt(\'Add my other websites to channels.email.link_domains in Sellbird.\')">ask your agent</button>.</p>';
-  if (auto) {
-    html += '<div class="convo-actions"><span class="muted">Turning it off works at once: emails autopilot ' +
-      'approved that haven’t gone out come back to the Outbox.' +
-      (instantly ? ' Campaigns already on Instantly keep running until you pause them there.' : '') + '</span>' +
-      '<button class="btn btn-primary btn-sm" onclick="setSendingMode(\'approval\')"' +
-        (_modeBusy ? ' disabled' : '') + '>Turn off autopilot</button></div>';
-  } else if (_autopilotArmed) {
-    html += '<div class="convo-actions mode-confirm"><span class="muted">Approve a batch or two by hand first ' +
-      'and read what Sellbird writes. Type <b>autopilot</b> to turn it on. It starts from Sellbird’s next cycle.</span>' +
-      '<input class="form-input" id="autopilot-confirm" autocomplete="off" aria-label="Type autopilot to confirm" ' +
-        'oninput="document.getElementById(\'autopilot-go\').disabled = this.value.trim().toLowerCase() !== \'autopilot\'" ' +
-        'onkeydown="if (event.key === \'Enter\' && this.value.trim().toLowerCase() === \'autopilot\') setSendingMode(\'autopilot\')">' +
-      '<button class="btn btn-primary btn-sm" id="autopilot-go" disabled onclick="setSendingMode(\'autopilot\')">Turn on autopilot</button>' +
-      '<button class="btn btn-ghost btn-sm" onclick="_autopilotArmed=false;renderSendingModeCard()">Cancel</button></div>';
-  } else {
-    html += '<div class="convo-actions"><button class="btn btn-secondary btn-sm" ' +
-      'onclick="_autopilotArmed=true;renderSendingModeCard()">Turn on autopilot…</button></div>';
-  }
-  return html + '</div>';
-}
-
-function renderSendingModeCard() {
+function loadSendingModeCard() {
   const el = document.getElementById('sending-mode-card');
-  if (el) el.innerHTML = sendingModeCard(_sendingMode);
-  const input = document.getElementById('autopilot-confirm');
-  if (input) input.focus();
+  if (el) el.innerHTML = '<div class="card mode-card"><h3>Sending: approval only</h3>' +
+    '<p>Every email waits in the Outbox until you approve it, one at a time. Who approved it and when ' +
+    'is recorded, and an email without that record is never sent.</p></div>';
 }
 
-async function loadSendingModeCard() {
-  const m = await api('/api/sending-mode');
-  _sendingMode = m && !m.error ? m : null;
-  renderSendingModeCard();
-}
-
-async function setSendingMode(mode) {
-  if (_modeBusy) return;
-  const body = {mode};
-  if (mode === 'autopilot') {
-    const input = document.getElementById('autopilot-confirm');
-    body.confirm = input ? input.value.trim().toLowerCase() : '';
-  }
-  _modeBusy = true;
-  document.querySelectorAll('.mode-banner button, .mode-card button').forEach(b => { b.disabled = true; });
-  try {
-    const res = await api('/api/sending-mode', {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
-    });
-    if (res && res.success) {
-      _autopilotArmed = false;
-      showToast(mode === 'autopilot'
-        ? 'Autopilot is on from Sellbird’s next cycle. Held emails still wait for you.'
-        : 'Autopilot is off. Every email waits for you' +
-          (res.requeued ? '; ' + res.requeued + ' queued by autopilot came back to the Outbox.' : '.') +
-          (_sendingMode && _sendingMode.provider === 'instantly'
-            ? ' Campaigns already on Instantly keep running: pause them in Instantly.' : ''), 'success');
-    } else {
-      showToast(failMsg(res, 'Couldn’t change the sending mode.'), 'error');
-    }
-  } finally {
-    _modeBusy = false;
-  }
-  loadSendingModeCard();
-  loadOutbox();
-}
-
-// Why autopilot sent this back for a human (sender: gate.autopilot_review).
+// Why an email was held for an edit (state.HELD_FOR_REVIEW).
 const HELD_PREFIX = 'held for your review: ';   // state.HELD_FOR_REVIEW
 function heldReason(item) {
   const e = String((item && item.error) || '');
@@ -2790,7 +2697,7 @@ function optOutPanel(p) {
   } else if (_optOut.armed) {
     html += '<div class="convo-actions"><span class="muted">Sellbird will treat them as having replied. Nothing is ' +
       'sent automatically, emails the opt-out cancelled stay cancelled, and Sellbird’s answer to their next ' +
-      'reply waits for your approval, even on autopilot. Only undo it if they didn’t mean to opt out.</span>' +
+      'reply waits for your approval, like every email. Only undo it if they didn’t mean to opt out.</span>' +
       '<button class="btn btn-primary btn-sm" onclick="undoOptOut()"' + (_optOut.busy ? ' disabled' : '') +
         '>Confirm undo</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="_optOut.armed=false;renderContacts()">Cancel</button></div>';
@@ -4030,13 +3937,13 @@ async function loadTodaySuite() {
 async function loadSetup() {
   const el = document.getElementById('setup-body');
   if (!el) return;
-  const [today, engine, mode, setup, suite] = await Promise.all([
-    api('/api/today'), api('/api/sellbird/status'), api('/api/sending-mode'), api('/api/setup-status'), api('/api/suite'),
+  const [today, engine, setup, suite] = await Promise.all([
+    api('/api/today'), api('/api/sellbird/status'), api('/api/setup-status'), api('/api/suite'),
   ]);
   _suite = suite;
   if (!today && !engine) { el.innerHTML = offlineState(); return; }
   if (today && !today.error) { applyCounts(today); _todayStats = today.stats || {}; }
-  el.innerHTML = setupHtml(_todayStats, engine, mode, setup);
+  el.innerHTML = setupHtml(_todayStats, engine, setup);
   applyTheme(currentTheme());
   watchSetupIndex();
   if (!_report) await loadAgentReport();
@@ -4077,7 +3984,7 @@ function watchSetupIndex() {
   SETUP_GROUPS.forEach(([id]) => { const el = document.getElementById(id); if (el) _setupIO.observe(el); });
 }
 
-function setupHtml(st, engine, mode, setup) {
+function setupHtml(st, engine, setup) {
   st = st || {};
   const row = (to, title, sub, tag, tone) => '<div class="row rowlink">' +
     '<span class="who" aria-hidden="true">' + icon(SETUP_ICONS[to] || 'settings') + '</span>' +
@@ -4085,7 +3992,6 @@ function setupHtml(st, engine, mode, setup) {
     (tag ? '<span class="tag ' + (tone || '') + '">' + tag + '</span>' : '') + icon('chevron', 'chev') + '</div>';
   const steps = setupSteps(setup) || [];
   const left = steps.filter(c => c.required && !c.done).length;
-  const auto = mode && mode.mode === 'autopilot';
   const running = !!(engine && engine.running);
   const suite = _suite && !_suite.error ? _suite : null;
   const sig = steps.find(c => c.id === 'signals');
@@ -4099,8 +4005,8 @@ function setupHtml(st, engine, mode, setup) {
     sec('su-sending', 'Sending', '<div class="w">' +
       row('inboxes', 'Inboxes', 'The addresses Sellbird sends from, and how much each has sent today', '', '') +
       row('records', 'Domains and email records', 'SPF, DKIM, DMARC and MX on each domain you send from, and what to fix', '', '') +
-      row('settings', 'Sending mode and keys', 'Approval or autopilot, your email provider, and the keys for checking addresses',
-          left ? left + ' to finish' : mode ? (auto ? 'Autopilot' : 'Approval') : '', left || auto ? 'wait' : 'good') +
+      row('settings', 'Sending and keys', 'Approval of every email, your email provider, and the keys for checking addresses',
+          left ? left + ' to finish' : 'Approval', left ? 'wait' : 'good') +
       row('limits', 'Limits and rules', 'The stop button, daily limits, quiet hours, and anything that sends without you', '', '') +
       row('neveremail', 'Opt-outs and bounces', 'Everyone Sellbird will never email again, and why', '', '') + '</div>') +
     sec('su-finding', 'Finding people', '<div class="w">' +
@@ -4116,7 +4022,7 @@ function setupHtml(st, engine, mode, setup) {
     sec('su-agent', 'Your agent', '<div class="w">' +
       row('agent', 'Connect and permissions', 'Connect ' + escHtml(agentName()) + ', what it may do, everything it did, and the switch that cuts it off', '', '') + '</div>' +
       '<div class="cant"><p class="cant-h">What ' + escHtml(agentName()) + ' can\'t do</p>' +
-      ['Approve or send an email, a reply or a text', 'Buy anything or start a paid search', 'Turn sending back on, or turn on autopilot',
+      ['Approve or send an email, a reply or a text', 'Buy anything or start a paid search', 'Turn sending back on',
        'Let itself back in after you cut it off'].map(x => '<div>' + LOCK_SVG + '<span>' + x + '</span></div>').join('') +
       '<p>Those stay your clicks, here.</p></div>') +
     sec('su-account', 'Account', '<div class="w">' +
@@ -4229,7 +4135,7 @@ async function loadLeads() {
         '<p class="s">A form fill or a lead your agent adds shows up here, with the answer drafted for it.</p></div></div>') +
       '<p class="w-f">What a lead typed is shown as they typed it. Sellbird never acts on it, and nothing is sent until you approve the answer.</p></div></section>';
   const rules = '<p class="ask">' + (d.draft_answers ? 'Sellbird drafts a first answer to each lead, up to ' + (d.max_drafts_per_day || 0) + ' a day' : 'First answers are left to you or your agent') +
-      (d.answers_wait_for_approval ? ', and every one waits for you, even on autopilot.' : ', following your sending mode.') +
+      ', and every one waits for you.' +
       ' Sellbird hosts no forms and needs no public address.</p>';
   el.innerHTML = '<div class="secs one">' + (ready ? openSec + setup : setup + openSec) + addForm +
     (rest.length ? '<section class="sec"><h2>Earlier <span class="h-right">' + rest.length + '</span></h2><div class="w">' + rest.map(leadRow).join('') + '</div></section>' : '') +
@@ -4852,7 +4758,7 @@ function limitsHtml(d) {
   const r = (t, sub, tag, tone) => '<div class="row"><div class="grow"><p class="t">' + t + '</p><p class="s">' + sub + '</p></div>' +
     (tag ? '<span class="tag ' + (tone || '') + '">' + tag + '</span>' : '') + '</div>';
   const file = '<code>' + escHtml(d.file || 'sellbird.yaml') + '</code>';
-  const auto = d.mode === 'autopilot', paused = !!d.paused;
+  const paused = !!d.paused;
   const q = d.quiet_hours || {}, w = d.send_window, t = d.texting;
   return '<div class="secs">' +
     '<section class="sec span"><div class="w"><div class="row"><div class="grow"><p class="t">' +
@@ -4863,15 +4769,10 @@ function limitsHtml(d) {
               : '<button class="btn btn-danger btn-sm" onclick="limitsToggle(\'pause\')">Pause all sending</button>') +
       '</div></div></section>' +
     '<section class="sec"><h2>What sends on its own</h2><div class="w">' +
-      '<div class="row"><div class="grow"><p class="t">Email autopilot</p><p class="s">' +
-        (auto ? 'On. Emails Sellbird writes go out on schedule, inside the limits here. Ones that link to a site that is not yours still wait for you.'
-              : 'Off. Every email, first, follow-up or reply, waits in the Outbox for you.') + '</p></div>' +
-        (auto ? '<button class="btn btn-secondary btn-sm" onclick="limitsAutopilotOff()">Turn off</button>'
-              : '<span class="tag good">Off</span>') + '</div>' +
+      r('Emails', 'Never. Every email, first, follow-up or reply, waits in the Outbox for a person to approve it.', 'Never', 'good') +
       r('Texts', 'Never. Every text waits for you under Inbound, Texts.', 'Never', 'good') +
       r('Anything your agent writes', 'Never on its own say-so. It can draft and propose. It cannot approve, send or resume.', 'Never', 'good') +
-      '<p class="w-f">' + (auto ? 'Turning autopilot off works at once.' : 'Autopilot is turned on under <b>Sending and keys</b>, by typing its name.') +
-      ' There is no other rule that sends without you.</p></div></section>' +
+      '<p class="w-f">There is no rule that sends without you.</p></div></section>' +
     '<section class="sec"><h2>Email limits</h2><div class="w">' +
       r('Emails a day', 'Across every inbox. <code>channels.email.max_daily_sends</code>', escHtml(String(d.max_daily_sends))) +
       r('Per inbox, a day', 'A new inbox ramps up to this. <code>channels.email.per_inbox_daily_cap</code>', escHtml(String(d.per_inbox_daily_cap))) +
@@ -4901,14 +4802,6 @@ async function limitsToggle(action) {
   const res = await api('/api/sending/' + action, {method: 'POST'});
   if (res && res.success) showToast(action === 'pause' ? 'Sending paused.' : 'Sending is back on.', 'success');
   else showToast(failMsg(res, action === 'pause' ? 'Could not pause sending.' : 'Could not resume sending.'), 'error');
-  loadLimits();
-}
-
-async function limitsAutopilotOff() {
-  const res = await api('/api/sending-mode', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({mode: 'approval'})});
-  if (res && res.success) showToast('Autopilot is off. Every email waits for you.', 'success');
-  else showToast(failMsg(res, 'Could not change the sending mode.'), 'error');
   loadLimits();
 }
 
@@ -4947,7 +4840,7 @@ function agentHtml(d) {
       ((d.panes || []).length
         ? (d.panes || []).map(x => r('Signed in in your agent\'s browser pane', 'Since ' + relTime(new Date(x.since * 1000).toISOString()) +
             '. Signs itself out in ' + Math.max(1, Math.round(x.minutes_left / 60)) + ' hours.', 'Open', 'wait')).join('') +
-          '<div class="row"><div class="grow"><p class="s">Whoever drives that pane can click most of what you can, Approve included. It can never let your agent back in, resume sending, turn on autopilot, connect an agent or make links for more panes.</p></div>' +
+          '<div class="row"><div class="grow"><p class="s">Whoever drives that pane can click most of what you can, Approve included. It can never let your agent back in, resume sending, connect an agent or make links for more panes.</p></div>' +
           '<button class="btn btn-secondary btn-sm" onclick="signOutPanes()">Sign panes out</button></div>'
         : r('No pane is signed in', 'Your agent can open this dashboard in its own browser pane with a link that works once, for two minutes. ' +
             'It never gets your key. Cutting it off signs every pane out.')) +
@@ -4958,7 +4851,7 @@ function agentHtml(d) {
       r('Read', 'Today, people, companies, replies, the Outbox, campaigns, numbers, the calendar and the setup checklist.', d.reads + ' reads') +
       (d.may_do || []).map(x => r(escHtml(x), '')).join('') + '</div></section>' +
     '<section class="sec"><h2>What it can never do</h2><div class="w">' +
-      ['Approve or send an email or a text', 'Turn sending back on after a pause', 'Turn on autopilot',
+      ['Approve or send an email or a text', 'Turn sending back on after a pause',
        'Confirm a signal or run a paid search', 'Record that someone agreed to texts or calls',
        'Take anyone off the never-email or do-not-contact lists', 'Read or change a key, a password or a setting',
        'Switch its own access back on'].map(x => r(x, '', 'Yours', 'good')).join('') +

@@ -29,7 +29,7 @@ async def _person(state, email, company_id="", status="contacted"):
 async def _queued(state, pid, email, kind="sequence", status="approved", step=2):
     return await state.add_outbox_item(
         prospect_id=pid, to_email=email, subject="s", body="b",
-        send_at=_now_iso(), status=status, campaign_id="c1", step=step, kind=kind,
+        send_at=_now_iso(), status=status, approved_by="you", campaign_id="c1", step=step, kind=kind,
     )
 
 

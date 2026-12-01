@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Banc d'essai du battement de cœur (heartbeat) pour les tests de bout en bout.
 
@@ -25,7 +26,7 @@ BASE = {
                 "key_benefits": ["fast"], "objection_responses": {}},
     "icp": {"industries": ["software"], "company_size": "10-50", "titles": ["VP"],
             "geography": ["US"]},
-    "channels": {"email": {"provider": "smtp", "require_approval": True}},
+    "channels": {"email": {"provider": "smtp"}},
 }
 
 FAKE_CLAUDE = (
@@ -118,6 +119,6 @@ async def _approved_item(state, email="bob@beta.com"):
     pid = await seed_prospect(state, email=email, status="contacted")
     return await state.add_outbox_item(
         prospect_id=pid, to_email=email, subject="following up",
-        body="Hi Bob, any thoughts on this?", send_at=_now_iso(), status="approved",
+        body="Hi Bob, any thoughts on this?", send_at=_now_iso(), status="approved", approved_by="you",
         campaign_id="c-1", step=2,
     )

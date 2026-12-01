@@ -60,7 +60,7 @@ async def _seed(db_path, status="pending_review", kind="sequence"):
     item_id = await state.add_outbox_item(
         prospect_id=prospect_id, to_email="team@brightline.example",
         subject="your client portal", body="Hello welcome team,\n\nSam",
-        send_at="2026-01-01T00:00:00", status=status, campaign_id=campaign_id, kind=kind)
+        send_at="2026-01-01T00:00:00", status=status, approved_by="you", campaign_id=campaign_id, kind=kind)
     return state, item_id
 
 

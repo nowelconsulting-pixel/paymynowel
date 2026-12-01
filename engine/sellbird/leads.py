@@ -8,8 +8,7 @@ A lead is a person plus the record of what they sent. Adding one:
   a stage, and a ``lead.created`` event for a new person;
 - stops any cold follow-ups already queued for them, because they came to you;
 - leaves a first answer to be drafted. The answer goes to the Outbox and
-  waits for your approval like any other email (``queue_answer``). By
-  default it waits even on autopilot: the address was typed by a stranger.
+  waits for your approval like any other email (``queue_answer``).
 
 Three ways in, all of them reaching out or checking in, none needing a public
 address: the ``lead_add`` tool on the local MCP server, ``sellbird lead add``
@@ -136,9 +135,7 @@ async def record_unreadable(state, *, subject: str, body: str, dedup_key: str, m
 
 
 async def queue_answer(state, config, lead_id: str, *, body: str, subject: str = "", by: str = "you") -> dict:
-    """Put a first answer to this lead in the Outbox. It waits for approval:
-    always by default, or as your sending mode says when
-    ``inbound.answers_wait_for_approval`` is false."""
+    """Put a first answer to this lead in the Outbox. It always waits for approval."""
     lead = await state.get_lead(lead_id)
     if lead is None:
         return {"success": False, "message": "There is no such lead."}
@@ -167,22 +164,20 @@ async def queue_answer(state, config, lead_id: str, *, body: str, subject: str =
         convo_id = await state.add_conversation(Conversation(
             id="", prospect_id=lead["prospect_id"], intent="new_lead", stage="engaged", status="open",
             thread=[Message(sender="prospect", content=their_words(lead) or "(no message)")]))
-    inbound = getattr(config, "inbound", None)
     email_cfg = getattr(getattr(config, "channels", None), "email", None)
-    waits = getattr(inbound, "answers_wait_for_approval", True) or getattr(email_cfg, "require_approval", True)
+    # NOWEL RH : la réponse attend toujours un accord humain (pilote automatique retiré, phase 4).
     outbox_id = await state.add_outbox_item(
         prospect_id=lead["prospect_id"], conversation_id=convo_id, kind="reply", to_email=lead["email"],
-        subject=subject, body=body, send_at=_now(), status="pending_review" if waits else "approved",
-        provider=str(getattr(email_cfg, "provider", "") or ""), approved_by="" if waits else "autopilot",
+        subject=subject, body=body, send_at=_now(), status="pending_review",
+        provider=str(getattr(email_cfg, "provider", "") or ""),
         mailbox_id=lead.get("mailbox_id") or "")
     if not outbox_id:
         return {"success": False, "message": "The answer could not be queued."}
     await state.update_lead(lead_id, outbox_id=outbox_id, conversation_id=convo_id, status="answered")
     await state.log_action("lead_answer_drafted", "agent" if by == "agent" else "handler" if by == "sellbird" else "user",
-                           {"lead_id": lead_id, "waits_for_approval": bool(waits)})
-    return {"success": True, "outbox_id": outbox_id, "status": "pending_review" if waits else "approved",
-            "message": "Drafted. It waits for approval in the Outbox." if waits
-            else "Drafted and approved by autopilot. It sends on the next cycle."}
+                           {"lead_id": lead_id, "waits_for_approval": True})
+    return {"success": True, "outbox_id": outbox_id, "status": "pending_review",
+            "message": "Drafted. It waits for approval in the Outbox."}
 
 
 def source_label(source: str) -> str:

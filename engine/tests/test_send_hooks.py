@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Send hooks: what an extension may add to the decision to send, and to the email."""
 
 from datetime import datetime, timezone
@@ -38,7 +39,7 @@ async def _queued(state, email="jane@acme.com", kind="sequence"):
     pid = await seed_prospect(state, email=email)
     return await state.add_outbox_item(
         prospect_id=pid, to_email=email, subject="hello there",
-        body="A short, plain note. Question?", send_at=_now_iso(), status="approved",
+        body="A short, plain note. Question?", send_at=_now_iso(), status="approved", approved_by="you",
         kind=kind, step=1)
 
 

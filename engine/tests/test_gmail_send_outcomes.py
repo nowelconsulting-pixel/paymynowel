@@ -72,7 +72,7 @@ async def test_sender_outbox_and_dashboard_outcome(
     pid = await seed_prospect(state, email='recipient@example.invalid')
     iid = await state.add_outbox_item(
         prospect_id=pid, to_email='recipient@example.invalid', subject='Synthetic',
-        body='Hello, would this help your team?', send_at=_now_iso(), status='approved')
+        body='Hello, would this help your team?', send_at=_now_iso(), status='approved', approved_by="you")
     sender = make_sender(state, p)
     await sender._drain_due()
     item = await state.get_outbox_item(iid)

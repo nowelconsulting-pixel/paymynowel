@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """The dashboard's Feedback buttons reach the Writer.
 
 Campaign feedback is guidance for every email written next; feedback on a
@@ -36,7 +37,7 @@ class RecordingBrain:
 
 def config(provider):
     return SimpleNamespace(
-        channels=SimpleNamespace(email=SimpleNamespace(provider=provider, require_approval=True)),
+        channels=SimpleNamespace(email=SimpleNamespace(provider=provider)),
         product=SimpleNamespace(name="P", description="D", key_benefits=[], pricing=""),
         persona=SimpleNamespace(name="S", company="C", role="R", tone="t"),
         humanizer=SimpleNamespace(enabled=False),

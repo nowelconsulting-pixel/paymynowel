@@ -1,3 +1,4 @@
+<!-- Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md). -->
 # Inbound leads
 
 Leads that come to you: someone filled in a form on your site, or asked to hear from you somewhere your agent can see. Sellbird records each one as a person, with what they sent, and drafts a first answer that waits for your approval.
@@ -60,7 +61,7 @@ Their address is marked `guess`, like any address Sellbird has not checked, so t
 
 ## Approval
 
-A first answer waits for you **even on autopilot**. The address was typed into a form by a stranger: letting it send by itself would let anyone make your mailbox email any address they like. Set `inbound.answers_wait_for_approval: false` to let first answers follow your sending mode instead.
+A first answer always waits for you, like every email (NOWEL RH: there is no autopilot). The address was typed into a form by a stranger.
 
 Someone on your never-email list who fills in a form is recorded, and no answer is drafted. Take them off the list yourself if they have changed their mind.
 
@@ -81,7 +82,6 @@ All under `inbound:` in the config file Sellbird reads.
 | `form_senders` | `[]` | Addresses or domains whose mail is a form notification |
 | `known_form_tools` | `true` | Also recognise the form tools Sellbird knows by sending domain |
 | `draft_answers` | `true` | Sellbird drafts a first answer on its next cycle |
-| `answers_wait_for_approval` | `true` | A first answer waits for you even on autopilot |
 | `max_drafts_per_day` | `50` | No more first answers than this are drafted in a day; later leads are still recorded |
 
 On Instantly, Sellbird reads no inbox, so form emails are not picked up and nothing can be sent natively. Leads can still be added by hand or by your agent.

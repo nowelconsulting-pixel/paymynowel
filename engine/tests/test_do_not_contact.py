@@ -112,7 +112,7 @@ async def test_an_approved_email_to_a_listed_domain_never_leaves(state):
     pid = await seed_prospect(state, email="jane@acme.example")
     item_id = await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.example", subject="hello there",
-        body=BODY, send_at=_now_iso(), status="approved", kind="reply",
+        body=BODY, send_at=_now_iso(), status="approved", approved_by="you", kind="reply",
     )
     provider = FakeProvider()
     sender = make_sender(state, provider)
@@ -132,7 +132,7 @@ async def test_an_unlisted_recipient_still_sends(state):
     pid = await seed_prospect(state, email="jane@other.example")
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@other.example", subject="hello there",
-        body=BODY, send_at=_now_iso(), status="approved", kind="reply",
+        body=BODY, send_at=_now_iso(), status="approved", approved_by="you", kind="reply",
     )
     provider = FakeProvider()
     sender = make_sender(state, provider)
@@ -235,7 +235,7 @@ async def test_an_approved_cold_email_to_a_listed_domain_never_leaves(state):
     pid = await seed_prospect(state, email="jane@acme.example")
     item_id = await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.example", subject="hello there",
-        body=BODY, send_at=_now_iso(), status="approved", kind="sequence",
+        body=BODY, send_at=_now_iso(), status="approved", approved_by="you", kind="sequence",
     )
     provider = FakeProvider()
     sender = make_sender(state, provider)

@@ -33,7 +33,7 @@ def _now_iso():
 async def _approved(state, pid, kind="sequence", body="A short, plain note. Question?"):
     return await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="hello there",
-        body=body, send_at=_now_iso(), status="approved",
+        body=body, send_at=_now_iso(), status="approved", approved_by="you",
         campaign_id="c1" if kind == "sequence" else "", step=2, kind=kind,
     )
 
@@ -78,12 +78,19 @@ async def test_without_an_address_cold_email_still_goes_with_the_opt_out_line(st
 
 
 @pytest.mark.asyncio
-async def test_both_lines_can_be_turned_off(state):
+async def test_without_the_opt_out_line_cold_email_is_refused(state):
+    # NOWEL RH (phase 4) : la ligne d'opposition est la mention d'information ; sans elle,
+    # un message de prospection ne part pas, revient à valider, et le refus est journalisé.
+    from sellbird.gate import NO_INFORMATION_NOTICE
     pid = await seed_prospect(state, status="contacted")
-    await _approved(state, pid)
+    item = await _approved(state, pid)
     provider = FakeProvider()
     await _sender(state, provider, address="", line="")._drain_due()
-    assert provider.sent[0]["body"] == "A short, plain note. Question?"
+    assert provider.sent == []
+    row = await state.get_outbox_item(item)
+    assert row["status"] == "pending_review" and NO_INFORMATION_NOTICE in row["error"]
+    from tests.test_outbox_native import _logged
+    assert [d["outbox_id"] for d in await _logged(state, "envoi_bloque")] == [item]
 
 
 @pytest.mark.asyncio
@@ -264,7 +271,7 @@ async def _reply_after_sending(state, body, sent_bodies=(), intent="interested",
     for n, sent in enumerate(sent_bodies, start=1):
         oid = await state.add_outbox_item(
             prospect_id=pid, to_email="jane@acme.com", subject="hello there",
-            body=sent, send_at=_now_iso(), status="approved", campaign_id="c1", step=n)
+            body=sent, send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=n)
         await state.update_outbox_item(oid, status="sent", sent_at=_now_iso())
     provider = FakeProvider()
     provider.inbound = [InboundMessage(

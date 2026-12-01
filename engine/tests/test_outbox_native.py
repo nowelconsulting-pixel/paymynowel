@@ -75,7 +75,6 @@ class Cfg:
             provider = "smtp"
             max_daily_sends = 50
             send_to_risky = False
-            require_approval = True
             max_bounce_rate = 0.05
 
         class linkedin:
@@ -86,13 +85,28 @@ class Env:
     instantly_api_key = ""
 
 
-def make_sender(state, provider, require_approval=True):
+async def approve_waiting(state):
+    """NOWEL RH (phase 4) : la personne approuve, un à un, les messages en attente."""
+    for item in await state.get_outbox(status="pending_review", limit=500):
+        await state.approve_outbox(item["id"])
+
+
+def make_sender(state, provider, approve_staged=False):
+    """With ``approve_staged``, each run stages, lets the person approve what waits,
+    then sends (NOWEL RH : un accord humain pour chaque message, simulé ici)."""
     from sellbird.agents.sender import Sender
-    cfg = Cfg()
-    cfg.channels.email.require_approval = require_approval
-    sender = Sender(brain=None, state=state, config=cfg, env=Env())
+    sender = Sender(brain=None, state=state, config=Cfg(), env=Env())
     sender.provider = provider  # override registry lookup
     sender.send_pacing = False  # no inter-send sleeps in tests
+    if approve_staged:
+        run = sender._run_native
+
+        async def run_then_send():
+            await run()
+            await approve_waiting(state)
+            return await run()
+
+        sender._run_native = run_then_send
     return sender
 
 
@@ -184,7 +198,7 @@ def test_bounce_detection():
 async def test_stage_campaign_renders_and_respects_approval(state):
     pid = await seed_prospect(state)
     campaign = await seed_campaign(state, [pid])
-    sender = make_sender(state, FakeProvider(), require_approval=True)
+    sender = make_sender(state, FakeProvider())
 
     await sender._run_native()
 
@@ -220,9 +234,9 @@ async def test_drain_sends_approved_due_items(state):
     pid = await seed_prospect(state)
     await seed_campaign(state, [pid])
     provider = FakeProvider()
-    sender = make_sender(state, provider, require_approval=False)
+    sender = make_sender(state, provider, approve_staged=True)
 
-    await sender._run_native()  # stage as approved + drain in one pass
+    await sender._run_native()  # stage, the person approves, then drain
 
     sent = await state.get_outbox(status="sent")
     assert len(sent) == 1                     # step 1 due now; step 2 in 3 days
@@ -239,7 +253,7 @@ async def test_drain_respects_kill_switch(state):
     pid = await seed_prospect(state)
     await seed_campaign(state, [pid])
     provider = FakeProvider()
-    sender = make_sender(state, provider, require_approval=False)
+    sender = make_sender(state, provider, approve_staged=True)
     await state.set_setting("sending_paused", "test pause")
 
     await sender._run_native()
@@ -253,7 +267,7 @@ async def test_drain_gate_failure_marks_failed(state):
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com",
         subject="hello", body="Unrendered {{first_name}} tag",
-        send_at=_now_iso(), status="approved", campaign_id="c1", step=1,
+        send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1,
     )
     provider = FakeProvider()
     sender = make_sender(state, provider)
@@ -270,7 +284,7 @@ async def test_send_failure_recorded(state):
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com",
         subject="hello", body="Fine body. Question?",
-        send_at=_now_iso(), status="approved", campaign_id="c1", step=1,
+        send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1,
     )
     provider = FakeProvider()
     provider.fail_next = True
@@ -288,7 +302,7 @@ async def test_reply_cancels_pending_outbox(state):
     pid = await seed_prospect(state, status="contacted")
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="s2",
-        body="b", send_at=_now_iso(), status="approved", campaign_id="c1", step=2,
+        body="b", send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=2,
     )
     provider = FakeProvider()
     provider.inbound = [InboundMessage(
@@ -415,7 +429,7 @@ async def test_bounce_marks_invalid_and_kill_switch(state):
     # A sent item whose message-id the bounce references
     item_id = await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="s",
-        body="b", send_at=_now_iso(), status="approved", campaign_id="c1", step=1,
+        body="b", send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1,
     )
     await state.update_outbox_item(
         item_id, status="sent", message_id="<m1@x>", sent_at=_now_iso()
@@ -424,7 +438,7 @@ async def test_bounce_marks_invalid_and_kill_switch(state):
     for i in range(10):
         oid = await state.add_outbox_item(
             prospect_id=pid, to_email="jane@acme.com", subject="s", body="b",
-            send_at=_now_iso(), status="approved", campaign_id=f"c{i+2}", step=1,
+            send_at=_now_iso(), status="approved", approved_by="you", campaign_id=f"c{i+2}", step=1,
         )
         await state.update_outbox_item(oid, status="sent", sent_at=_now_iso())
 
@@ -477,9 +491,8 @@ async def test_after_an_undo_their_next_reply_is_handled_normally(state):
 
 
 @pytest.mark.asyncio
-async def test_on_autopilot_the_first_reply_after_an_undo_still_waits(state, monkeypatch):
+async def test_after_an_undo_every_reply_still_waits(state, monkeypatch):
     # The undo panel promises their next reply is drafted for approval.
-    monkeypatch.setattr(Cfg.channels.email, "require_approval", False)
     pid = await seed_prospect(state, status="opted_out")
     assert await state.undo_opt_out(pid) is True
 
@@ -491,14 +504,14 @@ async def test_on_autopilot_the_first_reply_after_an_undo_still_waits(state, mon
     await make_handler(state, provider)._run_native()
     assert [d["status"] for d in await state.get_outbox()] == ["pending_review"]
 
-    # Only the first one: after that, autopilot is autopilot again.
+    # NOWEL RH (phase 4) : la suivante attend aussi un accord humain, comme toute réponse.
     provider.inbound = [InboundMessage(
         provider_id="in7", from_email="jane@acme.com", subject="Re: hi",
         body="And is there a contract?",
     )]
     await make_handler(state, provider)._run_native()
     # (Their newer reply also cancels the draft still waiting, as always.)
-    assert sorted(d["status"] for d in await state.get_outbox()) == ["approved", "cancelled"]
+    assert sorted(d["status"] for d in await state.get_outbox()) == ["cancelled", "pending_review"]
 
 
 @pytest.mark.asyncio

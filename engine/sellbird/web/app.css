@@ -1091,10 +1091,10 @@ table.clip td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .optout-panel .convo-actions .muted { white-space: normal; }
 .optout-panel .convo-actions .btn-ghost { margin-left: 0; }
 
-/* Outbox: an email autopilot held for you (#66). */
+/* Outbox: an email held for your edit. */
 .desk-held { margin-bottom: var(--sp-3); }
 
-/* Approval or autopilot: the Outbox notice and the Settings card. */
+/* Approval: the Outbox notice and the Settings card. */
 .mode-banner { align-items: center; }
 .mode-banner > div { flex: 1; }
 .mode-card h3 { margin: 0 0 var(--sp-2); }

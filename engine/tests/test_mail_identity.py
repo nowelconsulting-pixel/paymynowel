@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Who a mailbox sends as, and where its sign-in lives, for every native provider.
 
 The main mailbox is the config's persona with its token file under data/.
@@ -201,7 +202,7 @@ async def test_a_send_that_may_have_gone_out_is_marked_so(tmp_path, uncertain):
     pid = await seed_prospect(state, email="recipient@example.invalid")
     iid = await state.add_outbox_item(
         prospect_id=pid, to_email="recipient@example.invalid", subject="Synthetic",
-        body="Hello, would this help your team?", send_at=_now_iso(), status="approved")
+        body="Hello, would this help your team?", send_at=_now_iso(), status="approved", approved_by="you")
     await make_sender(state, Provider())._drain_due()
     item = await state.get_outbox_item(iid)
     assert item["status"] == "failed"

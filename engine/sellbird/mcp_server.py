@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """The MCP server your coding agent launches (`sellbird mcp`).
 
 It speaks MCP over stdio and talks to the running dashboard
@@ -513,13 +514,12 @@ def build_server(client_factory: Callable[[], CoreClient] = default_client, *,
 
     @server.tool()
     async def sending_status() -> dict:
-        """Whether sending is paused and why, and whether email waits for approval."""
+        """Whether sending is paused and why. Every email waits for approval (NOWEL RH)."""
         async def call(c: CoreClient) -> dict:
             live = await c.get("/api/live-status")
-            mode = await c.get("/api/sending-mode")
             if live.get("ok") is False:
                 return live
-            return {"live": live, "mode": mode}
+            return {"live": live, "mode": "approval"}
         return await guarded(call)
 
     @server.tool()

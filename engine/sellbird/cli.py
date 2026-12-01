@@ -273,7 +273,7 @@ def cmd_status(args):
             print(f"  Writing:              STOPPED (writer.email_rules: {rules_problem})")
         hold = await state.current_sends_held()
         if hold:
-            from sellbird.sending_mode import held_message
+            from sellbird.send_hold import held_message
             waiting = len(await state.get_outbox(status="approved", limit=500))
             title, detail = held_message(hold, waiting=waiting)
             print(f"  Sending:              NOT SENDING ({title.split(': ', 1)[-1]})")

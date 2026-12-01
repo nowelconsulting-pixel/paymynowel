@@ -202,6 +202,19 @@ def test_aucun_message_approuve_ou_envoye_sans_accord(s):
     refuse(s, "update public.outbox set status = 'approved' where id = %s", (oid,))
 
 
+@pytest.mark.parametrize("etiquette", ["autopilot", "earlier"])
+def test_aucun_accord_attribue_au_pilote_automatique_ni_sans_auteur(s, etiquette):
+    """0015 (phase 4) : même le moteur ne peut pas enregistrer un accord qui ne nomme pas un humain."""
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'approved', approved_by = %s, valide_le = now() "
+              "where id = %s", (etiquette, oid), motif="outbox_accord_humain")
+    s.ex("update public.outbox set status = 'approved', approved_by = 'you', valide_le = now() "
+         "where id = %s", (oid,))
+
+
 def test_le_navigateur_n_envoie_pas_et_ne_retouche_pas_un_message_envoye(s):
     uid = creer_utilisateur(s, "florian@example.test", role="admin")
     cid = compte(s)
