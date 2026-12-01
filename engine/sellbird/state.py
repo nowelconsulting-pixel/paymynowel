@@ -11,6 +11,7 @@ upgrade cleanly in place.
 """
 
 import json
+import os
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -784,6 +785,10 @@ _CONVERSATION_COLUMNS = frozenset({
 
 class StateManager:
     def __init__(self, db_path: str | None = None):
+        if not db_path and os.environ.get("NRH_BASE"):
+            # NOWEL RH : base de production désignée par l'environnement (« pg:postgres » pour
+            # Supabase, adresse du serveur dans NRH_PG_DSN). Voir docs/phases/mise-en-service.md.
+            db_path = os.environ["NRH_BASE"]
         if not db_path:
             # A bare StateManager() inside a home uses that home's database,
             # never the process default (a server's other workspaces).

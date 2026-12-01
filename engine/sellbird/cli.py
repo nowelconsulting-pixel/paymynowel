@@ -137,6 +137,35 @@ def cmd_run(args):
     main(une_fois=getattr(args, "un_cycle", False))
 
 
+def cmd_sourcing_fr(args):
+    """NOWEL RH : une page d'entreprises IDCC 1486 de 10 à 49 salariés, jusqu'à la base."""
+    from sellbird.sourcing_fr.enrichissement import verificateur_reoon
+    from sellbird.sourcing_fr.pipeline import sourcer
+    from sellbird.state import StateManager
+
+    async def _run():
+        state = StateManager()
+        await state.init_db()
+        r = await sourcer(state, page=args.page, verifier=verificateur_reoon())
+        print(f"\n  {r.trouvees} trouvées, {r.enregistrees} enregistrées, {r.contacts} contacts, "
+              f"{len(r.ecartees_procedure)} écartées (procédure collective), "
+              f"{len(r.avec_offre_paie)} recrutent en paie ; France Travail : {r.france_travail}.\n")
+    asyncio.run(_run())
+
+
+def cmd_campagne_paie(args):
+    """NOWEL RH : crée la campagne « recrutement paie » (brouillon) ; chaque message attendra un accord."""
+    from sellbird.sequences_fr import campagne_recrutement_paie
+    from sellbird.state import StateManager
+
+    async def _run():
+        state = StateManager()
+        await state.init_db()
+        cid = await campagne_recrutement_paie(state)
+        print("\n  Aucun contact éligible.\n" if cid is None else f"\n  Campagne créée : {cid}.\n")
+    asyncio.run(_run())
+
+
 def cmd_train(args):
     """Train Sellbird on a website."""
     from sellbird.trainer import Trainer
@@ -1300,6 +1329,13 @@ def main():
     sub.set_defaults(func=cmd_setup)
 
     # sellbird run
+    sub = subparsers.add_parser("sourcing-fr", help="NOWEL RH : sourcer une page d'entreprises IDCC 1486 (10-49 salariés)")
+    sub.add_argument("--page", type=int, default=1)
+    sub.set_defaults(func=cmd_sourcing_fr)
+
+    sub = subparsers.add_parser("campagne-paie", help="NOWEL RH : créer la campagne « recrutement paie » (brouillon)")
+    sub.set_defaults(func=cmd_campagne_paie)
+
     sub = subparsers.add_parser("run", help="Start Sellbird's heartbeat loop")
     sub.add_argument("--un-cycle", action="store_true",
                      help="NOWEL RH : un seul cycle puis arrêt (hébergement par GitHub Actions)")

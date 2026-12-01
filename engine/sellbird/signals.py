@@ -354,14 +354,14 @@ SIGNAL_CATALOG: list[dict] = [
         "description": "IDCC déclarées par l'entreprise dans ses déclarations sociales (DSN), "
                        "publiées par l'API Recherche d'entreprises.",
         "category": "profile", "value_type": "text", "collector": "recherche_entreprises",
-        "cost_note": "Gratuit (API publique, 7 appels par seconde)", "confidence_floor": 0.0,
+        "cost_note": "Free (gratuit : API publique, 7 appels par seconde)", "confidence_floor": 0.0,
     },
     {
         "code": "TRANCHE_EFFECTIF",
         "label": "Tranche d'effectif salarié (INSEE)",
         "description": "Tranche d'effectif salarié du répertoire SIRENE (ex. 10 à 19 salariés).",
         "category": "profile", "value_type": "text", "collector": "recherche_entreprises",
-        "cost_note": "Gratuit (API publique)", "confidence_floor": 0.0,
+        "cost_note": "Free (gratuit : API publique)", "confidence_floor": 0.0,
     },
     {
         "code": "PROCEDURE_COLLECTIVE",
@@ -369,7 +369,7 @@ SIGNAL_CATALOG: list[dict] = [
         "description": "Redressement, sauvegarde ou liquidation publiés au BODACC : l'entreprise "
                        "n'est pas prospectée.",
         "category": "profile", "value_type": "bool", "collector": "bodacc",
-        "cost_note": "Gratuit (données ouvertes BODACC)", "confidence_floor": 0.0,
+        "cost_note": "Free (gratuit : données ouvertes BODACC)", "confidence_floor": 0.0,
     },
     {
         "code": "OFFRE_EMPLOI_PAIE",
@@ -377,7 +377,7 @@ SIGNAL_CATALOG: list[dict] = [
         "description": "Offre d'emploi en cours de gestionnaire de paie, assistant RH paie ou "
                        "responsable paie, publiée sur France Travail. Signal « recrutement paie ».",
         "category": "profile", "value_type": "num", "collector": "france_travail",
-        "cost_note": "Gratuit (API France Travail, identifiants requis)", "confidence_floor": 0.0,
+        "cost_note": "Free (gratuit : API France Travail, identifiants requis)", "confidence_floor": 0.0,
     },
 ]
 
