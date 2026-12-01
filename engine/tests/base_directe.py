@@ -23,11 +23,12 @@ def emplacement(chemin) -> str:
     return StateManager(str(chemin)).db_path
 
 
-# Tests des migrations SQLite elles-mêmes (base « d'avant » construite à la main) : ils n'ont
-# pas d'équivalent sur Postgres, dont le schéma vient de supabase/migrations.
+# Tests propres à SQLite (migrations, données d'avant une migration, emplacement ou absence du
+# fichier de base) : ils n'ont pas d'équivalent sur Postgres, dont le schéma vient de
+# supabase/migrations.
 sqlite_seulement = pytest.mark.skipif(
     os.environ.get("NRH_BACKEND") == "pg",
-    reason="teste une migration SQLite du moteur ; le schéma Postgres vient de supabase/migrations",
+    reason="propre à SQLite (migration, données d'avant une migration, fichier de base) ; sans équivalent sur Postgres",
 )
 
 

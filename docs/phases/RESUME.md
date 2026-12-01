@@ -1,6 +1,6 @@
-# Résumé de la nuit du 30/11/2026
+# Résumé du travail autonome
 
-Mis à jour à la fin de chaque phase. État au moment de la dernière mise à jour ci-dessous.
+Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jour : 01/12/2026, fin de la phase 3 (session de jour).
 
 ## Phases
 
@@ -8,8 +8,8 @@ Mis à jour à la fin de chaque phase. État au moment de la dernière mise à j
 |---|---|---|---|
 | 1 — Dépôt unifié et nettoyage | ✅ Terminée | `phase-1` | https://github.com/nowelconsulting-pixel/paymynowel/pull/1 |
 | 2 — Schéma Supabase cible | ✅ Terminée (validation du schéma par Florian en attente) | `phase-2` | https://github.com/nowelconsulting-pixel/paymynowel/pull/2 |
-| 3 — Moteur sur Postgres | ⏳ En cours (92 % de la suite verte sur Postgres) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 (brouillon) |
-| 4 — Contrôle humain renforcé | Non commencée (dépend de la phase 3) | — | — |
+| 3 — Moteur sur Postgres | ✅ Terminée (100 % hors tableau de bord ; un écart signalé, QA11) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 |
+| 4 — Contrôle humain renforcé | ⏳ En cours | `phase-4` | — |
 | 5 — Sourcing français (code et tests simulés) | Non commencée (après la phase 4) | — | — |
 
 ## Tests (avant / après)
@@ -18,12 +18,12 @@ Mis à jour à la fin de chaque phase. État au moment de la dernière mise à j
 |---|---|---|
 | 1 | Moteur : 4 011 réussis, 40 ignorés | Moteur : 2 869 réussis, 480 ignorés (dont 462 reportés), 0 échec ; `node --check` 12/12 ; cockpit chargé sans erreur |
 | 2 | Schéma : — | Schéma : 35 réussis sur Postgres 16 local ; moteur inchangé (2 869 / 480 / 0) ; intégrité : 13 contrôles à 0 |
-| 3 (en cours) | Moteur sur Postgres : 2 145 réussis, 693 échecs, 36 erreurs | Moteur sur Postgres : 2 652 réussis, 212 échecs, 10 erreurs ; sur SQLite : 2 874 / 480 / 0 (vert à chaque commit) ; schéma : 49 réussis |
+| 3 | Moteur sur Postgres : 2 145 réussis, 693 échecs, 36 erreurs | Moteur sur Postgres : **2 787 réussis, 0 échec** (81 échecs attendus du tableau de bord, QA7 ; 9 tests propres à SQLite ignorés) ; sur SQLite : 2 876 / 481 / 0 (vert à chaque commit) ; schéma : 49 réussis |
 
 ## Critères d'acceptation
 
 - Phase 1 : tous prouvés (`docs/phases/phase-1.md` § 5).
-- Phase 3 : non atteints à ce stade (100 % sur Postgres, boucle complète en simulation) ; « aucun agent ni signature de StateManager modifiés » respecté jusqu'ici (`docs/phases/phase-3.md` § 4).
+- Phase 3 : prouvés (`docs/phases/phase-3.md` § 4) : 100 % hors tableau de bord, signatures de `StateManager` inchangées, boucle complète en simulation sur Postgres, cycle unique et verrou. **Un écart** : une ligne de `agents/sender.py` (nom de table dans une requête, QA11).
 - Phase 2 : techniques prouvés (`docs/phases/phase-2.md` § 4) ; **en attente de vous** : relecture et validation du schéma avant tout projet distant ; vérification sur un vrai Supabase.
 
 ## Décisions prises seul
@@ -33,22 +33,25 @@ Mis à jour à la fin de chaque phase. État au moment de la dernière mise à j
 - [Base Postgres locale (pas de Docker)](../decisions/2026-12-01-postgres-local.md)
 - [Conventions du schéma](../decisions/2026-12-01-conventions-schema.md)
 - [Architecture du portage sur Postgres](../decisions/2026-12-01-architecture-portage-postgres.md) (avec son complément sur les fonctions de date)
-- [Réglages techniques du moteur](../decisions/2026-12-01-reglages-moteur.md)
+- [Réglages techniques du moteur](../decisions/2026-12-01-reglages-moteur.md) (validé, QA8)
+- [Banc Postgres des tests](../decisions/2026-12-01-banc-postgres-des-tests.md)
+- [Corrections du schéma 0011 à 0014](../decisions/2026-12-01-corrections-schema-phase-3.md)
 
 ## Questions pour Florian (les plus importantes d'abord)
 
-1. **Relire et valider le schéma Supabase** (`supabase/migrations/0001` à `0010`, QA4) avant la création du projet dédié. Rien n'a été créé à distance.
-2. **QA8** : les états techniques du moteur dans une table `reglages_moteur` plutôt que dans `parametres` (écart au modèle cible). D'accord ?
-3. **QA7** : le tableau de bord Sellbird n'est pas porté sur Postgres, car il est retiré en phase 8. Le critère « 100 % sur Postgres » exclut donc ses tests. D'accord ?
-4. **QA5** : colonnes reprises de Sellbird gardées en anglais, nouvelles colonnes en français. D'accord ?
-5. **QA2** : `web/` ne contient que les couches génériques du socle ; les écrans métier seront faits en phase 8. D'accord ?
-6. **QA1, QA3, QA6** : nom technique du paquet, levée de la limite de contacts en phase 5, personnes sans compte.
+1. **Validation du schéma** (PR 2, QA4) : en cours de votre côté. La phase 3 ajoute 4 migrations de correction (0011 à 0014) sans toucher 0001 à 0010 ; elles sont à relire avec le reste. Rien n'a été créé à distance.
+2. **QA10** : plan de retrait de la compatibilité de transition (fonctions `datetime`, `instr`… et vue `stage_events`) après la phase 8 ; `rowid` gardé. D'accord ?
+3. **QA11** : une ligne de `agents/sender.py` modifiée (nom de table), seul écart au critère « aucun agent modifié ». La laisser jusqu'à la reprise de l'agent ?
+4. **QA9** : une personne connue seulement par son numéro de téléphone (migration 0012) : acceptable ?
+5. QA1, QA3, QA6 : toujours ouvertes (nom du paquet, limite de contacts en phase 5, personnes sans compte).
 
 Détail : [questions-en-attente.md](questions-en-attente.md).
 
-## Pourquoi la nuit s'arrête en phase 3
+## Session du 01/12/2026 (jour)
 
-PROMPT_MAITRE estime la phase 3 à 3 à 4 semaines : 354 requêtes et 49 fragments à rendre communs aux deux bases, et toute la suite à faire tourner sur Postgres. Cette nuit, le socle du portage est posé (backend, noms de tables, banc d'essai, fonctions testées), et 92 % de la suite passe déjà sur Postgres. La phase 4 dépend de la phase 3 (consigne : phases dans l'ordre, critères prouvés) : elle n'a pas été commencée. La reprise est décrite pas à pas dans [REPRISE.md](REPRISE.md) et [phase-3.md](phase-3.md).
+- Réponses de Florian consignées (QA2, QA5, QA7, QA8) ; `RESUME-NUIT.md` devient `RESUME.md`.
+- Les 30 fichiers de test qui ouvraient SQLite passent par `StateManager` : le banc Postgres mesure réellement le moteur. Il a révélé 7 défauts de requêtes propres à SQLite, corrigés.
+- Phase 3 terminée et prouvée ; phase 4 commencée sur la branche `phase-4`.
 
 ## Incident signalé
 

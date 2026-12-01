@@ -1,6 +1,6 @@
 # Reprise — où en est le travail
 
-Mode autonome de nuit du 30/11/2026 (consignes de Florian : phases 1 → 4 puis phase 5 simulée ; une branche et une pull request par phase, chacune partant de la précédente ; aucune fusion dans `main` ; aucun projet Supabase distant, aucun appel externe, aucun envoi réel).
+Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l'ordre, une branche et une pull request par phase, chacune partant de la précédente ; aucune fusion dans `main` ; aucun projet Supabase distant, aucun appel externe, aucun envoi réel ; `RESUME.md` mis à jour à chaque fin de session).
 
 ## État
 
@@ -9,23 +9,24 @@ Mode autonome de nuit du 30/11/2026 (consignes de Florian : phases 1 → 4 puis 
 | 0 | `claude/quirky-johnson-muik54` | Validée par Florian | `phase-0-audit.md` |
 | 1 | `phase-1` | Terminée, pull request ouverte | `phase-1.md` |
 | 2 | `phase-2` (part de `phase-1`) | Terminée, pull request ouverte (validation du schéma en attente) | `phase-2.md` |
-| 3 | `phase-3` (part de `phase-2`) | **En cours** : backend `pg:`, noms de tables communs, tranche 1 du portage | `phase-3.md` (à écrire en fin de phase) |
+| 3 | `phase-3` (part de `phase-2`) | Terminée, pull request ouverte | `phase-3.md` |
+| 4 | `phase-4` (part de `phase-3`) | **En cours** | `phase-4.md` (à écrire en fin de phase) |
 
 ## Prochaine étape exacte
 
-Phase 3, portage requête par requête (`engine/sellbird/state.py` d'abord, puis `mailboxes.py`, `register.py`, `export.py`, `agents/sender.py`) :
+Phase 4 (contrôle humain renforcé, PROMPT_MAITRE § 11) sur la branche `phase-4` :
 
-1. Démarrer le Postgres local s'il est arrêté (`tests/README.md`).
-2. Mesurer : `cd engine && NRH_BACKEND=pg python -m pytest -q -rf tests` ; regrouper les erreurs par cause (`grep -E '^E +(psycopg|sqlite3)'`).
-3. Réécrire en SQL commun (décision « architecture du portage ») : `ON CONFLICT` au lieu de `INSERT OR IGNORE/REPLACE` ; dates calculées en Python au lieu de `datetime('now', …)` / `date()` / `julianday` ; tri par `created_at, id` au lieu de `rowid` ; `NULLIF(?, '')` à l'écriture et `COALESCE(x, '')` à la lecture pour les colonnes de `storage.COLONNES_VIDES` ; booléens Python ; JSON via une fonction de dialecte.
-4. Après chaque tranche : suite SQLite au vert (obligatoire), tests du schéma au vert, commit, nouvelle mesure Postgres.
-5. Reste à traiter : `stage_events` (absente de Postgres, Q7 : l'historique passe par le journal des personnes), tests qui ouvrent SQLite directement (37 fichiers), verrou consultatif (`pg_try_advisory_lock`), mode « cycle unique » du moteur, tableau de bord non porté (QA7).
+1. Retirer le pilote automatique (`sending_mode.py`, réglage `require_approval`, routes et commandes associées) ; « approve-all » est déjà retiré (phase 1).
+2. La garde avant envoi refuse : sans accord humain enregistré (qui et quand), sans mention d'information, vers une opposition, vers un compte exclu ou client, IDCC non confirmée.
+3. Migration Supabase qui refuse `approved_by = 'autopilot'` (et les accords sans auteur nominatif).
+4. Un test par chemin de code, sur SQLite et sur le banc Postgres.
 
-Mesures Postgres : départ 2 145 réussis / 693 échecs / 36 erreurs ; dernière : 2 652 réussis / 212 échecs / 10 erreurs (les intermédiaires sont dans les messages de commit). Version de schéma attendue : 10.
+Mesures de fin de phase 3 : SQLite 2 876 / 481 ignorés / 0 échec ; Postgres 2 787 réussis / 0 échec / 81 échecs attendus (tableau de bord) ; schéma 49. Version de schéma attendue : 14.
 
 ## Comment travailler
 
-- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). Fin de phase 1 : 2 869 réussis, 480 ignorés, 0 échec.
+- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). Fin de phase 3 : 2 876 réussis, 481 ignorés, 0 échec.
+- Banc Postgres : `cd engine && NRH_BACKEND=pg python -m pytest -q tests` (Postgres local démarré, voir `tests/README.md`) ; `NRH_QA7_STRICT=1` pour voir la vraie cause des échecs attendus du tableau de bord.
 - Test du cockpit : `node tests/web/test_chargement.js` (Playwright préinstallé ; `NODE_PATH=$(npm root -g)`).
 - Chaque fichier Sellbird modifié reçoit l'en-tête « Modifié par NOWEL RH, AAAA-MM-JJ » et une ligne dans `engine/CHANGELOG-NOWEL-RH.md`.
 - Questions non bloquantes : `docs/phases/questions-en-attente.md` + décision dans `docs/decisions/`.
