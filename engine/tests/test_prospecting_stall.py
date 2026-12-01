@@ -18,7 +18,7 @@ from sellbird.state import StateManager
 from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 CONFIG = SimpleNamespace(channels=SimpleNamespace(email=SimpleNamespace(
-    provider="gmail", require_approval=True)))
+    provider="gmail")))
 
 
 @pytest_asyncio.fixture
@@ -133,7 +133,7 @@ async def test_a_summary_without_the_new_count_keeps_the_old_rule():
 
 def email_config(**email):
     return SimpleNamespace(channels=SimpleNamespace(email=SimpleNamespace(
-        **{"provider": "gmail", "require_approval": True, "enabled": True, **email})))
+        **{"provider": "gmail", "enabled": True, **email})))
 
 
 @pytest.mark.asyncio
@@ -279,7 +279,7 @@ def _mailbox_with_a_draft_and_an_open_conversation(monkeypatch, state, calls, st
     from tests.test_send_window import BASE, _patch_heartbeat
     from sellbird.agents import handler as handler_mod, sender as sender_mod
     from sellbird.config import SellbirdConfig
-    cfg = SellbirdConfig(**BASE, channels={"email": {"provider": "gmail", "require_approval": True}})
+    cfg = SellbirdConfig(**BASE, channels={"email": {"provider": "gmail"}})
     main_mod = _patch_heartbeat(monkeypatch, cfg, state, calls, stop)
     monkeypatch.setattr(main_mod, "in_quiet_hours", lambda c: False)
     monkeypatch.setattr(sender_mod.Sender, "is_native", True)

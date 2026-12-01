@@ -134,7 +134,7 @@ async def test_someone_already_in_a_sequence_who_fills_in_a_form_gets_no_more_co
     pid = await state.add_prospect(Prospect(first_name="Dana", last_name="W", title="", company="",
                                             email="dana@example.com", email_status="verified", status="contacted"))
     queued = await state.add_outbox_item(prospect_id=pid, to_email="dana@example.com", subject="s", body="b",
-                                         send_at="2026-01-01T00:00:00", status="approved", campaign_id="c1", step=2)
+                                         send_at="2026-01-01T00:00:00", status="approved", approved_by="you", campaign_id="c1", step=2)
     result = await leads.add_lead(state, None, email="dana@example.com", message="Call me")
     assert result["success"] and not result["new_person"] and result["prospect_id"] == pid
     assert (await state.get_outbox_item(queued))["status"] == "cancelled"
@@ -154,13 +154,12 @@ async def test_someone_on_the_never_email_list_is_recorded_and_never_answered(st
 # ── the first answer ──
 
 @pytest.mark.asyncio
-async def test_an_answer_waits_for_approval_even_on_autopilot(state):
+async def test_an_answer_always_waits_for_approval(state):
     class Auto:
         inbound = InboundConfig()
 
         class channels:
             class email:
-                require_approval = False
                 provider = "smtp"
     result = await leads.add_lead(state, Auto, email="dana@example.com", message="Can you quote a reroof?",
                                   form_name="Quote request")
@@ -175,9 +174,9 @@ async def test_an_answer_waits_for_approval_even_on_autopilot(state):
     assert again["success"] and again["outbox_id"] == answer["outbox_id"]
     assert (await state.get_outbox_item(answer["outbox_id"]))["body"].endswith("Thursday.")
 
-    Auto.inbound = InboundConfig(answers_wait_for_approval=False)
+    # NOWEL RH (phase 4) : une première réponse attend toujours un accord humain.
     other = await leads.add_lead(state, Auto, email="lee@example.com", message="Hi")
-    assert (await leads.queue_answer(state, Auto, other["lead_id"], body="Hello Lee."))["status"] == "approved"
+    assert (await leads.queue_answer(state, Auto, other["lead_id"], body="Hello Lee."))["status"] == "pending_review"
 
 
 # ── form emails in the inbox Sellbird reads ──

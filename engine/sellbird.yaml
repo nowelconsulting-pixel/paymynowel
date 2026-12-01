@@ -50,12 +50,7 @@ channels:
     enabled: true
     provider: "gmail"          # gmail | microsoft | smtp (NOWEL RH : Instantly retiré)
     max_daily_sends: 50
-    require_approval: true      # native: review each email in the Outbox
-    # link_domains: ["mainsite.com"]   # your own sites besides the sending
-    #                                  # domain and booking link; on autopilot,
-    #                                  # an email linking elsewhere waits for you
-    # phone_numbers: ["+1 555 010 2000"]  # your own numbers; on autopilot, an
-    #                                  # email giving any other number waits for you
+    # NOWEL RH : chaque message attend un accord humain dans l'Outbox (pas d'autre mode).
     send_to_risky: false        # also send to catch-all domains (off = safest)
     # min_write_score: 60       # only write for prospects Scout scored at
     #                           # least this (0-100); 0 or unset = everyone

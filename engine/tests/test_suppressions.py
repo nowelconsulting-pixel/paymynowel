@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Suppressions: addresses and domains never emailed, whoever asks."""
 
 import asyncio
@@ -47,7 +48,7 @@ async def test_bad_input_refused(state):
 async def test_opt_out_reply_suppresses_address(state):
     pid = await seed_prospect(state, status="contacted")
     queued = await state.add_outbox_item(prospect_id=pid, to_email="jane@acme.com", subject="s", body="b",
-                                         send_at=_now_iso(), status="approved", campaign_id="c1", step=2)
+                                         send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=2)
     provider = FakeProvider()
     provider.inbound = [InboundMessage(provider_id="in1", from_email="jane@acme.com",
                                        subject="Re: hello", body="Please remove me from your list.")]
@@ -60,7 +61,7 @@ async def test_opt_out_reply_suppresses_address(state):
 async def test_bounce_suppresses_address(state):
     pid = await seed_prospect(state, status="contacted")
     item = await state.add_outbox_item(prospect_id=pid, to_email="jane@acme.com", subject="s", body="b",
-                                       send_at=_now_iso(), status="approved", campaign_id="c1", step=1)
+                                       send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1)
     await state.update_outbox_item(item, status="sent", message_id="<m1@x>", sent_at=_now_iso())
     provider = FakeProvider()
     provider.inbound = [InboundMessage(provider_id="b1", from_email="mailer-daemon@googlemail.com",
@@ -75,7 +76,7 @@ async def test_sender_never_stages_or_sends_suppressed(state):
     pid = await seed_prospect(state)
     await seed_campaign(state, [pid])
     await state.add_suppression("domain", "acme.com", "manual")
-    sender = make_sender(state, FakeProvider(), require_approval=False)
+    sender = make_sender(state, FakeProvider(), approve_staged=True)
     await sender._run_native()
     assert await state.get_outbox(status="pending_review") == []
     assert await state.get_outbox(status="approved") == []
@@ -83,7 +84,7 @@ async def test_sender_never_stages_or_sends_suppressed(state):
     pid2 = await seed_prospect(state, email="sam@other.example.com")
     item = await state.add_outbox_item(prospect_id=pid2, to_email="sam@other.example.com", subject="hello there",
                                        body="A short, plain note. Question?", send_at=_now_iso(),
-                                       status="approved", kind="reply")
+                                       status="approved", approved_by="you", kind="reply")
     await state.add_suppression("address", "sam@other.example.com", "complaint")
     await sender._run_native()
     assert sender.provider.sent == []

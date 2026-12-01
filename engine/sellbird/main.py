@@ -11,7 +11,6 @@ import pytz
 
 from sellbird.brain import Brain
 from sellbird.extensions import run_tick_steps
-from sellbird.sending_mode import sync_sending_mode
 from sellbird.config import (
     ConfigError, load_config, load_env, SellbirdConfig,
     compliance_notice, send_window_of,
@@ -331,10 +330,6 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
 
     while not stop_event.is_set():
         try:
-            # 0. Approval or autopilot, as the config file says now: the
-            # dashboard can switch it while Sellbird runs.
-            await sync_sending_mode(config, state)
-
             # 1. Check quiet hours. With send windows in recipients' own time
             # zones, quiet hours only stop prospecting and writing: a cycle
             # still reads replies and sends what's due (sends_through_quiet_hours).

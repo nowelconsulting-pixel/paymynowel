@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """The Sender claims each email before sending it.
 
 A reply, bounce, hand send or rejection can cancel an approved email while the
@@ -26,7 +27,7 @@ async def _approved(state, pid, step=2):
     return await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="hello there",
         body="A short, plain note. Question?", send_at=_now_iso(),
-        status="approved", campaign_id="c1", step=step,
+        status="approved", approved_by="you", campaign_id="c1", step=step,
     )
 
 

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """channels.email.min_write_score: the writer leaves low-scored prospects alone.
 
 Scout scores every prospect 0-100 for ICP fit, but the writer used to draft
@@ -17,7 +18,7 @@ from tests.test_writer_retry import GOOD, FakeBrain, state, status  # noqa: F401
 
 
 def config(min_write_score=None):
-    email = {"provider": "instantly", "require_approval": False}
+    email = {"provider": "instantly"}
     if min_write_score is not None:
         email["min_write_score"] = min_write_score
     return SimpleNamespace(

@@ -31,7 +31,6 @@ from sellbird.integrations.mail_provider import (
 from sellbird.models.conversation import Conversation, Message
 from sellbird.send_window import recipient_zone
 from sellbird.state import COLLEAGUE_REPLIED, REVIEW_NEXT_REPLY_KEY, StateManager
-from sellbird.sending_mode import sync_sending_mode
 from sellbird.untrusted import UNTRUSTED_RULE, fence
 
 logger = logging.getLogger("sellbird.handler")
@@ -886,7 +885,6 @@ class Handler:
         convo.stage = self._determine_stage(intent, convo.stage, reply_text)
 
         # 2b. Draft the reply now, while nothing is stored yet.
-        await sync_sending_mode(self.config, self.state)
         # Nothing can be sent to someone on the do-not-contact list, so don't
         # spend a model call drafting; they go to you instead (step 3).
         listed = do_not_contact_match(prospect.email or lead_email,
@@ -1285,15 +1283,8 @@ class Handler:
         self, response: str, prospect, convo, reply_meta: dict, intent: str
     ):
         """Route Sellbird's reply through the outbox (approval ladder applies)."""
-        await sync_sending_mode(self.config, self.state)
-        require_approval = getattr(
-            self.config.channels.email, "require_approval", True
-        )
-        # The first reply since you undid their opt-out waits for you, even
-        # on autopilot: the undo panel promises it.
+        # NOWEL RH : toute réponse attend un accord humain (pilote automatique retiré, phase 4).
         review_key = REVIEW_NEXT_REPLY_KEY + prospect.id
-        if await self.state.get_setting(review_key):
-            require_approval = True
         subject = reply_meta.get("subject", "")
         if subject and not subject.lower().startswith("re:"):
             subject = f"Re: {subject}"
@@ -1306,17 +1297,15 @@ class Handler:
             subject=subject or "Re: your note",
             body=response,
             send_at=datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
-            status="pending_review" if require_approval else "approved",
+            status="pending_review",
             provider=self.provider.name if self.provider else "",
             thread_ref=reply_meta.get("thread_ref", ""),
             in_reply_to=reply_meta.get("message_id", ""),
-            approved_by="" if require_approval else "autopilot",
             mailbox_id=reply_meta.get("mailbox_id", ""),
         )
         if item_id:
             await self.state.delete_setting(review_key)
-            mode = "queued for your approval" if require_approval else "queued to send"
-            logger.info(f"Handler: reply to {prospect.email} {mode} ({intent}).")
+            logger.info(f"Handler: reply to {prospect.email} queued for your approval ({intent}).")
             await self.state.log_action(
                 action_type="reply_queued",
                 agent="handler",

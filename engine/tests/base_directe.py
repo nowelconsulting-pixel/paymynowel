@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Accès direct à la base d'un test, en passant par StateManager.
 
@@ -37,7 +38,7 @@ sqlite_seulement = pytest.mark.skipif(
 # le schéma cible le refuse, à raison. Pour ces seules écritures directes des tests (repérées
 # par le réglage de session nrh.banc_direct, posé uniquement par cette connexion), le banc
 # complète la ligne avant les contrôles : références vides mises à NULL, campagne ou personne
-# manquante créée, accord daté « earlier » sur un message approuvé ou envoyé. Les écritures
+# manquante créée, accord humain daté (« you ») sur un message approuvé ou envoyé. Les écritures
 # du moteur ne sont jamais complétées : elles restent soumises à toutes les règles.
 BANC_SQL = """
 create or replace function public.nrh_banc_completer() returns trigger
@@ -89,7 +90,7 @@ begin
     new.conversation_id := nullif(new.conversation_id, '');
     if new.status in ('approved', 'sending', 'sent') then
       if coalesce(new.approved_by, '') = '' then
-        new.approved_by := 'earlier';
+        new.approved_by := 'you';   -- l'accord humain que le test affirme (0015 refuse « earlier »)
       end if;
       new.valide_le := coalesce(new.valide_le, now());
     end if;

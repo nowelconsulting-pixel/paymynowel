@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """site_facts: what the profile collector read off a site reaches the writer.
 
 The homepage signals were collected and shown in cohorts, but the writer's
@@ -142,7 +143,7 @@ class RecordingBrain:
 
 def writer(brain, state):
     config = SimpleNamespace(
-        channels=SimpleNamespace(email=SimpleNamespace(provider="gmail", require_approval=True)),
+        channels=SimpleNamespace(email=SimpleNamespace(provider="gmail")),
         product=SimpleNamespace(name="P", description="D", key_benefits=[], pricing=""),
         persona=SimpleNamespace(name="S", company="C", role="R", tone="t"),
         writer=SimpleNamespace(humanizer=False, email_rules=""),

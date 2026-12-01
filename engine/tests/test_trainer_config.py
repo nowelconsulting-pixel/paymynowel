@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Retraining replaces what training learns and keeps every other setting.
 
 `sellbird train` used to rewrite the config from scratch, so retraining reset
@@ -56,7 +57,7 @@ TUNED = {
     "channels": {
         "email": {
             "enabled": True, "provider": "gmail", "max_daily_sends": 20,
-            "require_approval": False, "send_to_risky": True, "max_bounce_rate": 0.02,
+            "send_to_risky": True, "max_bounce_rate": 0.02,
         },
         "linkedin": {"enabled": False, "max_daily_connections": 5, "max_daily_messages": 2},
     },

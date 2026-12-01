@@ -5,7 +5,7 @@ or SMTP) through the outbox approval ladder (Instantly retiré par NOWEL RH).
 Native flow:
   1. Draft campaigns are STAGED: merge variables rendered per prospect,
      one outbox row per (prospect, step) with a scheduled send_at.
-     Rows start as pending_review (copilot) or approved (autopilot).
+     Rows start as pending_review: every email waits for a human (NOWEL RH, phase 4).
   2. Each heartbeat DRAINS due approved rows: kill-switch check, stop-on-
      reply check, deterministic pre-send gate, then provider.send_email
      with jittered pacing and the daily cap.
@@ -24,7 +24,7 @@ from sellbird.config import (
     compliance_of, live_do_not_contact, operator_timezone, send_window_of,
 )
 from sellbird import extensions
-from sellbird.gate import autopilot_review, pre_send_check
+from sellbird.gate import human_approval_problem, human_control_problems, pre_send_check
 from sellbird.send_hooks import NO_HEADERS_HOLD, SendCheck, SendHookError, extra_headers, first_verdict
 from sellbird.send_window import in_window, next_send_time, recipient_country, recipient_zone
 from sellbird.integrations.mail_provider import NATIVE_PROVIDERS, get_mail_provider
@@ -34,9 +34,9 @@ from sellbird.integrations.precleared import (
 from sellbird.integrations.signature import signature_problem
 from sellbird.email_style import style_problems
 from sellbird.mailboxes import Inboxes, load_inboxes
-from sellbird.sending_mode import SIGNATURE_HOLD_PREFIX, sync_sending_mode
+from sellbird.send_hold import SIGNATURE_HOLD_PREFIX
 from sellbird.state import (
-    AUTOPILOT_OFF_REASON, COLLEAGUE_REPLIED, HAND_SENT_REASON, HELD_FOR_REVIEW,
+    COLLEAGUE_REPLIED, HAND_SENT_REASON, HELD_FOR_REVIEW,
     MANUAL_SEND_KEY, MAYBE_SENT_PREFIX, MOVED_BACK_PREFIXES, RECHECK_PREFIX,
     UNKNOWN_HOLD_PREFIX, StateManager,
 )
@@ -400,11 +400,6 @@ class Sender:
             await self.state.update_campaign(campaign.id, status="failed")
             return
 
-        await sync_sending_mode(self.config, self.state)
-        require_approval = getattr(
-            self.config.channels.email, "require_approval", True
-        )
-        initial_status = "pending_review" if require_approval else "approved"
         allow_risky = getattr(self.config.channels.email, "send_to_risky", False)
         sendable_email = (
             SENDABLE_EMAIL_STATUSES_WITH_RISKY if allow_risky
@@ -457,9 +452,8 @@ class Sender:
                     subject=self._render(step.subject, prospect),
                     body=self._render(step.body, prospect),
                     send_at=send_at.isoformat(),
-                    status=initial_status,
+                    status="pending_review",   # NOWEL RH (phase 4) : attend toujours un accord humain
                     provider=self.provider.name,
-                    approved_by="" if require_approval else "autopilot",
                 )
                 if item_id:
                     staged += 1
@@ -483,15 +477,15 @@ class Sender:
                 f"{COLLEAGUE_REPLIED} at their company."
             )
         if staged:
-            mode = "awaiting your approval" if require_approval else "approved"
             logger.info(
                 f"Sender: staged {staged} email(s) for '{campaign.name}' "
-                f"({mode}). Review in the dashboard Outbox tab."
+                "(awaiting your approval). Review in the dashboard Outbox tab."
             )
             await self.state.log_action(
                 action_type="stage_campaign",
                 agent="sender",
-                details={"campaign": campaign.name, "staged": staged, "mode": mode},
+                details={"campaign": campaign.name, "staged": staged,
+                         "mode": "awaiting your approval"},
             )
 
     def _with_footer(self, body: str) -> str:
@@ -564,11 +558,20 @@ class Sender:
             error=f"{prefix}{retry_at:%Y-%m-%d %H:%M} UTC: {reason}"[:300])
         return retry_at
 
+    async def _journal_blocked(self, item: dict, blocked: tuple[str, str]) -> None:
+        """NOWEL RH (phase 4) : un envoi refusé laisse une trace (action « envoi_bloque »)."""
+        await self.state.log_action("envoi_bloque", "sender", {
+            "outbox_id": item["id"], "to": item["to_email"], "kind": item["kind"],
+            "approved_by": item.get("approved_by") or "", "status": blocked[0], "reason": blocked[1]})
+
     async def _blocked(self, item: dict, prospect, allow_risky: bool) -> tuple[str, str] | None:
         """Why this email must not go out, as (status, error), or None."""
-        await sync_sending_mode(self.config, self.state)   # "Turn off autopilot" counts at once
         if prospect is None:
             return "failed", "prospect missing"
+        # NOWEL RH (phase 4) : rien ne part sans accord humain enregistré (qui, quand).
+        approval = human_approval_problem(item)
+        if approval:
+            return "pending_review", approval[:300]
         # A suppressed address or domain is never emailed, whatever the kind.
         suppressed = await self.state.is_suppressed(item["to_email"])
         if suppressed:
@@ -611,18 +614,13 @@ class Sender:
                 f"{gate.reasons}"
             )
             return "failed", "gate: " + "; ".join(gate.reasons)[:300]
-        if (item.get("approved_by") == "autopilot"
-                and getattr(self.config.channels.email, "require_approval", True)):
-            # Autopilot approved it, and autopilot has since been turned off.
-            return "pending_review", AUTOPILOT_OFF_REASON
-        if item.get("approved_by") != "you":
-            # Nobody approved this one (autopilot): what a planted
-            # instruction would add sends it back to you instead.
-            held = autopilot_review(item["subject"], self._outgoing_body(item), self.config,
-                                    recipient=item["to_email"])
-            if held:
-                logger.warning(f"Sender: holding email to {item['to_email']} for review: {held}")
-                return "pending_review", (HELD_FOR_REVIEW + "; ".join(held))[:300]
+        # NOWEL RH (phase 4) : mention d'information, compte exclu, convention non confirmée.
+        account = await self.state.compte_pour_envoi(getattr(prospect, "company_id", "") or "")
+        problems = human_control_problems(
+            item, self._outgoing_body(item), compliance_of(self.config).opt_out_line, account)
+        if problems:
+            status = "cancelled" if any(st == "cancelled" for st, _ in problems) else "pending_review"
+            return status, "; ".join(motif for _, motif in problems)[:300]
         # Extensions' send rules (sellbird.send_hooks): after every built-in
         # check, so they can only hold or cancel, never let through.
         rules = extensions.registry().send_rules
@@ -772,6 +770,8 @@ class Sender:
             if blocked:
                 await self.state.update_outbox_item(
                     item["id"], status=blocked[0], error=blocked[1])
+                # NOWEL RH (phase 4) : tout envoi refusé est journalisé.
+                await self._journal_blocked(item, blocked)
                 continue
             order = await self._follow_up_order(item, prospect)
             if order == "wait":
@@ -910,6 +910,8 @@ class Sender:
             if blocked:
                 await self.state.update_outbox_item(
                     item["id"], status=blocked[0], error=blocked[1])
+                # NOWEL RH (phase 4) : tout envoi refusé est journalisé.
+                await self._journal_blocked(item, blocked)
                 continue
 
             body = self._outgoing_body(item)

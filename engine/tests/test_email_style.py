@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Sellbird's hard writing rules: what they catch, what they leave alone,
 and that the Writer, the Sender and the Outbox editor all enforce them."""
 
@@ -176,19 +177,11 @@ async def test_sender_holds_an_email_with_a_dash_for_review(tmp_path):
             return ""
 
     sender.state = State()
-    import sellbird.agents.sender as mod
-
-    async def no_sync(*a, **k):
-        return None
-
-    mod_sync, mod.sync_sending_mode = mod.sync_sending_mode, no_sync
-    try:
-        prospect = SimpleNamespace(company="Acme", first_name="Sam", last_name="Lee")
-        item = {"kind": "reply", "subject": "Re: hi", "body": "Sure — Thursday works.",
-                "to_email": "sam@acme.com"}
-        status, error = await sender._blocked(item, prospect, allow_risky=False)
-    finally:
-        mod.sync_sending_mode = mod_sync
+    prospect = SimpleNamespace(company="Acme", first_name="Sam", last_name="Lee")
+    # NOWEL RH : un accord humain enregistré (qui, quand), sans quoi la garde refuse avant tout.
+    item = {"kind": "reply", "subject": "Re: hi", "body": "Sure — Thursday works.",
+            "to_email": "sam@acme.com", "approved_by": "you", "valide_le": "2026-12-01T09:00:00"}
+    status, error = await sender._blocked(item, prospect, allow_risky=False)
     assert status == "pending_review"
     assert error.startswith(HELD_FOR_REVIEW + "the email uses a dash")
 

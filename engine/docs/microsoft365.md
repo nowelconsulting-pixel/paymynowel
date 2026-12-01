@@ -1,3 +1,4 @@
+<!-- Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md). -->
 # Sending from a Microsoft 365 mailbox
 
 Sellbird can send and read mail through a Microsoft 365 / Outlook mailbox
@@ -143,7 +144,7 @@ delete the app registration. Then delete `data/m365_token.json`.
   signed with your domain.
 - **Mind the tenant.** Exchange Online watches outbound spam for the whole
   tenant. If you share it with an organization, its sending reputation
-  depends on yours: keep `max_daily_sends` low and `require_approval: true`.
+  depends on yours: keep `max_daily_sends` low (every email waits for approval).
 
 ## For developers
 

@@ -34,7 +34,7 @@ from sellbird.send_window import (
     recipient_zone, zone_country, zone_for,
 )
 from sellbird.state import MIGRATIONS, StateManager
-from tests.test_outbox_native import FakeProvider, make_sender, seed_campaign
+from tests.test_outbox_native import FakeProvider, approve_waiting, make_sender, seed_campaign
 from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 BASE = {
@@ -66,7 +66,7 @@ async def state():
 
 
 def window_sender(state, provider, monkeypatch, window=WINDOW, operator_zone="Europe/Oslo"):
-    sender = make_sender(state, provider, require_approval=False)
+    sender = make_sender(state, provider, approve_staged=True)
     # The test config is a shared class: monkeypatch restores it afterwards.
     monkeypatch.setattr(sender.config.channels.email, "send_window", window, raising=False)
     monkeypatch.setattr(sender.config, "usage", SimpleNamespace(
@@ -91,7 +91,7 @@ async def approved(state, pid, to, kind="sequence", step=1, campaign="c1"):
     past = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)).isoformat()
     return await state.add_outbox_item(
         prospect_id=pid, to_email=to, subject="hello there",
-        body="A short, plain note. Question?", send_at=past, status="approved",
+        body="A short, plain note. Question?", send_at=past, status="approved", approved_by="you",
         campaign_id=campaign if kind == "sequence" else "", step=step, kind=kind)
 
 
@@ -626,6 +626,7 @@ async def test_precleared_country_settles_a_code_that_is_a_state_and_a_country(s
     # 15:30 UTC on a Wednesday: 11:30 in New York, 17:30 in Berlin.
     pin_now(monkeypatch, datetime(2026, 10, 21, 15, 30))
     await sender._stage_campaign_native(campaign)
+    await approve_waiting(state)     # NOWEL RH : la personne approuve
     first = [r for r in await state.get_outbox(limit=10) if r["step"] == 1][0]
     await sender._drain_due()
     assert provider.sent == [] and len(calls) == 1
@@ -665,7 +666,7 @@ async def test_precleared_keeps_the_country_with_the_cached_verdict(state):
 
 def checked_sender(state, provider, calls, body=OK_GB, **client):
     """A sender without a window, so only the check matters, on a mocked Precleared."""
-    sender = make_sender(state, provider, require_approval=False)
+    sender = make_sender(state, provider, approve_staged=True)
     sender.precleared = PreclearedClient(sender_country="GB", transport=precleared_mock(calls, body), **client)
     return sender
 
@@ -834,7 +835,7 @@ def _patch_heartbeat_real_sender(monkeypatch, cfg, state, calls, stop, provider)
 
 def _quiet_cfg(**email):
     return SellbirdConfig(**BASE, channels={"email": {
-        "provider": "gmail", "require_approval": False, "send_window": {}, **email}})
+        "provider": "gmail", "send_window": {}, **email}})
 
 
 @pytest.mark.asyncio

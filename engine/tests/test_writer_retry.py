@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """A batch the model can't write for must not loop forever.
 
 When _write_sequence comes back empty (unparseable output, or an inbox
@@ -40,7 +41,7 @@ class FakeBrain:
 
 
 CONFIG = SimpleNamespace(
-    channels=SimpleNamespace(email=SimpleNamespace(provider="instantly", require_approval=False)),
+    channels=SimpleNamespace(email=SimpleNamespace(provider="instantly")),
     product=SimpleNamespace(name="P", description="D", key_benefits=[], pricing=""),
     persona=SimpleNamespace(name="S", company="C", role="R", tone="t"),
 )

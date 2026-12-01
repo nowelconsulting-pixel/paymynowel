@@ -1,3 +1,4 @@
+<!-- Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md). -->
 <p align="center">
   <a href="https://sellbird.ai">
     <picture>
@@ -175,7 +176,7 @@ ChatGPT and claude.ai in a browser connect from their own servers, so they can't
 
 ## Nothing sends without you
 
-Every outgoing email waits in the Outbox for your approval until you turn on autopilot yourself. Before anything leaves, a pre-send check with no model involved rejects unfilled merge tags, banned phrases, overlong emails, extra links and undeliverable addresses. Autopilot still holds back any email that links to a domain that isn't yours or quotes Sellbird's own instructions. `sellbird sending pause` stops everything at once.
+Every outgoing email waits in the Outbox for a person's approval: NOWEL RH removed Sellbird's autopilot. Before anything leaves, a pre-send check with no model involved rejects unfilled merge tags, banned phrases, overlong emails, extra links and undeliverable addresses. `sellbird sending pause` stops everything at once.
 
 Details: [Approval and sending](docs/approval-and-sending.md) and [Legal and deliverability](docs/deliverability.md).
 
@@ -234,7 +235,7 @@ database, the logs and the dashboard token.
 | [How Sellbird works](docs/how-it-works.md) | The heartbeat loop, the subscription budget, project structure and the ideas behind it |
 | [Signals and the prospecting pipeline](docs/signals-and-pipeline.md) | The 29 signals, cohorts, and the discover, profile, enrich and verify stages |
 | [Skills and sub-agents](docs/skills-and-agents.md) | The editable sales playbooks and which agent uses which |
-| [Approval and sending](docs/approval-and-sending.md) | The Outbox, autopilot, office hours and email signatures |
+| [Approval and sending](docs/approval-and-sending.md) | The Outbox, approval, office hours and email signatures |
 | [The dashboard and the data](docs/dashboard.md) | Every screen, how sign-in works, and how the data is stored |
 | [Configuration and commands](docs/configuration.md) | `.env`, `sellbird.yaml` and every command |
 | [Extensions](docs/extensions.md) | Adding routes, heartbeat steps and commands from a separate package |

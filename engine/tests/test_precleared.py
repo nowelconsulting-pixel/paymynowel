@@ -85,7 +85,7 @@ def with_check(sender, transport, api_key=""):
 async def queue(state, pid, step=1, kind="sequence", to="jane@acme.com", campaign="c1"):
     return await state.add_outbox_item(
         prospect_id=pid, to_email=to, subject="hello",
-        body="Fine body. Question?", send_at=_now_iso(), status="approved",
+        body="Fine body. Question?", send_at=_now_iso(), status="approved", approved_by="you",
         campaign_id=campaign if kind == "sequence" else "", step=step, kind=kind,
     )
 

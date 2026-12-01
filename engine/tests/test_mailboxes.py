@@ -82,13 +82,29 @@ async def add_inbox(store, address, **extra):
     return mid
 
 
-def sender_for(state, main, *, approval=False):
+async def approve_waiting(state):
+    """NOWEL RH (phase 4) : la personne approuve, un à un, les messages en attente."""
+    for item in await state.get_outbox(status="pending_review", limit=500):
+        await state.approve_outbox(item["id"])
+
+
+def sender_for(state, main, *, approve=True):
+    """A sender on the main inbox. With ``approve`` (the default), each run stages,
+    lets the person approve what waits, then sends (NOWEL RH : un accord humain
+    pour chaque message, simulé ici)."""
     from sellbird.agents.sender import Sender
-    cfg = Cfg()
-    cfg.channels.email.require_approval = approval
-    s = Sender(brain=None, state=state, config=cfg, env=Env())
+    s = Sender(brain=None, state=state, config=Cfg(), env=Env())
     s.provider = main
     s.send_pacing = False
+    if approve:
+        run = s._run_native
+
+        async def run_then_send():
+            await run()
+            await approve_waiting(state)
+            return await run()
+
+        s._run_native = run_then_send
     return s
 
 
@@ -306,15 +322,13 @@ async def test_a_paused_inbox_hands_its_unsent_first_emails_on(store, boxes):
     pid = await seed_prospect(store)
     campaign = await seed_campaign(store, [pid])
     await store.set_campaign_pool(campaign.id, [side])
-    sender = sender_for(store, main, approval=True)
+    sender = sender_for(store, main, approve=False)
     await sender._run_native()                       # staged on the side inbox
     assert {r["mailbox_id"] for r in await store.get_outbox()} == {side}
 
     await store.set_pause(side, "testing")
     await store.set_campaign_pool(campaign.id, [])
-    async with base_directe.connexion_async(store.db_path) as db:   # NOWEL RH : écriture directe du test
-        await db.execute("UPDATE outbox SET status = 'approved'")
-        await db.commit()
+    await approve_waiting(store)
     await sender._run_native()
     assert len(main.sent) == 1 and boxes["two@side.co"].sent == []
     assert {r["mailbox_id"] for r in await store.get_outbox()} == {MAIN}
@@ -385,10 +399,8 @@ async def test_a_reply_is_answered_from_the_inbox_it_arrived_in(store, boxes):
     assert await store.conversation_mailbox(convo[0].id) == side
     assert boxes["two@side.co"].confirmed >= 1
 
-    async with store._connect() as db:
-        await db.execute("UPDATE outbox SET status = 'approved' WHERE kind = 'reply'")
-        await db.commit()
-    await sender_for(store, main)._run_native()
+    await approve_waiting(store)
+    await sender_for(store, main, approve=False)._run_native()
     assert [m["in_reply_to"] for m in boxes["two@side.co"].sent] == ["<their@1>"]
     assert main.sent == []
     assert (await store.get_prospect(pid)).status == "replied"

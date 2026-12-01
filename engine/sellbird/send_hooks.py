@@ -1,8 +1,9 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Send hooks: rules an extension adds to the decision to send one email, and
 headers it adds to it.
 
 The sender's own checks (stop-on-reply, suppressions, do-not-contact, the
-pre-send gate, the autopilot review) always run first. Then each registered
+pre-send gate, the human-control checks) always run first. Then each registered
 send rule may hold the email (it stays approved and is tried again next
 cycle) or cancel it, with a reason the Outbox shows. A rule can never send
 an email the built-in checks stopped.

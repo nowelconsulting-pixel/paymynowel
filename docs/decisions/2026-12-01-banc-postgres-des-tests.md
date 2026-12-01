@@ -13,7 +13,7 @@ La suite du moteur (environ 2 900 tests) a été écrite pour SQLite. Sur le ban
    - références vides mises à `NULL` ;
    - campagne manquante créée au statut `completed` (inerte : le moteur ne la déploie pas) ;
    - personne manquante créée au statut `banc` (inconnu du moteur : elle ne compte nulle part) ;
-   - accord daté `earlier` sur un message approuvé ou envoyé, date d'envoi sur un message envoyé.
+   - accord humain daté sur un message approuvé ou envoyé (`earlier` jusqu’à la phase 3, `you` depuis la phase 4, car la migration 0015 refuse `earlier`), date d’envoi sur un message envoyé.
    Les écritures du moteur restent soumises à toutes les règles du schéma : c'est ce que le banc mesure.
 3. **Deux aides du banc pour les appels du moteur faits par les tests** (`conftest.py`) : `add_outbox_item` et `add_conversation`, appelés par des tests avec une campagne ou une personne fictive, créent d'abord la ligne manquante (mêmes statuts inertes). Le moteur n'est pas modifié.
 4. **Tests sans équivalent sur Postgres**, marqués et comptés à part :

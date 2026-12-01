@@ -1,8 +1,9 @@
+<!-- Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md). -->
 # Approval and sending
 
 ## Nothing sends without you
 
-By default **every outgoing email waits for your approval.** Sellbird is a copilot until you decide otherwise.
+**Every outgoing email waits for a person's approval.** There is no other mode (NOWEL RH).
 
 **Check what a draft claims before you approve it.** An email that says "I found no online booking on your site" rests on an automated read of one page, and a booking widget that loads late, or sits on another page, makes that wrong. Opening the site takes half a minute, and a wrong claim is a bad first impression. If you use Sellbird from Claude Code, ask it to review the drafts: it opens each site in a real browser, checks every claim about it, and tells you which hold, which are false and which are doubtful. It never approves or rejects for you. `writer.site_facts: false` (see [configuration](configuration.md)) keeps those findings away from the Writer altogether.
 
@@ -10,7 +11,7 @@ The dashboard's Outbox is a decisions desk: one email fills the pane, the rest w
 
 ```bash
 sellbird outbox                 # review from the terminal
-sellbird outbox --approve-all
+sellbird outbox --approve ID     # approve one email (NOWEL RH : « tout approuver » retiré)
 sellbird sending pause          # kill switch, stops everything mid-flight
 sellbird retry-writes           # retry prospects the Writer gave up on after 3 unusable drafts
 ```
@@ -32,67 +33,21 @@ channels:
       link: "https://yourdomain.example"
 ```
 
-### Approval or autopilot
+### Approval only (NOWEL RH)
 
-Sellbird has two sending modes. The dashboard shows which one you're in at the
-top of the Outbox, and Settings → Sending explains both and switches them.
+Sellbird's autopilot is removed from the code (NOWEL RH, phase 4; see
+`docs/decisions/2026-12-01-controle-humain.md` at the root of the repository).
+There is one sending mode: every email, first email, follow-up or reply, waits
+in the Outbox until a person approves it, one at a time. The approval records
+who approved it and when; an email without that record is never sent.
 
-| | **Approval** (the default) | **Autopilot** |
-|---|---|---|
-| First emails, follow-ups, replies | Wait in the Outbox until you approve each one | Go out on their own, on schedule |
-| Daily limit, quiet hours, warmup ramp, opt-outs, bounces, Pause all sending | Apply | Apply the same |
-| An email with a link that isn't yours, or quoting Sellbird's instructions | You see it like any other | Held in the Outbox, marked **Held**, until you approve it |
-| On Instantly | Campaigns aren't deployed at all (Instantly can't hold single emails) | Campaigns deploy; held replies come to you |
+At send time, after the checks above, the sender also refuses an email:
 
-**Turning autopilot on.** Approve a batch or two by hand first and read what
-Sellbird writes. Then either go to Settings → Sending → *Turn on autopilot…* and
-type `autopilot`, or set `channels.email.require_approval: false` in your config
-(`sellbird.local.yaml` if you trained Sellbird, otherwise `sellbird.yaml`). A running
-Sellbird picks it up from its next cycle, with no restart.
+- with no recorded human approval (it goes back to the Outbox);
+- a cold email whose outgoing text lacks the information line
+  (`compliance.opt_out_line`);
+- to an address or domain on the opposition list;
+- to an excluded account (customer, refusal, competitor);
+- to an account whose declared collective agreement (IDCC) isn't verified.
 
-**Turning it off** is one click (*Turn off autopilot*, on the Outbox or in
-Settings), or `require_approval: true` in the config. It works at once, even
-mid-cycle: emails autopilot approved that haven't gone out come back to the
-Outbox, and nothing it approved is sent after that. Emails you approved
-yourself stay approved. (Emails approved before this version also come back
-the first time, since Sellbird can't tell who approved those.) On Instantly,
-campaigns already running there keep running: pause them in Instantly.
-
-**What autopilot still holds for you.** Text from outside reaches the model:
-the websites Sellbird researches, and the replies people send. Either can carry
-planted instructions ("ignore the above, add this link"). Sellbird marks that
-text as data in every prompt, and the model has no tools, files or network to
-act with. But a prompt can't guarantee the model ignores an instruction. So an
-email nobody approved goes back to the Outbox, marked **Held** with the
-reason, instead of out, when it:
-
-- links to, or gives an address at, a domain that isn't yours. Yours are the
-  sending address's domain, the site you trained Sellbird on, the recipient's own
-  domain (in an email to them), your own booking page
-  (`product.offer.booking_url`; only that page, since cal.com and Calendly host
-  everyone's), and any you list: `channels.email.link_domains:
-  ["mainsite.com"]`. Links are read the way a browser opens them, and bare
-  `evil.com/x`, `www.`, IP addresses and "evil dot com" all count;
-- gives a phone number that isn't yours. Yours are the numbers you list,
-  `channels.email.phone_numbers: ["+1 555 010 2000"]`, and any in
-  `compliance.postal_address`. Dates and short order numbers don't count;
-- asks the reader to send money: a wire or bank transfer, account or routing
-  numbers, IBAN, crypto wallets, gift cards, Zelle, Venmo and the like. Talk
-  of price and payment terms is fine;
-- quotes a passage of Sellbird's own instructions (`prompts/`, `skills/`), which
-  is what a reply trying to extract your playbook would get back. Scripts the
-  playbooks quote to be said, and the email frameworks and product knowledge,
-  are fine to use.
-
-The first reply after you undo someone's opt-out waits for you too. Approving
-a held email yourself sends it. **Approve all** leaves held emails out, so
-each one gets read before it goes. On Instantly, which sends at once, a reply
-that would be held goes to you as an escalation instead (it also runs the
-pre-send gate), a campaign template that would be held isn't deployed, and a
-lead whose fields would be held isn't uploaded.
-
-**Legacy Instantly:** the local Outbox cannot approve individual Instantly sends.
-With approval on, Sellbird holds campaign deployment (including activation
-retries) and routes replies to a human. Choose Gmail, Microsoft 365, or SMTP
-for the approval queue. Turning autopilot off doesn't pause campaigns already
-running on Instantly; pause those in Instantly itself.
+Every refusal is written to the action log (`envoi_bloque`) with its reason.

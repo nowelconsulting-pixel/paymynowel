@@ -338,22 +338,15 @@ def test_a_pane_cannot_resume_sending_but_can_pause(client, agent):  # noqa: F81
     assert client.post("/api/sending/resume").json()["success"]
 
 
-def test_a_pane_cannot_turn_on_autopilot_but_can_go_back_to_approval(client, agent, tmp_path, monkeypatch):  # noqa: F811
-    import shutil
-    from sellbird.config import load_config
-    from sellbird.paths import PROJECT_ROOT
-    cfg = tmp_path / "sellbird.yaml"
-    shutil.copy(PROJECT_ROOT / "sellbird.yaml", cfg)
-    assert load_config(str(cfg)).channels.email.require_approval
-    monkeypatch.setattr(dash, "_resolve_config_file", lambda: cfg)
-    h = _pane_headers(agent)
+def test_there_is_no_sending_mode_to_switch(client, agent):  # noqa: F811
+    # NOWEL RH (phase 4) : le pilote automatique est retiré ; aucune route ne change le mode
+    # d'envoi, ni pour vous, ni pour un volet de l'agent, ni pour l'agent.
     on = {"mode": "autopilot", "confirm": "autopilot"}
+    h = _pane_headers(agent)
     with _browser() as http:
-        assert http.post("/api/sending-mode", json=on, headers=h).status_code == 403
-        assert load_config(str(cfg)).channels.email.require_approval
-        assert http.post("/api/sending-mode", json={"mode": "approval"}, headers=h).status_code == 200
-    assert agent.post("/api/sending-mode", json=on).status_code == 403
-    assert client.post("/api/sending-mode", json=on).status_code == 200
+        assert http.post("/api/sending-mode", json=on, headers=h).status_code in (404, 405)
+    assert agent.post("/api/sending-mode", json=on).status_code in (403, 404, 405)
+    assert client.post("/api/sending-mode", json=on).status_code in (404, 405)
 
 
 def test_a_pane_cannot_make_links_for_more_panes(client, agent):  # noqa: F811

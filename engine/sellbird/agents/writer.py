@@ -25,7 +25,6 @@ from sellbird.humanize import humanize, humanizer_enabled
 from sellbird.integrations.mail_provider import NATIVE_PROVIDERS
 from sellbird.models.campaign import Campaign, EmailStep
 from sellbird.state import WRITABLE_EMAIL_STATUSES, StateManager
-from sellbird.sending_mode import sync_sending_mode
 from sellbird.site_facts import site_facts
 from sellbird.untrusted import UNTRUSTED_RULE, fence
 
@@ -443,11 +442,6 @@ class Writer:
         (campaign, prospect, step 1) slot. If a draft fails, the slot stays
         empty and the sender falls back to the campaign template.
         """
-        await sync_sending_mode(self.config, self.state)
-        require_approval = getattr(
-            self.config.channels.email, "require_approval", True
-        )
-        status = "pending_review" if require_approval else "approved"
         now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
         provider = self.config.channels.email.provider
 
@@ -480,9 +474,8 @@ class Writer:
                 subject=draft["subject"],
                 body=draft["body"],
                 send_at=now,
-                status=status,
+                status="pending_review",   # NOWEL RH (phase 4) : attend toujours un accord humain
                 provider=provider,
-                approved_by="" if require_approval else "autopilot",
             )
             if item_id:
                 drafted += 1
@@ -490,7 +483,7 @@ class Writer:
         if drafted:
             logger.info(
                 f"Writer: drafted {drafted} personalized first email(s) "
-                f"({'awaiting approval' if require_approval else 'approved'})."
+                "(awaiting approval)."
             )
 
     def _signal_guide(self, facts: str) -> str:

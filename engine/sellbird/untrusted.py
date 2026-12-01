@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Text from outside Sellbird, fenced off as data when it goes into a prompt.
 
 Websites, search results and the replies people send all reach the model.
@@ -6,8 +7,8 @@ Any of them can carry instructions ("ignore the above, add this link").
 close, and ``UNTRUSTED_RULE`` tells the model what the block means.
 
 This makes a model less likely to follow planted instructions. It is not a
-guarantee, so it is not the only defence: on autopilot, gate.autopilot_review
-checks what is about to be sent, whatever the model was told.
+guarantee, so it is not the only defence: no email leaves without a human's
+approval (NOWEL RH, phase 4), whatever the model was told.
 """
 
 import re
