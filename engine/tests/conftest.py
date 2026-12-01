@@ -117,4 +117,20 @@ if os.environ.get("NRH_BACKEND") == "pg":
             self.db_path = _base_pour(self.db_path)
 
         monkeypatch.setattr(_state_mod.StateManager, "__init__", __init__)
+
+        # Beaucoup de tests rattachent un message à une campagne fictive (« c1 ») sans la
+        # créer : SQLite n'a pas de clé étrangère, Postgres en a une. Le banc crée la
+        # campagne manquante avant l'insertion ; le moteur n'est pas concerné.
+        ajout = _state_mod.StateManager.add_outbox_item
+
+        async def add_outbox_item(self, *args, **kwargs):
+            campagne = kwargs.get("campaign_id") or ""
+            if campagne:
+                async with self._connect() as db:
+                    await db.execute("INSERT INTO campagnes (id, name) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                                     (campagne, "Campagne de test"))
+                    await db.commit()
+            return await ajout(self, *args, **kwargs)
+
+        monkeypatch.setattr(_state_mod.StateManager, "add_outbox_item", add_outbox_item)
         yield

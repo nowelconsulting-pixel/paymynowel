@@ -9,7 +9,7 @@ create table if not exists public.boites_envoi (
   id                 text primary key default gen_random_uuid()::text,
   address            text not null unique,
   display_name       text not null default '',
-  provider           text not null check (provider in ('gmail', 'microsoft', 'smtp')),
+  provider           text not null,          -- google, microsoft ou smtp (vérifié par le moteur : mailboxes.PROVIDERS)
   connection         text not null default '',
   state              text not null default 'active',
   paused_reason      text not null default '',

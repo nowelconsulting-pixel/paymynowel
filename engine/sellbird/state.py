@@ -1098,9 +1098,10 @@ class StateManager:
         lead_id = _new_id()
         async with self._connect() as db:
             cursor = await db.execute(
-                "INSERT OR IGNORE INTO demandes_entrantes (id, prospect_id, source, via, form_name, email, phone, "
+                "INSERT INTO demandes_entrantes (id, prospect_id, source, via, form_name, email, phone, "
                 "name, message, fields_json, status, note, mailbox_id, dedup_key, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?) "
+                "ON CONFLICT DO NOTHING",
                 (lead_id, prospect_id or "", source, via, form_name, _norm(email), phone, name, message,
                  json.dumps(fields or {}), status, note, mailbox_id or "", dedup_key or "",
                  _utcnow().isoformat()))
@@ -2199,7 +2200,8 @@ class StateManager:
                 return 0
             who = " ".join(x for x in (row["first_name"], row["last_name"]) if x) or row["email"]
             await db.execute(
-                "INSERT OR REPLACE INTO reglages_moteur (key, value, updated_at) VALUES (?, ?, ?)",
+                "INSERT INTO reglages_moteur (key, value, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
                 (COMPANY_STOP_KEY + prospect_id, who, _utcnow().isoformat()),
             )
             cursor = await db.execute(
@@ -2244,7 +2246,8 @@ class StateManager:
             raise ValueError("not an address or domain")  # also a domain that normalises to nothing
         async with self._connect() as db:
             cursor = await db.execute(
-                "INSERT OR IGNORE INTO oppositions (id, kind, value, reason, source) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO oppositions (id, kind, value, reason, source) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT DO NOTHING",
                 (uuid.uuid4().hex, kind, key, reason, source[:200]))
             await db.commit()
             return cursor.rowcount > 0
@@ -3122,7 +3125,7 @@ class StateManager:
             return
         async with self._connect() as db:
             await db.execute(
-                "INSERT OR IGNORE INTO reponses_traitees (reply_id) VALUES (?)",
+                "INSERT INTO reponses_traitees (reply_id) VALUES (?) ON CONFLICT DO NOTHING",
                 (reply_id,),
             )
             await db.commit()
@@ -3358,19 +3361,20 @@ class StateManager:
             raise ValueError(f"unknown brain provider: {provider!r}")
         async with self._connect() as db:
             cursor = await db.execute(
-                """INSERT OR IGNORE INTO consommation
+                """INSERT INTO consommation
                    (id, created_at, agent, task, session_id, request_key, model,
                     input_tokens, output_tokens, cache_read_tokens,
                     cache_creation_tokens, cost_usd, duration_ms, num_turns,
                     is_error, source, provider)
-                   VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?,
-                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, NULLIF(?, ''), ?,
+                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT DO NOTHING""",
                 (
                     _new_id(), created_at, agent, task, session_id, request_key,
                     model, int(input_tokens or 0), int(output_tokens or 0),
                     int(cache_read_tokens or 0), int(cache_creation_tokens or 0),
                     float(cost_usd or 0.0), int(duration_ms or 0),
-                    int(num_turns or 0), 1 if is_error else 0, source, provider,
+                    int(num_turns or 0), bool(is_error), source, provider,
                 ),
             )
             await db.commit()
