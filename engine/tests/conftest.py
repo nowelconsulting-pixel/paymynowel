@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Shared test setup.
 
 Brain's Claude path checks the installed CLI's ``--help`` before sending a
@@ -67,3 +68,53 @@ def _no_home_seeding(monkeypatch):
     import sellbird.home
 
     monkeypatch.setattr(sellbird.home, "seed_home", lambda home, source: [])
+
+
+# ── NOWEL RH : suite exécutée sur Postgres (NRH_BACKEND=pg) ──
+# Chaque chemin de base SQLite d'un test est redirigé vers une base Postgres vierge, créée à
+# partir d'un modèle déjà migré (supabase/migrations/), puis supprimée en fin de session.
+# Sans NRH_BACKEND=pg, rien ne change : la suite tourne sur SQLite comme avant.
+if os.environ.get("NRH_BACKEND") == "pg":
+    import psycopg  # noqa: E402
+
+    from sellbird import state as _state_mod  # noqa: E402
+    from sellbird.storage_pg import dsn_for  # noqa: E402
+    from tests import pg_base  # noqa: E402
+
+    _MODELE = "nrh_modele_" + os.urandom(4).hex()
+    _BASES: dict[str, str] = {}
+
+    def _base_pour(chemin: str) -> str:
+        chemin = str(chemin)
+        if chemin.startswith("pg:"):
+            return chemin
+        if chemin not in _BASES:
+            nom = "nrh_t_" + os.urandom(6).hex()
+            with psycopg.connect(dsn_for("postgres"), autocommit=True) as c:
+                c.execute(f'create database "{nom}" template "{_MODELE}"')
+            _BASES[chemin] = nom
+        return "pg:" + _BASES[chemin]
+
+    def pytest_sessionstart(session):
+        with psycopg.connect(dsn_for("postgres"), autocommit=True) as c:
+            c.execute(f'create database "{_MODELE}"')
+        with psycopg.connect(dsn_for(_MODELE), autocommit=True) as c:
+            c.execute(pg_base.COMPAT.read_text(encoding="utf-8"))
+            for m in pg_base.MIGRATIONS:
+                c.execute(m.read_text(encoding="utf-8"))
+
+    def pytest_sessionfinish(session, exitstatus):
+        with psycopg.connect(dsn_for("postgres"), autocommit=True) as c:
+            for nom in list(_BASES.values()) + [_MODELE]:
+                c.execute(f'drop database if exists "{nom}" with (force)')
+
+    @pytest.fixture(autouse=True)
+    def _postgres_pour_chaque_base(monkeypatch):
+        init = _state_mod.StateManager.__init__
+
+        def __init__(self, db_path=None):
+            init(self, db_path)
+            self.db_path = _base_pour(self.db_path)
+
+        monkeypatch.setattr(_state_mod.StateManager, "__init__", __init__)
+        yield

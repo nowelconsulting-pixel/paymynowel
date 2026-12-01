@@ -35,7 +35,7 @@ from dataclasses import dataclass, field, fields
 from datetime import date, datetime, timezone
 from typing import Literal
 
-import aiosqlite
+from sellbird import storage
 
 from sellbird.config import WarmupConfig, cold_daily_cap
 from sellbird.integrations.mail_provider import MailIdentity, MailProvider, identity_from_config
@@ -147,7 +147,7 @@ class MailboxStore(StateManager):
 
     async def _rows(self, query: str, args: tuple = ()) -> list[dict]:
         async with self._connect() as db:
-            db.row_factory = aiosqlite.Row
+            db.row_factory = storage.ligne
             async with db.execute(query, args) as cur:
                 return [dict(r) for r in await cur.fetchall()]
 

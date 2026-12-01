@@ -174,13 +174,11 @@ def _do_not_contact(config) -> list[str]:
 def sqlite_query(db_path):
     """A ``query_db`` for build_register that reads ``db_path`` directly
     (the CLI has no dashboard to borrow one from)."""
-    import aiosqlite
-
     from sellbird import storage
 
     async def query_db(sql: str, params: tuple = ()) -> list[dict]:
         async with storage.connect(str(db_path)) as db:
-            db.row_factory = aiosqlite.Row
+            db.row_factory = storage.ligne
             async with db.execute(sql, params) as cursor:
                 return [dict(r) for r in await cursor.fetchall()]
 

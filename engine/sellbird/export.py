@@ -41,8 +41,6 @@ async def collect_prospects(
     Outreach exports exclude opted-out prospects even with explicit filters.
     ``include_all`` disables every filter for a full dump.
     """
-    import aiosqlite
-
     from sellbird import storage
 
     where = []
@@ -55,7 +53,7 @@ async def collect_prospects(
         wanted = email_statuses if email_statuses is not None else DEFAULT_EMAIL_STATUSES
         if wanted:
             placeholders = ",".join("?" for _ in wanted)
-            where.append(f"email != '' AND email_status IN ({placeholders})")
+            where.append(f"COALESCE(email, '') != '' AND email_status IN ({placeholders})")
             params.extend(wanted)
         if min_score > 0:
             where.append("score >= ?")
@@ -71,7 +69,7 @@ async def collect_prospects(
     sql += " ORDER BY score DESC, created_at DESC"
 
     async with storage.connect(state.db_path) as db:
-        db.row_factory = aiosqlite.Row
+        db.row_factory = storage.ligne
         async with db.execute(sql, params) as cursor:
             rows = [dict(r) for r in await cursor.fetchall()]
 

@@ -948,7 +948,7 @@ async def get_company_profile(company_id: str):
         "SELECT o.signal_code, o.value_text, o.value_num, o.evidence_url, o.observed_at, "
         "COALESCE(s.label, o.signal_code) AS label FROM observations o "
         "LEFT JOIN signal_codes s ON s.code = o.signal_code "
-        "WHERE o.company_id = ? AND o.prospect_id = '' ORDER BY o.observed_at DESC LIMIT 200",
+        "WHERE o.company_id = ? AND COALESCE(o.prospect_id, '') = '' ORDER BY o.observed_at DESC LIMIT 200",
         (company_id,),
     )
     register = {}
@@ -1265,7 +1265,7 @@ async def _brain_status() -> dict:
     """Last recorded brain health transition ({} if none): lets the
     dashboard say "Codex paused: <why>" instead of looking healthy."""
     from sellbird.brain import BRAIN_STATUS_KEY, active_brain_status
-    rows = await query_db("SELECT value FROM settings WHERE key = ?", (BRAIN_STATUS_KEY,))
+    rows = await query_db("SELECT value FROM reglages_moteur WHERE key = ?", (BRAIN_STATUS_KEY,))
     # Only the configured provider's health (a stale Codex pause isn't
     # Claude's).
     return active_brain_status(rows[0]["value"], _active_provider()) if rows else {}
@@ -2786,7 +2786,7 @@ async def _sellbird_committed_ids() -> set[str]:
 
 async def _hand_sent_ids() -> set[str]:
     from sellbird.state import MANUAL_SEND_KEY
-    rows = await query_db("SELECT key FROM settings WHERE key LIKE ?", (MANUAL_SEND_KEY + "%",))
+    rows = await query_db("SELECT key FROM reglages_moteur WHERE key LIKE ?", (MANUAL_SEND_KEY + "%",))
     return {r["key"][len(MANUAL_SEND_KEY):] for r in rows}
 
 
@@ -2963,7 +2963,7 @@ async def get_campaigns():
         row["recipients"] = await query_db(
             f"SELECT id, email, first_name, last_name, company, title, status, email_status, "
             f"source, personalization_notes FROM personnes "
-            f"WHERE id IN ({','.join('?' * len(ids))}) AND email != ''",
+            f"WHERE id IN ({','.join('?' * len(ids))}) AND COALESCE(email, '') != ''",
             tuple(ids),
         ) if ids else []
         row["send_as"] = send_as
@@ -3057,7 +3057,7 @@ async def get_offers_accepted():
         ORDER BY c.updated_at DESC LIMIT 100
     """)
     for row in rows:
-        done = await query_db("SELECT value FROM settings WHERE key = ?",
+        done = await query_db("SELECT value FROM reglages_moteur WHERE key = ?",
                               ("handoff:" + str(row.get("prospect_id") or ""),))
         try:
             row["handoff"] = json.loads(done[0]["value"]) if done else None
@@ -3434,7 +3434,7 @@ async def get_calendar(start: str = "", days: int = 7, tz: int = 0):
             booking_url = _valid_url(load_config(str(_resolve_config_file())).product.offer.booking_url)
         except Exception:
             booking_url = ""
-        paused = await query_db("SELECT value FROM settings WHERE key = 'sending_paused'")
+        paused = await query_db("SELECT value FROM reglages_moteur WHERE key = 'sending_paused'")
         return {"days": [out[day] for day in labels], "meetings": meetings,
                 "booking_url": booking_url,
                 "paused": (paused[0]["value"] if paused else "") or ""}

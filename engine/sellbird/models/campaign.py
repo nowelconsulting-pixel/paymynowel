@@ -1,9 +1,12 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Campaign data model."""
 
 import json
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field
+
+from sellbird.models.base import ModeleNRH
 
 
 def _utcnow() -> datetime:
@@ -18,7 +21,7 @@ class EmailStep(BaseModel):
     delay_days: int = 0  # days after previous step
 
 
-class Campaign(BaseModel):
+class Campaign(ModeleNRH):
     id: str
     name: str = ""
     channel: str = "email"  # email/linkedin

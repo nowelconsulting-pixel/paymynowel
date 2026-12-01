@@ -52,7 +52,7 @@ def test_a_paused_brain_is_on_today_not_hidden(client, monkeypatch):
     import sellbird.dashboard as dash
     asyncio.run(StateManager(str(client.db_path)).init_db())
     monkeypatch.setattr(dash, "_active_provider", lambda: "codex")
-    _sql(client.db_path, "INSERT INTO settings (key, value) VALUES (?, ?)",
+    _sql(client.db_path, "INSERT INTO reglages_moteur (key, value) VALUES (?, ?)",
          (__import__("sellbird.brain", fromlist=["x"]).BRAIN_STATUS_KEY,
           _json.dumps({"provider": "codex", "status": "paused", "reason": "codex login expired"})))
     items = client.get("/api/today").json()["items"]

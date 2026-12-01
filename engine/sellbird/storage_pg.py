@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Backend Postgres (Supabase) du moteur, sous le préfixe ``pg:``.
 
@@ -26,13 +27,13 @@ import datetime as _dt
 import json
 import os
 from decimal import Decimal
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable
 
 import psycopg
 
 from sellbird import storage
 
-SCHEMA_VERSION = 7          # parametres.schema_version attendue (dernière migration Supabase)
+SCHEMA_VERSION = 8          # parametres.schema_version attendue (dernière migration Supabase)
 DEFAULT_DSN = "host=localhost port=54329 user=postgres"
 
 
@@ -76,41 +77,13 @@ def _value(v: Any) -> Any:
     return v
 
 
-class Row(Sequence):
-    """Ligne lisible par position et par nom, comme ``aiosqlite.Row`` (``dict(row)`` compris)."""
-
-    __slots__ = ("_names", "_values")
-
-    def __init__(self, names: Sequence[str], values: Sequence[Any]):
-        self._names = tuple(names)
-        self._values = tuple(_value(v) for v in values)
-
-    def keys(self):
-        return list(self._names)
-
-    def __getitem__(self, key):
-        if isinstance(key, str):
-            try:
-                return self._values[self._names.index(key)]
-            except ValueError:
-                raise IndexError(f"no such column: {key}") from None
-        return self._values[key]
-
-    def __len__(self):
-        return len(self._values)
-
-    def __iter__(self):
-        return iter(self._values)
-
-    def __eq__(self, other):
-        return tuple(self) == tuple(other) if isinstance(other, (Row, tuple)) else NotImplemented
-
-    def __repr__(self):
-        return f"Row({dict(zip(self._names, self._values))!r})"
+def Row(names, values):
+    """Ligne commune aux deux bases (storage.Ligne), valeurs mises en forme comme SQLite."""
+    return storage.Ligne(names, [_value(v) for v in values])
 
 
 class Cursor:
-    def __init__(self, rows: list[Row], rowcount: int, description):
+    def __init__(self, rows: list, rowcount: int, description):
         self._rows, self.rowcount, self.description = rows, rowcount, description
         self.lastrowid = None
 
@@ -182,7 +155,7 @@ class Connection:
                 if isinstance(e, psycopg.errors.IntegrityError):
                     raise storage.IntegrityError(str(e).split("\n")[0]) from e
                 raise
-            rows: list[Row] = []
+            rows: list = []
             if cur.description:
                 names = [d.name for d in cur.description]
                 rows = [Row(names, r) for r in await cur.fetchall()]

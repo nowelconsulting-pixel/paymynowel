@@ -261,10 +261,10 @@ def test_a_hand_sent_prospect_is_marked_for_the_sender(client, env):
     r = client.get("/api/campaigns").json()[0]["recipients"][0]
     assert r["sent_by_hand"] is True and r["can_send_by_hand"] is False
     with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT value FROM settings WHERE key = 'manual_send:p1'").fetchone()[0] == "queued"
+        assert db.execute("SELECT value FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone()[0] == "queued"
     client.post("/api/prospects/p1/sent", json={"sent": False})
     with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT 1 FROM settings WHERE key = 'manual_send:p1'").fetchone() is None
+        assert db.execute("SELECT 1 FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone() is None
 
 
 def test_ticking_someone_sellbird_emailed_changes_nothing(client, env):
@@ -357,10 +357,10 @@ def test_mail_approved_while_marking_is_refused_and_the_marker_removed(client, e
     async def approved_meanwhile():
         _outbox(env, "o1", "p1", "approved")
         with sqlite3.connect(env["db"]) as db:
-            assert db.execute("SELECT 1 FROM settings WHERE key = 'manual_send:p1'").fetchone()
+            assert db.execute("SELECT 1 FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone()
         return await real()
     monkeypatch.setattr(dash, "_sellbird_committed_ids", approved_meanwhile)
     assert client.post("/api/prospects/p1/sent", json={"sent": True}).status_code == 409
     with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT 1 FROM settings WHERE key = 'manual_send:p1'").fetchone() is None
+        assert db.execute("SELECT 1 FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone() is None
     assert _status(env, "personnes", "p1") == "queued"
