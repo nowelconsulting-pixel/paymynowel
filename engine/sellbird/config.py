@@ -521,6 +521,9 @@ class ComplianceConfig(BaseModel):
     # send time, so it holds for an email a human already approved, and for
     # replies as well as cold mail — "never contact" means never.
     do_not_contact: list[str] = []
+    # NOWEL RH (QA12, Florian le 01/12/2026) : en prospection sortante, n'écrire qu'aux comptes
+    # dont la convention collective (IDCC) est vérifiée. Les réponses ne sont pas concernées.
+    idcc_verifiee_obligatoire: bool = True
 
     @field_validator("postal_address", "opt_out_line", mode="before")
     @classmethod

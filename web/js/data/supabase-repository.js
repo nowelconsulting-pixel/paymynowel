@@ -188,6 +188,37 @@ GA.createSupabaseRepository = function (client) {
       if (!rows.length) throw new Error('Action non autorisée ou document introuvable.');
       await client.storage.from(BUCKET).remove([doc.chemin]);
     },
+    /* ---- Validation des messages (NOWEL RH, C.3) ----
+       L'accord est posé par la base (trigger garde_outbox, migration 0016) : qui et quand. */
+    async messagesAValider() {
+      return q(client.from('outbox')
+        .select('id, status, kind, step, to_email, subject, body, error, send_at, created_at, justification, versions, ' +
+                'personne:personnes(first_name, last_name, title, company, company_id)')
+        .in('status', ['pending_review', 'a_corriger']).order('created_at', { ascending: true }).limit(200));
+    },
+    async approuverMessage(id) {
+      return one(await q(client.from('outbox').update({ status: 'approved', error: '' })
+        .eq('id', id).in('status', ['pending_review', 'a_corriger']).select('id, status, approved_by, valide_le')));
+    },
+    async rejeterMessage(id, motif) {
+      if (!String(motif || '').trim()) throw new Error('Un rejet demande un motif.');
+      return one(await q(client.from('outbox').update({ status: 'rejected', motif_rejet: motif.trim() })
+        .eq('id', id).in('status', ['pending_review', 'a_corriger']).select('id, status')));
+    },
+    async corrigerMessage(id, subject, body) {
+      return one(await q(client.from('outbox').update({ subject, body, status: 'pending_review' })
+        .eq('id', id).in('status', ['pending_review', 'a_corriger']).select('id, status, subject, body')));
+    },
+    async alertesOuvertes() {
+      return q(client.from('alertes')
+        .select('id, niveau, motif, created_at, compte_id, personne_id, compte:comptes(name), personne:personnes(first_name, last_name)')
+        .is('resolue_le', null).order('created_at', { ascending: false }).limit(100));
+    },
+    async resoudreAlerte(id, uid) {
+      return one(await q(client.from('alertes').update({ resolue_par: uid, resolue_le: new Date().toISOString() })
+        .eq('id', id).is('resolue_le', null).select('id')));
+    },
+
     // Liens temporaires (1 heure) : le stockage est privé.
     async documentUrls(chemins) {
       if (!chemins.length) return {};

@@ -262,7 +262,9 @@ async def test_drain_respects_kill_switch(state):
 
 
 @pytest.mark.asyncio
-async def test_drain_gate_failure_marks_failed(state):
+async def test_drain_gate_failure_marks_it_to_correct(state):
+    # NOWEL RH (0016) : refusé avant tout envoi, le message est « à corriger » ; « failed » ne
+    # suit qu'un envoi tenté.
     pid = await seed_prospect(state)
     await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com",
@@ -272,7 +274,7 @@ async def test_drain_gate_failure_marks_failed(state):
     provider = FakeProvider()
     sender = make_sender(state, provider)
     await sender._drain_due()
-    failed = await state.get_outbox(status="failed")
+    failed = await state.get_outbox(status="a_corriger")
     assert len(failed) == 1
     assert "gate" in failed[0]["error"]
     assert provider.sent == []
@@ -431,6 +433,7 @@ async def test_bounce_marks_invalid_and_kill_switch(state):
         prospect_id=pid, to_email="jane@acme.com", subject="s",
         body="b", send_at=_now_iso(), status="approved", approved_by="you", campaign_id="c1", step=1,
     )
+    await state.claim_outbox_item(item_id)       # NOWEL RH (0016) : envoyé seulement après « en cours d'envoi »
     await state.update_outbox_item(
         item_id, status="sent", message_id="<m1@x>", sent_at=_now_iso()
     )

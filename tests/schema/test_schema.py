@@ -202,17 +202,91 @@ def test_aucun_message_approuve_ou_envoye_sans_accord(s):
     refuse(s, "update public.outbox set status = 'approved' where id = %s", (oid,))
 
 
-@pytest.mark.parametrize("etiquette", ["autopilot", "earlier"])
-def test_aucun_accord_attribue_au_pilote_automatique_ni_sans_auteur(s, etiquette):
-    """0015 (phase 4) : même le moteur ne peut pas enregistrer un accord qui ne nomme pas un humain."""
+@pytest.mark.parametrize("etiquette", ["you", "autopilot", "earlier", "florian@example.test"])
+def test_le_moteur_n_approuve_jamais(s, etiquette):
+    """0016 : règle positive. Seul un utilisateur authentifié, actif, admin ou user, approuve ;
+    l'auteur et la date sont posés par la base, quoi que le moteur écrive."""
     cid = compte(s)
     pid = personne(s, cid, "dg@exemple.test")
     oid = brouillon(s, pid, "dg@exemple.test")
     s.comme("service_role")
     refuse(s, "update public.outbox set status = 'approved', approved_by = %s, valide_le = now() "
-              "where id = %s", (etiquette, oid), motif="outbox_accord_humain")
-    s.ex("update public.outbox set status = 'approved', approved_by = 'you', valide_le = now() "
-         "where id = %s", (oid,))
+              "where id = %s", (etiquette, oid), motif="Seul un utilisateur authentifié")
+    refuse(s, "insert into public.outbox (prospect_id, to_email, subject, body, status, approved_by, valide_le) "
+              "values (%s, 'dg@exemple.test', 's', 'b', 'approved', %s, now())", (pid, etiquette),
+           motif="Seul un utilisateur authentifié")
+
+
+@pytest.mark.parametrize("role,actif", [("lecture", True), ("user", False)])
+def test_un_utilisateur_lecture_ou_inactif_n_approuve_pas(s, role, actif):
+    uid = creer_utilisateur(s, "invite@example.test", role=role, actif=actif)
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("service_role", uid)
+    refuse(s, "update public.outbox set status = 'approved' where id = %s", (oid,),
+           motif="Seul un utilisateur authentifié")
+
+
+def test_l_accord_est_pose_par_la_base_et_les_transitions_sont_controlees(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'sending' where id = %s", (oid,), motif="depuis « approuvé »")
+    refuse(s, "insert into public.outbox (prospect_id, to_email, subject, body, status, approved_by, valide_le, sent_at) "
+              "values (%s, 'dg@exemple.test', 's', 'b', 'sent', 'x', now(), now())", (pid,), motif="créé au statut")
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved', approved_by = 'quelqu''un d''autre' where id = %s", (oid,))
+    s.comme("service_role")
+    assert s.un("select approved_by from public.outbox where id = %s", (oid,)) == uid
+    refuse(s, "update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,),
+           motif="depuis « en cours d")
+    s.ex("update public.outbox set approved_by = 'moteur' where id = %s", (oid,))     # ne se réécrit pas
+    assert s.un("select approved_by from public.outbox where id = %s", (oid,)) == uid
+    # Le moteur réécrit un message approuvé : il retourne à la validation, accord effacé.
+    s.ex("update public.outbox set body = 'Bonjour, autre version' where id = %s", (oid,))
+    assert s.un("select status || '|' || approved_by || '|' || coalesce(valide_le::text, '') "
+                "from public.outbox where id = %s", (oid,)) == "pending_review||"
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))
+    s.comme("service_role")
+    s.ex("update public.outbox set status = 'sending' where id = %s", (oid,))
+    refuse(s, "update public.outbox set body = 'encore' where id = %s", (oid,), motif="ne change plus de contenu")
+    s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))        # remise en file
+    assert s.un("select approved_by from public.outbox where id = %s", (oid,)) == uid
+    s.ex("update public.outbox set status = 'sending' where id = %s", (oid,))
+    s.ex("update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,))
+    refuse(s, "update public.outbox set status = 'failed' where id = %s", (oid,), motif="depuis « en cours d")
+
+
+def test_seule_une_personne_active_un_playbook(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("service_role")
+    s.ex("insert into public.playbooks (idcc, version, propose_par, valide_par, valide_le) "
+         "values ('1486', 1, 'agent', %s, now())", (uid,))           # proposé : inactif, sans validation
+    assert s.un("select coalesce(valide_par::text, '') || '|' || coalesce(valide_le::text, '') "
+                "from public.playbooks where version = 1") == "|"
+    refuse(s, "update public.playbooks set actif = true where version = 1", motif="Seul un utilisateur authentifié")
+    s.comme("service_role", uid)
+    s.ex("update public.playbooks set actif = true where version = 1")
+    assert s.un("select valide_par::text from public.playbooks where version = 1") == uid
+
+
+def test_le_journal_ne_se_vide_pas(s):
+    for role in ("service_role", "authenticated", "postgres"):
+        s.comme(role)
+        refuse(s, "truncate public.evenements")
+
+
+def test_les_fonctions_de_compatibilite_sont_reservees_au_moteur(s):
+    s.comme("service_role")
+    assert s.un("select public.instr('a@b', '@')") == 2
+    for role in ("authenticated", "anon"):
+        s.comme(role)
+        refuse(s, "select public.instr('a@b', '@')", motif="permission")
+        refuse(s, "select public.json_valid('{}')", motif="permission")
 
 
 def test_le_navigateur_n_envoie_pas_et_ne_retouche_pas_un_message_envoye(s):
@@ -224,6 +298,7 @@ def test_le_navigateur_n_envoie_pas_et_ne_retouche_pas_un_message_envoye(s):
     refuse(s, "update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,), motif="moteur")
     s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))
     s.comme("service_role")
+    s.ex("update public.outbox set status = 'sending' where id = %s", (oid,))
     s.ex("update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,))
     s.comme("authenticated", uid)
     refuse(s, "update public.outbox set body = 'autre' where id = %s", (oid,), motif="ne se modifie plus")
@@ -287,10 +362,12 @@ def test_opportunites_etape_apres_transmission_et_motif_sans_suite(s):
 
 
 def test_une_seule_version_active_de_playbook_par_idcc_et_role(s):
-    s.comme("service_role")
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("service_role", uid)
     s.ex("insert into public.playbooks (idcc, version, actif, valide_le) values ('1486', 1, true, now())")
     refuse(s, "insert into public.playbooks (idcc, version, actif, valide_le) values ('1486', 2, true, now())")
-    refuse(s, "insert into public.playbooks (idcc, version, actif) values ('3043', 1, true)")
+    # 0016 : la date de validation est posée par la base, à l'activation.
+    assert s.un("select valide_le is not null from public.playbooks where idcc = '1486' and actif")
 
 
 def test_une_seule_tache_active_par_cle(s):
@@ -334,3 +411,64 @@ def test_le_controle_d_integrite_est_au_vert_puis_detecte_un_probleme(s):
     sid = s.un("insert into public.signaux (compte_id, code, niveau) values (%s, 'FORMULAIRE', 'immediat') returning id", (cid,))
     s.ex("delete from public.alertes where signal_id = %s", (sid,))
     assert _integrite(s)["signal immédiat sans alerte"] == 1
+
+
+def test_l_integrite_detecte_un_accord_sans_profil(s):
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    s.comme("postgres")
+    s.ex("alter table public.outbox disable trigger outbox_garde")
+    s.ex("insert into public.outbox (prospect_id, to_email, subject, body, status, approved_by, valide_le) "
+         "values (%s, 'dg@exemple.test', 's', 'b', 'approved', 'you', now())", (pid,))
+    assert _integrite(s)["accord qui ne correspond à aucun profil"] == 1
+
+
+def _message_en_cours_d_envoi(s, uid, body="Bonjour, voici notre proposition."):
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("postgres")
+    s.ex("update public.outbox set body = %s where id = %s", (body, oid))
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))
+    s.comme("service_role")
+    s.ex("update public.outbox set status = 'sending' where id = %s", (oid,))
+    return oid
+
+
+PIED = "NOWEL RH, 1 rue Exemple, 75000 Paris\nPour ne plus recevoir nos messages, répondez « stop »."
+
+
+def test_a_l_envoi_seul_le_pied_configure_s_ajoute(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("service_role")
+    refuse(s, "insert into public.parametres (cle, valeur) values ('pied_de_message', to_jsonb(%s::text))",
+           (PIED,), motif="administrateur")
+    s.comme("authenticated", uid)
+    s.ex("insert into public.parametres (cle, valeur) values ('pied_de_message', to_jsonb(%s::text)) "
+         "on conflict (cle) do update set valeur = excluded.valeur", (PIED,))
+    oid = _message_en_cours_d_envoi(s, uid)
+    s.comme("service_role")
+    for autre in ("\n\n" + PIED + "\nPS : cliquez ici http://exemple.test", "\n\nCliquez ici http://exemple.test",
+                  "\n\n" + PIED.replace("stop", "non"), " " + PIED):
+        refuse(s, "update public.outbox set status = 'sent', sent_at = now(), body = body || %s where id = %s",
+               (autre, oid), motif="seul le pied de message configuré")
+    s.ex("update public.outbox set status = 'sent', sent_at = now(), body = body || %s where id = %s",
+         ("\n\n" + PIED, oid))
+
+
+def test_sans_pied_configure_rien_ne_s_ajoute_et_la_prise_en_main_ne_change_rien(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    oid = _message_en_cours_d_envoi(s, uid)
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'sent', sent_at = now(), body = body || %s where id = %s",
+           ("\n\n" + PIED, oid), motif="seul le pied de message configuré")
+    s.ex("update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,))
+    cid = compte(s)
+    pid = personne(s, cid, "raf@exemple.test")
+    autre = brouillon(s, pid, "raf@exemple.test")
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved' where id = %s", (autre,))
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'sending', body = 'autre texte' where id = %s", (autre,),
+           motif="prise en main")

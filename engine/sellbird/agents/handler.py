@@ -810,6 +810,10 @@ class Handler:
         if not prospect:
             logger.warning(f"Handler: No prospect found for {lead_email}")
             return
+        # NOWEL RH (phase 7 resserrée) : toute réponse d'un contact crée une alerte immédiate.
+        await self.state.creer_alerte(
+            "immediat", f"Réponse de {prospect.first_name} {prospect.last_name} ({prospect.company or lead_email})".strip(),
+            compte_id=getattr(prospect, "company_id", "") or "", personne_id=prospect.id)
 
         # Their words, without what we sent them. The keyword checks below
         # read every line they wrote, even under or between quoted lines;

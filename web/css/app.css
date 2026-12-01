@@ -1283,3 +1283,18 @@ path.ex-sig-new{animation:sig-in .8s ease}
   #toasts{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 .filt-t{display:none}
+
+/* NOWEL RH — écran de validation minimal (C.3) */
+.val-grid { display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; gap: 16px; }
+.val-file { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow: auto; }
+.val-file li { padding: 8px 10px; border-radius: 6px; cursor: pointer; display: flex; flex-direction: column; }
+.val-file li.on { background: #eef3fb; }
+.val-msg label { display: block; margin: 8px 0; }
+.val-msg input, .val-msg textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.val-msg .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.warn { background: #fff4e5; border-left: 3px solid #f7801e; padding: 6px 8px; margin: 6px 0; }
+.alertes ul { list-style: none; padding: 0; }
+.alertes li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+.alertes li small { flex: 1; }
+.alertes li.niv-immediat b { color: #c0392b; }
+@media (max-width: 760px) { .val-grid { grid-template-columns: 1fr; } }

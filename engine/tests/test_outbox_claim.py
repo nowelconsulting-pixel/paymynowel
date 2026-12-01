@@ -191,6 +191,10 @@ async def test_the_send_uses_the_text_as_it_is_when_claimed(state, monkeypatch):
     async def edited_before_its_turn(item_id):
         await state.update_outbox_item(
             item_id, subject="edited subject", body="Edited, plain note. Question?")
+        # NOWEL RH (0016) : sur Postgres, un message approuvé réécrit revient à la validation ;
+        # la personne l'approuve de nouveau, comme dans le cockpit.
+        if (await state.get_outbox_item(item_id))["status"] == "pending_review":
+            await state.approve_outbox(item_id)
         return await real_claim(item_id)
     monkeypatch.setattr(state, "claim_outbox_item", edited_before_its_turn)
 
@@ -238,6 +242,7 @@ async def test_reject_never_touches_mail_already_sending_or_sent(state):
     sending = await _approved(state, pid)
     await state.claim_outbox_item(sending)
     sent = await _approved(state, pid, step=3)
+    await state.claim_outbox_item(sent)          # NOWEL RH (0016) : envoyé seulement après « en cours d'envoi »
     await state.update_outbox_item(sent, status="sent")
     pending = await state.add_outbox_item(
         prospect_id=pid, to_email="jane@acme.com", subject="s", body="b",

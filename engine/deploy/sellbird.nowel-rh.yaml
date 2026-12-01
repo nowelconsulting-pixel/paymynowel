@@ -1,0 +1,54 @@
+# NOWEL RH — configuration du moteur pour la mise en service pilote (circuit étroit).
+# Aucun secret ici : les mots de passe et clés sont des secrets GitHub (docs/phases/mise-en-service.md).
+# Copiée en sellbird.local.yaml par le workflow « cycle-moteur ». Les valeurs « À RENSEIGNER »
+# sont à remplacer par Florian avant la mise en service.
+persona:
+  name: "À RENSEIGNER (prénom nom)"
+  company: "NOWEL RH"
+  role: "À RENSEIGNER (fonction)"
+  email: "À RENSEIGNER (adresse de la boîte d'envoi)"
+  linkedin: ""
+  tone: "professionnel, direct, vouvoiement"
+
+product:
+  name: "Externalisation de la paie"
+  description: "NOWEL RH prend en charge la paie des entreprises de 10 à 49 salariés de la convention Syntec (IDCC 1486)."
+  pricing: "Sur devis, après un diagnostic paie de 30 minutes"
+  key_benefits:
+    - "Bulletins justes et à l'heure, conformes à la convention Syntec"
+    - "Continuité de la paie pendant un recrutement ou une absence"
+  objection_responses: {}
+  offer:
+    entry: "Un diagnostic paie de 30 minutes, sans engagement"
+
+icp:
+  industries: ["Bureaux d'études techniques, ingénierie, conseil (IDCC 1486)"]
+  company_size: "10-49"
+  titles: ["Président", "Gérant", "Directeur administratif et financier"]
+  geography: ["France"]
+
+channels:
+  email:
+    enabled: true
+    provider: "smtp"            # boîte d'envoi : SMTP_* et IMAP_* (secrets GitHub)
+    max_daily_sends: 20
+    follow_ups: true
+
+usage:
+  heartbeat_interval_minutes: 60
+  quiet_hours:
+    start: "19:00"
+    end: "08:00"
+    timezone: "Europe/Paris"
+
+compliance:
+  # Adresse et mention d'information : le texte ajouté sous chaque message de prospection.
+  # Il doit être IDENTIQUE au pied de message enregistré dans Supabase (parametres.pied_de_message,
+  # migration 0017), sinon rien ne part.
+  postal_address: "À RENSEIGNER (raison sociale, adresse postale)"
+  # Proposition provisoire ; texte RGPD définitif fourni par Florian avant la mise en service (QA13).
+  opt_out_line: "Vos coordonnées professionnelles proviennent de sources publiques. Si vous ne souhaitez plus recevoir nos messages, répondez simplement « stop »."
+  idcc_verifiee_obligatoire: true
+
+inbound:
+  form_senders: []              # À RENSEIGNER : adresse d'expédition des formulaires du site NOWEL RH

@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Phase 4 — contrôle humain renforcé (PROMPT_MAITRE § 11).
 
@@ -18,7 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 from sellbird.gate import (
-    ACCOUNT_EXCLUDED, IDCC_NOT_CONFIRMED, NO_HUMAN_APPROVAL, NO_INFORMATION_NOTICE,
+    NOT_A_HUMAN, ACCOUNT_EXCLUDED, IDCC_NOT_CONFIRMED, NO_HUMAN_APPROVAL, NO_INFORMATION_NOTICE,
     human_control_problems,
 )
 from sellbird.integrations.mail_provider import InboundMessage
@@ -150,8 +151,8 @@ async def test_an_email_without_a_named_human_is_never_sent(state, who):
     try:
         await _write_raw(state, "o-raw", who, _now_iso())
     except Exception as e:      # Postgres : contrainte outbox_accord_humain (ou 0003 pour « »)
-        assert _pg(state) and ("outbox_accord_humain" in str(e) or "outbox_check" in str(e)
-                               or who == "")
+        assert _pg(state) and ("Seul un utilisateur authentifié" in str(e)
+                               or "outbox_accord_humain" in str(e) or "outbox_check" in str(e))
         return
     provider = FakeProvider()
     await make_sender(state, provider)._drain_due()
@@ -181,7 +182,8 @@ async def test_a_human_approval_is_sent(state):
     await make_sender(state, provider)._drain_due()
     assert [m["to"] for m in provider.sent] == ["jane@acme.com"]
     row = await state.get_outbox_item(item)
-    assert row["status"] == "sent" and row["approved_by"] == "you" and row["valide_le"]
+    # « you » sur SQLite (opérateur local) ; l'uuid de l'utilisateur authentifié sur Postgres (0016).
+    assert row["status"] == "sent" and row["approved_by"] not in NOT_A_HUMAN and row["valide_le"]
     assert await _blocked_log(state) == []
 
 
@@ -332,3 +334,77 @@ def test_no_autopilot_is_left_in_the_code_or_the_interface():
 # Fixtures du tableau de bord (client, agent), pour le chemin « API ».
 from tests.test_dashboard_signals import client  # noqa: E402,F401
 from tests.test_suite_screens import agent  # noqa: E402,F401
+
+
+# ── QA12 : prospection réservée aux comptes à IDCC vérifiée ─────────────────
+
+@pytest.mark.idcc_verifiee
+@pytest.mark.asyncio
+async def test_prospecting_without_a_verified_idcc_waits(state):
+    from sellbird.gate import IDCC_REQUIRED
+    sans_compte = await seed_prospect(state, email="a@nocompany.example")
+    item = await _approved(state, sans_compte, to_email="a@nocompany.example")
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert provider.sent == []
+    row = await state.get_outbox_item(item)
+    assert row["status"] == "pending_review" and IDCC_REQUIRED in row["error"]
+    assert [e["outbox_id"] for e in await _blocked_log(state)] == [item]
+
+
+@pytest.mark.idcc_verifiee
+@pytest.mark.asyncio
+async def test_prospecting_a_verified_idcc_account_goes(state):
+    pid = await _prospect_at(state, idcc=["1486"], certitude="verifie")
+    await _approved(state, pid)
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert [m["to"] for m in provider.sent] == ["jane@acme.com"]
+
+
+@pytest.mark.idcc_verifiee
+@pytest.mark.asyncio
+async def test_a_reply_is_not_held_by_the_idcc_rule(state):
+    pid = await seed_prospect(state, status="replied")
+    await state.add_outbox_item(prospect_id=pid, to_email="jane@acme.com", subject="Re: hi",
+                                body="Thanks, Thursday works.", send_at=_now_iso(), status="approved",
+                                approved_by="you", kind="reply")
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert [m["to"] for m in provider.sent] == ["jane@acme.com"]
+
+
+# ── 0017 : à l'envoi, seul le pied de message enregistré s'ajoute ───────────
+
+@pytest.mark.pied_libre
+@pytest.mark.asyncio
+async def test_a_footer_other_than_the_registered_one_is_never_sent(state):
+    """Florian a enregistré un pied de message ; la configuration du moteur en ajoute un autre :
+    rien ne part, le message est « à corriger » et le refus est journalisé (Postgres)."""
+    if not _pg(state):
+        pytest.skip("règle de la base Postgres (0017)")
+    from sellbird.gate import FOOTER_MISMATCH
+    await base_directe.enregistrer_pied(state.db_path, "NOWEL RH, 1 rue Exemple\nRépondez « stop » pour ne plus rien recevoir.")
+    pid = await seed_prospect(state)
+    item = await _approved(state, pid)
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert provider.sent == []
+    row = await state.get_outbox_item(item)
+    assert row["status"] == "a_corriger" and FOOTER_MISMATCH in row["error"]
+    assert [e["outbox_id"] for e in await _blocked_log(state)] == [item]
+
+
+@pytest.mark.asyncio
+async def test_the_database_guards_are_active_for_the_engine(state):
+    """Les tests de ce fichier passent par les gardes de la base : la connexion du moteur est en
+    mode normal (« origin ») et les triggers de garde sont actifs (Postgres)."""
+    if not _pg(state):
+        pytest.skip("gardes de la base Postgres")
+    async with state._connect() as db:
+        async with db.execute("SELECT current_setting('session_replication_role')") as cur:
+            assert (await cur.fetchone())[0] == "origin"
+        async with db.execute("SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.outbox'::regclass "
+                              "AND tgname IN ('outbox_garde', 'outbox_garde_contenu')") as cur:
+            assert sorted((r[0], r[1]) for r in await cur.fetchall()) == [
+                ("outbox_garde", "O"), ("outbox_garde_contenu", "O")]

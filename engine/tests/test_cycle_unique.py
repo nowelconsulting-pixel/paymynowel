@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Mode « cycle unique », verrou « un seul moteur » et boucle complète en simulation.
 
@@ -81,3 +82,10 @@ async def test_un_seul_moteur_a_la_fois_sur_postgres(monkeypatch, tmp_path):
     second = verrou_moteur(moteur.state.db_path)
     assert second
     second.close()
+
+
+def test_la_base_de_production_vient_de_l_environnement(monkeypatch):
+    """NOWEL RH (C.4) : NRH_BASE désigne la base (« pg:postgres » pour Supabase)."""
+    from sellbird.state import StateManager
+    monkeypatch.setenv("NRH_BASE", "pg:postgres")
+    assert StateManager().db_path == "pg:postgres"

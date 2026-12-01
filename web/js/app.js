@@ -1,6 +1,6 @@
 /* Démarrage du cockpit NOWEL RH.
-   Phase 1 : coquille minimale issue du socle GRAFFAGNINO (connexion, utilisateur, déconnexion).
-   Les écrans (Maintenant, Compte, Validation, Transmission, Agents, Playbook, Administration,
+   Circuit étroit (C.3) : connexion Supabase, écran de validation des messages et alertes.
+   Les autres écrans (Maintenant, Compte, Transmission, Agents, Playbook, Administration,
    file LinkedIn) arrivent en phase 8 (PROMPT_MAITRE § 8, docs/nowel-rh/E-ux-cockpit.md). */
 window.GA = window.GA || {};
 
@@ -11,7 +11,7 @@ GA.app = (function () {
     $('#app').hidden = true; $('#login').hidden = false;
     $('#login').innerHTML = `<div class="login-card"><div class="brand big"><span class="logo">N</span><div><b>NOWEL RH</b><small>Cockpit commercial</small></div></div>
       <p>Le projet Supabase de NOWEL RH n'est pas encore renseigné dans <code>js/config.js</code>.
-      Il sera créé en phase 2, après validation du schéma.</p></div>`;
+      Voir docs/phases/mise-en-service.md.</p></div>`;
   }
 
   function renderUser() {
@@ -23,6 +23,7 @@ GA.app = (function () {
   async function enter() {
     $('#login').hidden = true; $('#app').hidden = false;
     renderUser();
+    await GA.validation.demarrer();
   }
 
   function logout() {

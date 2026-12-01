@@ -60,7 +60,8 @@ create trigger profiles_last_admin before update on public.profiles
   for each row execute function public.guard_last_admin();
 
 -- Paramètres (clé / valeur JSON) : schema_version, seuils, plafonds, budget, réglages des agents.
--- Reçoit aussi les réglages non secrets du moteur (ex-table settings de Sellbird).
+-- Réglages métier seulement : les états techniques du moteur (ex-table settings de Sellbird)
+-- sont dans reglages_moteur (migration 0008, décision QA8).
 create table if not exists public.parametres (
   cle         text primary key,
   valeur      jsonb not null,

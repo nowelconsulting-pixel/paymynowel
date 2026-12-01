@@ -11,6 +11,7 @@ upgrade cleanly in place.
 """
 
 import json
+import os
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -728,6 +729,23 @@ MIGRATIONS: list[str] = [
     ALTER TABLE comptes ADD COLUMN idcc TEXT DEFAULT '[]';
     ALTER TABLE comptes ADD COLUMN idcc_certitude TEXT DEFAULT 'hypothese';
     """,
+    # ── v29 (NOWEL RH, phase 5) : identité SIRENE d'un compte, certitude et extrait d'un fait,
+    # comme dans Postgres (supabase/migrations/0002). ──
+    """
+    ALTER TABLE comptes ADD COLUMN siren TEXT;
+    ALTER TABLE comptes ADD COLUMN siret_siege TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS comptes_siren_uq ON comptes(siren) WHERE siren IS NOT NULL;
+    ALTER TABLE observations ADD COLUMN certitude TEXT DEFAULT 'probable';
+    ALTER TABLE observations ADD COLUMN extrait TEXT DEFAULT '';
+    """,
+    # ── v30 (NOWEL RH, phase 7 resserrée) : alertes, comme dans Postgres (0004) ──
+    """
+    CREATE TABLE IF NOT EXISTS alertes (
+      id TEXT PRIMARY KEY, niveau TEXT NOT NULL, motif TEXT NOT NULL, compte_id TEXT,
+      personne_id TEXT, signal_id TEXT, echeance TIMESTAMP, resolue_par TEXT, resolue_le TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS alertes_ouvertes_idx ON alertes(niveau, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -767,6 +785,10 @@ _CONVERSATION_COLUMNS = frozenset({
 
 class StateManager:
     def __init__(self, db_path: str | None = None):
+        if not db_path and os.environ.get("NRH_BASE"):
+            # NOWEL RH : base de production désignée par l'environnement (« pg:postgres » pour
+            # Supabase, adresse du serveur dans NRH_PG_DSN). Voir docs/phases/mise-en-service.md.
+            db_path = os.environ["NRH_BASE"]
         if not db_path:
             # A bare StateManager() inside a home uses that home's database,
             # never the process default (a server's other workspaces).
@@ -1123,7 +1145,13 @@ class StateManager:
                  json.dumps(fields or {}), status, note, mailbox_id or "", dedup_key or "",
                  _utcnow().isoformat()))
             await db.commit()
-            return lead_id if cursor.rowcount == 1 else None
+            nouveau = cursor.rowcount == 1
+        if nouveau:
+            # NOWEL RH (phase 7 resserrée) : toute demande entrante crée une alerte immédiate.
+            qui = (name or email or phone or "inconnu").strip()
+            await self.creer_alerte("immediat", f"Demande entrante ({form_name or source}) : {qui}",
+                                    personne_id=prospect_id)
+        return lead_id if nouveau else None
 
     @staticmethod
     def _lead_from_row(row) -> dict:
@@ -3259,6 +3287,110 @@ class StateManager:
             await db.commit()
 
     # ── Actions Log ──
+
+    async def enregistrer_entreprise_fr(self, *, siren: str, nom: str, idcc: list[str],
+                                        idcc_certitude: str, siret_siege: str = "",
+                                        industry: str = "", company_size: str = "",
+                                        location: str = "", source_url: str = "") -> str:
+        """NOWEL RH (phase 5) : crée ou met à jour un compte par son SIREN ; rend son id."""
+        idcc_val = list(idcc) if storage.manages_schema(self.db_path) else json.dumps(list(idcc))
+        async with self._connect() as db:
+            async with db.execute("SELECT id FROM comptes WHERE siren = ?", (siren,)) as cur:
+                row = await cur.fetchone()
+            if row:
+                cid = row[0]
+                await db.execute(
+                    "UPDATE comptes SET name = ?, siret_siege = NULLIF(?, ''), industry = ?, company_size = ?, "
+                    "location = ?, idcc = ?, idcc_certitude = ?, source_url = ?, updated_at = ? WHERE id = ?",
+                    (nom, siret_siege, industry, company_size, location, idcc_val, idcc_certitude,
+                     source_url, _utcnow().isoformat(), cid))
+            else:
+                cid = _new_id()
+                await db.execute(
+                    "INSERT INTO comptes (id, name, siren, siret_siege, industry, company_size, location, "
+                    "idcc, idcc_certitude, source, source_url) "
+                    "VALUES (?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, 'sirene', ?)",
+                    (cid, nom, siren, siret_siege, industry, company_size, location, idcc_val,
+                     idcc_certitude, source_url))
+            await db.commit()
+        return cid
+
+    async def noter_fait(self, signal_code: str, *, company_id: str = "", prospect_id: str = "",
+                         collector: str, evidence_url: str, certitude: str,
+                         value_text: str = "", value_num: float | None = None, extrait: str = "") -> str:
+        """NOWEL RH (phase 5) : un fait sourcé (lien de vérification) avec sa certitude."""
+        if certitude not in ("verifie", "probable", "hypothese"):
+            raise ValueError(f"certitude inconnue : {certitude!r}")
+        if not evidence_url:
+            raise ValueError("un fait sans source n'est pas enregistré")
+        obs_id = _new_id()
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO observations (id, company_id, prospect_id, signal_code, collector, value_num, "
+                "value_text, confidence, evidence_url, certitude, extrait) "
+                "VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?)",
+                (obs_id, company_id, prospect_id, signal_code, collector, value_num, value_text,
+                 {"verifie": 1.0, "probable": 0.7, "hypothese": 0.4}[certitude], evidence_url,
+                 certitude, extrait))
+            await db.commit()
+        return obs_id
+
+    async def creer_alerte(self, niveau: str, motif: str, *, compte_id: str = "",
+                           personne_id: str = "") -> str:
+        """NOWEL RH : une alerte pour Florian (immediat, aujourdhui, semaine, information)."""
+        if niveau not in ("immediat", "aujourdhui", "semaine", "information"):
+            raise ValueError(f"niveau d'alerte inconnu : {niveau!r}")
+        alerte_id = _new_id()
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO alertes (id, niveau, motif, compte_id, personne_id, echeance) "
+                "VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?)",
+                (alerte_id, niveau, motif[:500], compte_id, personne_id,
+                 _utcnow().isoformat() if niveau == "immediat" else None))
+            await db.commit()
+        return alerte_id
+
+    async def alertes_ouvertes(self, limit: int = 100) -> list[dict]:
+        async with self._connect() as db:
+            db.row_factory = storage.ligne
+            async with db.execute(
+                "SELECT id, niveau, motif, compte_id, personne_id, created_at FROM alertes "
+                "WHERE resolue_le IS NULL ORDER BY created_at DESC LIMIT ?", (int(limit),)) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+
+    async def prospects_recrutement_paie(self) -> list[str]:
+        """NOWEL RH : contacts à adresse vérifiée, encore jamais contactés, des comptes à IDCC
+        1486 vérifiée qui recrutent en paie (fait OFFRE_EMPLOI_PAIE) et sans procédure collective."""
+        async with self._connect() as db:
+            async with db.execute(
+                "SELECT p.id FROM personnes p JOIN comptes c ON c.id = p.company_id "
+                "WHERE c.idcc_certitude = 'verifie' AND CAST(c.idcc AS TEXT) LIKE '%1486%' "
+                "AND p.email_status = 'verified' AND p.status = 'new' "
+                "AND EXISTS (SELECT 1 FROM observations o WHERE o.company_id = c.id "
+                "            AND o.signal_code = 'OFFRE_EMPLOI_PAIE') "
+                "AND NOT EXISTS (SELECT 1 FROM observations o WHERE o.company_id = c.id "
+                "                AND o.signal_code = 'PROCEDURE_COLLECTIVE') "
+                "ORDER BY p.created_at") as cur:
+                return [r[0] for r in await cur.fetchall()]
+
+    async def pied_de_message(self) -> str | None:
+        """NOWEL RH (0017) : le pied de message enregistré par un administrateur (Postgres),
+        seul ajout permis au texte approuvé à l'envoi ; « » s'il n'y en a pas. None sur SQLite
+        (pas de règle en base : usage local)."""
+        if not storage.manages_schema(self.db_path):
+            return None
+        async with self._connect() as db:
+            async with db.execute("SELECT valeur FROM parametres WHERE cle = 'pied_de_message'") as cur:
+                row = await cur.fetchone()
+        if row is None:
+            return ""
+        valeur = row[0]
+        if isinstance(valeur, str):
+            try:
+                valeur = json.loads(valeur)
+            except json.JSONDecodeError:
+                pass
+        return valeur if isinstance(valeur, str) else ""
 
     async def compte_pour_envoi(self, company_id: str) -> dict | None:
         """NOWEL RH (phase 4) : ce que la garde avant envoi lit d'un compte (exclusion,
