@@ -31,7 +31,7 @@ Phase 7 :
 2-5. FAIT : lecteur de réponses, playbook 1486, dossier de transmission, consignes et guides en français ; tests `tests/test_phase7.py`.
 6. FAIT : suites (SQLite 2 848 / 0, Postgres 2 761 / 0), `docs/phases/phase-7.md`, PR.
 
-Phase 8 réduite (branche `phase-8` ← `phase-7`) : À FAIRE écran « Maintenant », fiche compte (grille éditable), écran Budget ; tests navigateur simulés.
+Phase 8 réduite (branche `phase-8` ← `phase-7`) : FAIT écrans Maintenant, Comptes/fiche, Budget (`web/js/ui/maintenant.js`, `fiche.js`, `budget.js`), test `tests/web/test_cockpit_pilote.js`. FAIT : compte rendu `docs/phases/phase-8.md`, liste de parité, RESUME, PR. LISTE TERMINÉE : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, mesures de phase 7 avec le vrai modèle).
 
 ## Comment travailler
 

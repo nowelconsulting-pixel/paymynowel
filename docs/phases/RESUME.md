@@ -1,6 +1,6 @@
 # Résumé du travail autonome
 
-Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jour : 01/12/2026, passe de nuit : PR unique vers main et fin de la phase 6 (version pilote).
+Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jour : 01/12/2026, passe de nuit (suite) : phases 7 et 8 réduite, liste de parité du tableau de bord.
 
 ## Phases
 
@@ -12,6 +12,8 @@ Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jo
 | 4 — Contrôle humain renforcé | ✅ Terminée | `phase-4` | https://github.com/nowelconsulting-pixel/paymynowel/pull/4 |
 | 5 — Circuit étroit (A, C.1 à C.4) | ✅ Fait ; échantillon réel et mise en service en attente de Florian | `phase-5` | https://github.com/nowelconsulting-pixel/paymynowel/pull/5 |
 | 6 — Modèle relationnel et parcours (pilote, sans écran) | ✅ Terminée ; QA16, QA17 | `phase-6` | https://github.com/nowelconsulting-pixel/paymynowel/pull/7 |
+| 7 — Rédaction, réponses, alertes, playbooks (simulé) | ✅ Terminée ; 2 critères à mesurer avec le vrai modèle | `phase-7` | https://github.com/nowelconsulting-pixel/paymynowel/pull/8 |
+| 8 réduite — Maintenant, fiche compte, Budget | ✅ Terminée ; liste de parité faite | `phase-8` | https://github.com/nowelconsulting-pixel/paymynowel/pull/9 |
 
 ## Tests (avant / après)
 
@@ -24,6 +26,9 @@ Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jo
 | 4 | Moteur SQLite : 2 876 / 481 / 0 ; Postgres : 2 787 / 0 échec | SQLite : **2 817 réussis, 0 échec** (85 cas du pilote retirés, 30 ajoutés) ; Postgres : **2 728 réussis, 0 échec** (81 attendus, QA7) ; schéma : 51 |
 
 | 6 | SQLite 2 834 / 0 ; Postgres 2 747 / 0 | SQLite **2 841 / 0 échec** ; Postgres **2 754 / 0 échec** (81 attendus) ; schéma 62 ; cockpit OK |
+
+| 7 | SQLite 2 841 / 0 ; Postgres 2 754 / 0 | SQLite **2 848 / 0** ; Postgres **2 761 / 0** (81 attendus) |
+| 8 réduite | cockpit : 2 tests | cockpit : **3 tests OK** (chargement, validation, pilote) ; moteur inchangé |
 
 ## Critères d'acceptation
 
@@ -72,3 +77,17 @@ Détail : [questions-en-attente.md](questions-en-attente.md).
 ## Incident signalé
 
 Un commit de la phase 3 (`79d9b5b`) annonçait « Schéma : 35 réussis » alors qu'un test du schéma échouait (rejeu des migrations). Corrigé dans le commit suivant (`1e2065e`), dont le message le dit explicitement.
+
+## Passe de nuit (suite) du 01/12/2026
+
+- **Phase 7** (en code, tests simulés) :
+  - QA16 appliqué ;
+  - lecteur de réponses : grille de qualification et signaux, avec extraits vérifiés ; alerte immédiate ;
+  - playbook IDCC 1486 versionné, amorcé depuis `engine/deploy/playbook-1486.md`, activé par une personne ;
+  - dossier de transmission la veille ;
+  - consignes et guides en français (`brain.langue: fr`).
+
+  À mesurer avec le vrai modèle, à la mise en service : 30 brouillons relus, 20 réponses de référence.
+- **Phase 8 réduite** : écrans Maintenant, Comptes et fiche (grille éditable), Budget ; tests navigateur.
+- **Parité du tableau de bord Sellbird** : `docs/phases/parite-tableau-de-bord.md` (115 routes : 8 reprises, 13 en partie, 40 à reprendre, 12 reportées, 42 abandonnées). Rien n'est supprimé.
+- **Pull requests** : phases 1 à 5 vers `main` (nowelconsulting-pixel/paymynowel#6) ; phase 6 (nowelconsulting-pixel/paymynowel#7) ; phase 7 (nowelconsulting-pixel/paymynowel#8) ; phase 8 réduite (lien dans le tableau des phases). Aucune fusion.
