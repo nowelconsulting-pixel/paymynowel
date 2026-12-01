@@ -18,6 +18,7 @@ from tests.test_outbox_native import (  # noqa: F401  (fixture)
     FakeProvider, InboundMessage, make_handler, state,
 )
 from tests.test_suite_screens import agent, run  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 NOTIFICATION = """You have a new submission.
 
@@ -46,7 +47,7 @@ def _config(**inbound):
 
 
 def _rows(db, query, params=()):
-    with closing(sqlite3.connect(db)) as conn, conn:
+    with closing(base_directe.connexion(db)) as conn, conn:
         conn.row_factory = sqlite3.Row
         return [dict(r) for r in conn.execute(query, params).fetchall()]
 
@@ -112,7 +113,7 @@ async def test_a_new_lead_is_a_person_with_the_form_source_and_one_event(state):
     record = await state.person_record(result["prospect_id"])
     assert record["person"]["lead_source"] == "form" and record["person"]["stage"] == "new"
     async with state._connect() as db:
-        async with db.execute("SELECT type, payload_json FROM events") as cur:
+        async with db.execute("SELECT type, payload_json FROM evenements_sortants") as cur:
             events = await cur.fetchall()
     assert [e[0] for e in events] == ["lead.created"]
     assert json.loads(events[0][1])["person"]["source"] == "form"

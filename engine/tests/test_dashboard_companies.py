@@ -1,8 +1,8 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The Companies tab: fit and status on /api/companies, one company's
 profile card, and the company register download."""
 
 import asyncio
-import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +12,7 @@ import sellbird.config as sellbird_config
 import sellbird.dashboard as dash
 from sellbird.signals import seed_signal_catalog
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 ORIGIN = "http://127.0.0.1:5555"
 CONFIG = SimpleNamespace(
@@ -37,15 +38,15 @@ def env(tmp_path, monkeypatch):
         await state.init_db()
         await seed_signal_catalog(state)
     asyncio.run(_init())
-    with sqlite3.connect(db) as c:
+    with base_directe.connexion(db) as c:
         c.executemany(
-            "INSERT INTO companies (id, name, domain, website, industry, location, source, source_url) "
+            "INSERT INTO comptes (id, name, domain, website, industry, location, source, source_url) "
             "VALUES (?, ?, ?, ?, ?, ?, 'discover:test', ?)",
             [("c1", "Acme Forge", "acme.example", "https://acme.example", "forging company",
               "Springfield", "https://search.example/r1"),
              ("c2", "Quiet Mill", "quiet.example", "", "magazine", "Springfield", ""),
              ("c3", "Blocked Co", "blocked.example", "", "forging company", "Springfield", "")])
-        c.execute("INSERT INTO prospects (id, company_id, first_name, last_name, title, email, "
+        c.execute("INSERT INTO personnes (id, company_id, first_name, last_name, title, email, "
                   "email_status, status) VALUES ('p1', 'c1', 'Nora', 'Vale', 'Managing Director', "
                   "'nora@acme.example', 'verified', 'new')")
         c.execute("INSERT INTO observations (id, company_id, prospect_id, signal_code, value_text, "

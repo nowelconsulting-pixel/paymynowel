@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The company register: every company, why it fits, why it wasn't contacted."""
 
 from types import SimpleNamespace
@@ -5,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from sellbird.register import build_register, company_status, to_csv
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 CO = {"id": "c1", "name": "Acme Forge", "domain": "acme.example", "industry": "forging company",
       "location": "Springfield", "website": "https://acme.example", "created_at": "2026-01-02 10:00",
@@ -63,7 +65,7 @@ async def test_register_reads_the_live_do_not_contact_list(monkeypatch):
         compliance=ComplianceConfig())
 
     async def query_db(sql, params=()):
-        return [CO] if "FROM companies" in sql else []
+        return [CO] if "FROM comptes" in sql else []
 
     row = (await build_register(query_db, config))[0]
     assert row["status"] == "Excluded" and row["fit"] == 0
@@ -99,9 +101,9 @@ async def test_register_keeps_companies_without_contacts_and_is_spreadsheet_safe
     other = {**CO, "id": "c2", "name": "=HYPERLINK(\"x\")", "domain": "beta.example", "website": ""}
 
     async def query_db(sql, params=()):
-        if "FROM companies" in sql:
+        if "FROM comptes" in sql:
             return [CO, other]
-        if "FROM prospects" in sql:
+        if "FROM personnes" in sql:
             return [p()]
         return []
 
@@ -114,7 +116,6 @@ async def test_register_keeps_companies_without_contacts_and_is_spreadsheet_safe
 
 def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     import asyncio
-    import sqlite3
 
     import sellbird.config as sellbird_config
     import sellbird.state as sellbird_state
@@ -123,8 +124,8 @@ def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
 
     db = tmp_path / "sellbird.db"
     asyncio.run(StateManager(db_path=str(db)).init_db())
-    with sqlite3.connect(db) as c:
-        c.execute("INSERT INTO companies (id, name, domain, industry, location) "
+    with base_directe.connexion(db) as c:
+        c.execute("INSERT INTO comptes (id, name, domain, industry, location) "
                   "VALUES ('c1', 'Acme Forge', 'acme.example', 'forging company', 'Springfield')")
     monkeypatch.setattr(sellbird_state, "DB_PATH", db)
     monkeypatch.setattr(sellbird_config, "load_config", lambda *a, **k: SimpleNamespace(
@@ -137,6 +138,7 @@ def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     assert "1 companies" in capsys.readouterr().out
 
 
+@base_directe.sqlite_seulement   # NOWEL RH : sur Postgres, la base existe toujours
 def test_cli_without_a_database_says_so(tmp_path, monkeypatch, capsys):
     import sellbird.state as sellbird_state
     from sellbird.cli import cmd_companies

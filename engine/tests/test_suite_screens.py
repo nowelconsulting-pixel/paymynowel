@@ -4,7 +4,6 @@
 No test here touches DNS or a mail verifier: lookups are replaced with canned answers."""
 
 import asyncio
-import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +13,7 @@ import sellbird.dashboard as dash
 from sellbird import agent_policy, deliverability as d, importer
 from sellbird.state import StateManager
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def run(coro):
@@ -21,7 +21,7 @@ def run(coro):
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 
@@ -30,7 +30,7 @@ def _person(client, pid="p1", email="avery@example.com", **cols):  # noqa: F811
     client.get("/api/stats")     # creates the tables
     StateManager(str(client.db_path))
     run(StateManager(str(client.db_path)).init_db())
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, last_name, email, phone, status, company) "
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, last_name, email, phone, status, company) "
                          "VALUES (?, 'Avery', 'Stone', ?, ?, 'contacted', 'Example Roofing')",
          (pid, email, cols.get("phone", "+13035550119")))
     return pid
@@ -286,10 +286,11 @@ def test_an_import_checks_addresses_skips_the_never_email_list_and_emails_nobody
                       "verified": 1, "risky": 0, "guess": 0}
     pat = run(state.get_prospect_by_email("pat@example.com"))
     assert (pat.email_status, pat.source, pat.company) == ("verified", "import", "Example Plumbing")
-    with sqlite3.connect(state.db_path) as conn:
-        assert conn.execute("SELECT lead_source, stage FROM prospects").fetchall() == [("import", "new")]
+    with base_directe.connexion(state.db_path) as conn:
+        assert conn.execute("SELECT lead_source, stage FROM personnes").fetchall() == [("import", "new")]
         assert conn.execute("SELECT COUNT(*) FROM outbox").fetchone()[0] == 0
-        assert conn.execute("SELECT COUNT(*) FROM consents").fetchone()[0] == 0     # a column is never a yes
+        if not state.db_path.startswith("pg:"):   # NOWEL RH : table des SMS, absente du schéma cible
+            assert conn.execute("SELECT COUNT(*) FROM consents").fetchone()[0] == 0     # a column is never a yes
 
     again = run(importer.import_people(state, people, check=check))
     assert again["added"] == 0 and again["already_here"] == 1

@@ -2,7 +2,8 @@
 
 | Où | Quoi | Commande |
 |---|---|---|
-| `engine/tests/` | Suite de non-régression du moteur (issue de Sellbird) | `cd engine && python -m pytest -q tests` |
+| `engine/tests/` | Suite de non-régression du moteur (issue de Sellbird), sur SQLite | `cd engine && python -m pytest -q tests` |
+| `engine/tests/` | La même suite sur Postgres local (banc de la phase 3) | `cd engine && NRH_BACKEND=pg python -m pytest -q tests` |
 | `tests/schema/` | Schéma Supabase : migrations rejouables, RLS par rôle, journal, gardes de la file de validation, contraintes, contrôle d'intégrité | `python -m pytest -q tests/schema` (Postgres local, voir ci-dessous) |
 | `tests/web/` | Cockpit : chargement sans erreur dans un navigateur automatisé | `node tests/web/test_chargement.js` |
 
@@ -20,3 +21,7 @@ su postgres -s /bin/bash -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postg
 ```
 
 Dépendances : `pip install -r tests/requirements.txt`. Voir `docs/decisions/2026-12-01-postgres-local.md`.
+
+## Banc Postgres du moteur (`NRH_BACKEND=pg`)
+
+Même serveur que ci-dessus. Le banc crée un modèle migré au démarrage, puis une base par test, et les supprime à la fin. Les accès directs des tests à la base passent par `engine/tests/base_directe.py`. Les tests du tableau de bord Sellbird qui échouent par une lecture SQLite sont comptés comme « échecs attendus » (QA7) ; `NRH_QA7_STRICT=1` désactive ce classement pour voir la cause réelle. Les tests propres à SQLite sont ignorés. Voir `docs/decisions/2026-12-01-banc-postgres-des-tests.md` et `docs/phases/phase-3.md` § 5.

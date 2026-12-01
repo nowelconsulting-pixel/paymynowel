@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The Today tab's live status panel (/api/live-status).
 
 Totals only count what a step can act on, so a finished step reaches 100%
@@ -8,7 +9,6 @@ sends are counted per person; an empty or missing database never errors.
 
 import asyncio
 import json
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 import sellbird.dashboard as dash
 from sellbird.signals import seed_signal_catalog
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 ORIGIN = "http://127.0.0.1:5555"
 
@@ -49,7 +50,7 @@ def client(env):
 
 
 def _sql(env, query, params=()):
-    with sqlite3.connect(env["db"]) as db:
+    with base_directe.connexion(env["db"]) as db:
         db.execute(query, params)
 
 
@@ -59,19 +60,19 @@ def _ts(minutes_ago=0):
 
 
 def _company(env, cid, domain="", profiled=False, checked=False):
-    _sql(env, "INSERT INTO companies (id, name, domain, profile_checked_at, "
+    _sql(env, "INSERT INTO comptes (id, name, domain, profile_checked_at, "
               "prospects_checked_at) VALUES (?, ?, ?, ?, ?)",
          (cid, cid, domain, _ts(30) if profiled else None, _ts(30) if checked else None))
 
 
 def _prospect(env, pid, email, email_status="verified", status="new"):
-    _sql(env, "INSERT INTO prospects (id, first_name, last_name, email, email_status, "
+    _sql(env, "INSERT INTO personnes (id, first_name, last_name, email, email_status, "
               "status, company) VALUES (?, '', '', ?, ?, ?, 'Acme')",
          (pid, email, email_status, status))
 
 
 def _campaign(env, cid, prospect_ids):
-    _sql(env, "INSERT INTO campaigns (id, name, channel, sequence_json, prospect_ids_json, "
+    _sql(env, "INSERT INTO campagnes (id, name, channel, sequence_json, prospect_ids_json, "
               "status) VALUES (?, ?, 'email', ?, ?, 'draft')",
          (cid, cid, json.dumps([{"step": 1, "subject": "hi", "body": "Hi {{company}}",
                                  "delay_days": 0}]), json.dumps(prospect_ids)))
@@ -89,6 +90,7 @@ def test_live_status_on_an_empty_database(client):
     assert data["next_tab"] == "discover"
 
 
+@base_directe.tableau_de_bord
 def test_live_status_without_a_database_file(client, env):
     env["db"].unlink()
     assert client.get("/api/live-status").status_code == 200
@@ -124,9 +126,9 @@ def test_unconfirmed_emails_are_reported_not_hidden(client, env):
 
 
 def test_a_live_run_shows_progress_and_time_left(client, env):
-    _sql(env, "INSERT INTO runs (id, stage, status, provider, started_at) "
+    _sql(env, "INSERT INTO executions (id, stage, status, provider, started_at) "
               "VALUES ('r1', 'profile', 'running', 'http', ?)", (_ts(10),))
-    _sql(env, "INSERT INTO companies (id, name, domain, profile_checked_at) "
+    _sql(env, "INSERT INTO comptes (id, name, domain, profile_checked_at) "
               "VALUES ('a', 'a', 'a.test', ?)", (_ts(1),))
     _company(env, "b", "b.test")
     _sql(env, "INSERT INTO observations (company_id, signal_code, collector, observed_at, "
@@ -139,7 +141,7 @@ def test_a_live_run_shows_progress_and_time_left(client, env):
 
 
 def test_a_killed_run_is_reported_as_stopped_not_running(client, env):
-    _sql(env, "INSERT INTO runs (id, stage, status, provider, started_at) "
+    _sql(env, "INSERT INTO executions (id, stage, status, provider, started_at) "
               "VALUES ('r1', 'profile', 'running', 'http', ?)", (_ts(120),))
     _company(env, "a", "a.test")
     data = client.get("/api/live-status").json()

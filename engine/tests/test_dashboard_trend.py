@@ -1,15 +1,16 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """/api/trend: daily counts for the dashboard's sparklines."""
 
 import asyncio
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 
@@ -19,7 +20,7 @@ def test_trend_counts_each_day_and_fills_gaps_with_zero(client):
     today = datetime.now(timezone.utc).date()  # stored times are UTC
     d = lambda n: (today - timedelta(days=n)).isoformat() + "T10:00:00"  # noqa: E731
     for n, day in enumerate((0, 0, 2)):
-        _sql(client.db_path, "INSERT INTO prospects (id, first_name, status, created_at) "
+        _sql(client.db_path, "INSERT INTO personnes (id, first_name, status, created_at) "
              "VALUES (?, 'A', 'new', ?)", (f"p{n}", d(day)))
     _sql(client.db_path, "INSERT INTO outbox (id, prospect_id, to_email, status, sent_at) "
          "VALUES ('o1', 'p0', 'a@x.test', 'sent', ?)", (d(1),))
@@ -48,7 +49,7 @@ def test_trend_counts_days_in_the_viewers_time_zone(client):
     # 3 hours ago UTC is "today" in UTC but, 10 hours west, belongs to whatever
     # local day it was then; compute the expected local day the same way.
     stamp = (now - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%S")
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, status, created_at) VALUES ('p1', 'A', 'new', ?)", (stamp,))
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, status, created_at) VALUES ('p1', 'A', 'new', ?)", (stamp,))
     local = (now - timedelta(hours=3) - timedelta(minutes=600)).date().isoformat()
     data = client.get("/api/trend?days=7&tz=-600").json()
     assert data["days"][-1] == (now - timedelta(minutes=600)).date().isoformat()

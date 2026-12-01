@@ -1,8 +1,8 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Sequences of any length, stages and sources on every person, and bookings
 that stop follow-ups."""
 
 import asyncio
-import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +14,7 @@ from sellbird.booking import said_they_booked
 from sellbird.config import WriterConfig
 from sellbird.email_style import BREAKUP_MAX_WORDS, FOLLOW_UP_MAX_WORDS, max_words
 from sellbird.state import MEETING_BOOKED, StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def run(coro):
@@ -21,7 +22,7 @@ def run(coro):
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         rows = conn.execute(query, params).fetchall()
     conn.close()
     return rows
@@ -32,7 +33,7 @@ def state(tmp_path):
     sm = StateManager(str(tmp_path / "sellbird.db"))
     run(sm.init_db())
     for pid, company in (("p1", "co1"), ("p2", "co1"), ("p3", "co2")):
-        _sql(sm.db_path, "INSERT INTO prospects (id, company_id, first_name, email, company, status) "
+        _sql(sm.db_path, "INSERT INTO personnes (id, company_id, first_name, email, company, status) "
              "VALUES (?, ?, 'Avery', ?, 'Acme', 'contacted')", (pid, company, f"{pid}@example.com"))
     return sm
 
@@ -76,7 +77,7 @@ def test_word_caps_follow_the_position_not_a_fixed_step_three():
 # ── Stages and source ──
 
 def test_everyone_has_a_stage_and_a_source(state):
-    rows = _sql(state.db_path, "SELECT stage, lead_source FROM prospects")
+    rows = _sql(state.db_path, "SELECT stage, lead_source FROM personnes")
     assert set(rows) == {("new", "cold_email")}
     assert deals.clean_stage("Meeting booked") == "meeting_booked" and deals.clean_stage("nope") == ""
     assert deals.clean_source("") == "cold_email" and deals.clean_source("Fax") == "other"
@@ -86,7 +87,7 @@ def test_everyone_has_a_stage_and_a_source(state):
 
 def test_sellbird_moves_people_forward_and_never_back(state):
     run(state.update_prospect_status("p1", "replied"))
-    assert _sql(state.db_path, "SELECT stage FROM prospects WHERE id = 'p1'") == [("talking",)]
+    assert _sql(state.db_path, "SELECT stage FROM personnes WHERE id = 'p1'") == [("talking",)]
     assert run(state.set_stage("p1", "new")) is None                 # not backwards
     assert run(state.set_stage("p1", "won")) is None                 # Sellbird never claims a win
     assert run(state.set_stage("p1", "proposal")) is None
@@ -94,7 +95,7 @@ def test_sellbird_moves_people_forward_and_never_back(state):
     assert (change["from"], change["to"], change["by"]) == ("talking", "proposal", "you")
     run(state.set_stage("p1", "won", by="agent", manual=True))
     run(state.update_prospect_status("p1", "not_interested"))        # a late "no" does not undo a win
-    assert _sql(state.db_path, "SELECT stage FROM prospects WHERE id = 'p1'") == [("won",)]
+    assert _sql(state.db_path, "SELECT stage FROM personnes WHERE id = 'p1'") == [("won",)]
     history = run(state.get_stage_events("p1"))
     assert [(e["from_stage"], e["to_stage"], e["changed_by"]) for e in history] == [
         ("proposal", "won", "agent"), ("talking", "proposal", "you"), ("new", "talking", "sellbird")]
@@ -102,9 +103,9 @@ def test_sellbird_moves_people_forward_and_never_back(state):
 
 def test_an_opt_out_is_lost_and_undoing_it_is_talking(state):
     run(state.update_prospect_status("p2", "opted_out"))
-    assert _sql(state.db_path, "SELECT stage FROM prospects WHERE id = 'p2'") == [("lost",)]
+    assert _sql(state.db_path, "SELECT stage FROM personnes WHERE id = 'p2'") == [("lost",)]
     assert run(state.undo_opt_out("p2")) is True
-    assert _sql(state.db_path, "SELECT stage, status FROM prospects WHERE id = 'p2'") == [("talking", "replied")]
+    assert _sql(state.db_path, "SELECT stage, status FROM personnes WHERE id = 'p2'") == [("talking", "replied")]
 
 
 # ── Bookings stop follow-ups ──
@@ -122,10 +123,10 @@ def test_a_booking_stops_follow_ups_for_them_and_their_colleagues(state):
     rows = dict(_sql(state.db_path, "SELECT id, status FROM outbox"))
     assert rows == {"o1": "cancelled", "o2": "cancelled", "o3": "cancelled", "o4": "approved"}
     assert _sql(state.db_path, "SELECT error FROM outbox WHERE id = 'o1'") == [(MEETING_BOOKED,)]
-    assert _sql(state.db_path, "SELECT status, stage FROM prospects WHERE id = 'p1'") == [("meeting", "meeting_booked")]
+    assert _sql(state.db_path, "SELECT status, stage FROM personnes WHERE id = 'p1'") == [("meeting", "meeting_booked")]
     # A later reply does not un-book them, so the sender still leaves them alone.
     run(state.update_prospect_status("p1", "replied"))
-    assert _sql(state.db_path, "SELECT status FROM prospects WHERE id = 'p1'") == [("meeting",)]
+    assert _sql(state.db_path, "SELECT status FROM personnes WHERE id = 'p1'") == [("meeting",)]
     assert [m["starts_at"] for m in run(state.get_meetings())] == ["2026-03-10T15:00:00"]
 
 
@@ -133,7 +134,7 @@ def test_no_meeting_is_recorded_for_someone_who_opted_out(state):
     run(state.update_prospect_status("p1", "opted_out"))
     assert run(state.record_booking("p1")) is None
     assert run(state.record_booking("nobody")) is None
-    assert _sql(state.db_path, "SELECT COUNT(*) FROM meetings") == [(0,)]
+    assert _sql(state.db_path, "SELECT COUNT(*) FROM rendez_vous") == [(0,)]
 
 
 def test_only_a_reply_that_says_it_is_booked_counts():
@@ -149,7 +150,7 @@ def test_only_a_reply_that_says_it_is_booked_counts():
 
 def _seed(client):
     run(StateManager(str(client.db_path)).init_db())
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, email, company, status) "
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, email, company, status) "
          "VALUES ('p1', 'Avery', 'avery@example.com', 'Acme', 'contacted')")
     _sql(client.db_path, "INSERT INTO outbox (id, campaign_id, prospect_id, step, to_email, status) "
          "VALUES ('o1', 'c1', 'p1', 2, 'avery@example.com', 'approved')")

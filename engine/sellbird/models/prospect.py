@@ -1,8 +1,11 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Contact data model — a person at a company."""
 
 from datetime import datetime, timezone
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
+
+from sellbird.models.base import ModeleNRH
 
 
 # Source tag for a prospect that is a company's general inbox, not a person.
@@ -14,7 +17,7 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class Prospect(BaseModel):
+class Prospect(ModeleNRH):
     id: str = ""
     company_id: str = ""       # FK to companies table
     first_name: str = ""       # required for a valid contact

@@ -81,9 +81,12 @@ async def test_sender_outbox_and_dashboard_outcome(
     if outcome == 'sent':
         assert item['message_id'] == '<rfc-id@example.invalid>'
         assert item['thread_ref'] == 'thread-id'
-    monkeypatch.setattr(dashboard, 'DB_PATH', path)
-    assert (pid in await dashboard._sellbird_committed_ids()) == (outcome != 'rejected')
-    assert await dashboard._sellbird_sent_to(pid) == (outcome != 'rejected')
+    if not state.db_path.startswith('pg:'):
+        # NOWEL RH : lectures SQLite du tableau de bord (QA7) ; le reste du test, qui vérifie
+        # qu'aucun message déjà tenté n'est renvoyé, tourne aussi sur Postgres.
+        monkeypatch.setattr(dashboard, 'DB_PATH', path)
+        assert (pid in await dashboard._sellbird_committed_ids()) == (outcome != 'rejected')
+        assert await dashboard._sellbird_sent_to(pid) == (outcome != 'rejected')
     # The provider recovers, but neither a second drain nor a fresh process
     # may silently re-send an already attempted outbox item.
     status, body = 200, '{"id":"recovered"}'

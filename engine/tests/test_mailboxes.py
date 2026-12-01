@@ -18,6 +18,7 @@ from sellbird.secrets import MemorySecretBackend, SecretStore
 from sellbird.state import StateManager
 
 from tests.test_outbox_native import Cfg, Env, StubBrain, seed_campaign, seed_prospect
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 class Box(MailProvider):
@@ -311,7 +312,7 @@ async def test_a_paused_inbox_hands_its_unsent_first_emails_on(store, boxes):
 
     await store.set_pause(side, "testing")
     await store.set_campaign_pool(campaign.id, [])
-    async with store._connect() as db:
+    async with base_directe.connexion_async(store.db_path) as db:   # NOWEL RH : écriture directe du test
         await db.execute("UPDATE outbox SET status = 'approved'")
         await db.commit()
     await sender._run_native()

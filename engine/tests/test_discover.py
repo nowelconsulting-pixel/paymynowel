@@ -21,6 +21,7 @@ from sellbird.collectors import discover as D
 from sellbird.config import EnvConfig, load_config
 from sellbird.signals import SIGNAL_CATALOG, seed_signal_catalog
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest_asyncio.fixture
@@ -803,9 +804,8 @@ async def test_directory_title_still_filtered_after_adapter(provider, tmp_path, 
     assert report.junk == 1, report.as_dict()
     assert report.found == 2
     assert report.new_companies == 1
-    import sqlite3
-    with closing(sqlite3.connect(state.db_path)) as db:
-        assert db.execute("SELECT domain, name FROM companies").fetchall() == [
+    with closing(base_directe.connexion(state.db_path)) as db:
+        assert db.execute("SELECT domain, name FROM comptes").fetchall() == [
             ("kettlemanroofing.com", "Kettleman Roofing")]
 
 

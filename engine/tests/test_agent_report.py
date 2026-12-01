@@ -5,12 +5,12 @@ wrote it. Every name here is made up."""
 
 import asyncio
 import json
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import sellbird.dashboard as dash
 from sellbird.state import StateManager
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _ts(minutes_ago=0, seconds=0):
@@ -19,17 +19,18 @@ def _ts(minutes_ago=0, seconds=0):
 
 
 def _sql(db, query, params=()):
-    conn = sqlite3.connect(db)
+    conn = base_directe.connexion(db)
     with conn:
         conn.execute(query, params)
     conn.close()
 
 
 def _action(db, kind, agent, when, details=None):
-    _sql(db, "INSERT INTO actions (action_type, agent, details_json, created_at) VALUES (?, ?, ?, ?)",
+    _sql(db, "INSERT INTO actions_moteur (action_type, agent, details_json, created_at) VALUES (?, ?, ?, ?)",
          (kind, agent, json.dumps(details or {}), when))
 
 
+@base_directe.tableau_de_bord
 def test_who_did_it_comes_from_the_record(client, monkeypatch):  # noqa: F811
     asyncio.run(StateManager(str(client.db_path)).init_db())
     db = client.db_path
@@ -65,8 +66,8 @@ def test_the_day_counts_and_the_chip(client, monkeypatch):  # noqa: F811
     asyncio.run(StateManager(str(client.db_path)).init_db())
     db = client.db_path
     for i in range(3):
-        _sql(db, "INSERT INTO prospects (id, created_at) VALUES (?, ?)", (f"p{i}", _ts(60)))
-    _sql(db, "INSERT INTO prospects (id, created_at) VALUES ('old', ?)", (_ts(60 * 30),))
+        _sql(db, "INSERT INTO personnes (id, created_at) VALUES (?, ?)", (f"p{i}", _ts(60)))
+    _sql(db, "INSERT INTO personnes (id, created_at) VALUES ('old', ?)", (_ts(60 * 30),))
     _sql(db, "INSERT INTO outbox (id, status, created_at) VALUES ('o1', 'pending_review', ?)", (_ts(5),))
     _sql(db, "INSERT INTO outbox (id, status, created_at, sent_at) VALUES ('o2', 'sent', ?, ?)", (_ts(90), _ts(30)))
     monkeypatch.setattr(dash, "_check_sellbird_pid", lambda: None)

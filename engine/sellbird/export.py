@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Prospect-list export — the list itself is the product.
 
 Produces a CSV that drops straight into Instantly, Smartlead, or any
@@ -40,8 +41,6 @@ async def collect_prospects(
     Outreach exports exclude opted-out prospects even with explicit filters.
     ``include_all`` disables every filter for a full dump.
     """
-    import aiosqlite
-
     from sellbird import storage
 
     where = []
@@ -49,12 +48,12 @@ async def collect_prospects(
     if not include_all:
         # Opt-outs must not be reintroduced by an outreach filter. IS NOT also
         # preserves legacy NULL statuses; only known opt-outs are suppressed.
-        where.append("status IS NOT ?")
+        where.append("status IS DISTINCT FROM ?")
         params.append("opted_out")
         wanted = email_statuses if email_statuses is not None else DEFAULT_EMAIL_STATUSES
         if wanted:
             placeholders = ",".join("?" for _ in wanted)
-            where.append(f"email != '' AND email_status IN ({placeholders})")
+            where.append(f"COALESCE(email, '') != '' AND email_status IN ({placeholders})")
             params.extend(wanted)
         if min_score > 0:
             where.append("score >= ?")
@@ -64,13 +63,13 @@ async def collect_prospects(
             where.append(f"status IN ({placeholders})")
             params.extend(statuses)
 
-    sql = "SELECT * FROM prospects"
+    sql = "SELECT * FROM personnes"
     if where:
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY score DESC, created_at DESC"
 
     async with storage.connect(state.db_path) as db:
-        db.row_factory = aiosqlite.Row
+        db.row_factory = storage.ligne
         async with db.execute(sql, params) as cursor:
             rows = [dict(r) for r in await cursor.fetchall()]
 

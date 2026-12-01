@@ -1,24 +1,25 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """/api/conversations carries the whole exchange: the cold emails a reply
 answers live in the Outbox, not in the stored thread."""
 
 import asyncio
 import json
-import sqlite3
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 
 
 def _seed(db):
     asyncio.run(StateManager(str(db)).init_db())
-    _sql(db, "INSERT INTO prospects (id, first_name, email, status) VALUES ('p1', 'Iris', 'i@x.test', 'replied')")
-    _sql(db, "INSERT INTO prospects (id, first_name, email, status) VALUES ('p2', 'Ben', 'b@x.test', 'contacted')")
+    _sql(db, "INSERT INTO personnes (id, first_name, email, status) VALUES ('p1', 'Iris', 'i@x.test', 'replied')")
+    _sql(db, "INSERT INTO personnes (id, first_name, email, status) VALUES ('p2', 'Ben', 'b@x.test', 'contacted')")
     thread = [{"sender": "prospect", "content": "What does it cost?", "timestamp": "2026-10-18T10:00:00"}]
     _sql(db, "INSERT INTO conversations (id, prospect_id, campaign_id, thread_json, intent, status, updated_at) "
              "VALUES ('c1', 'p1', 'k1', ?, 'question', 'open', '2026-10-18T10:00:00')", (json.dumps(thread),))
@@ -48,7 +49,7 @@ def test_conversations_include_the_emails_they_answer_and_a_waiting_draft(client
 
 def test_a_conversation_without_emails_or_draft(client):
     asyncio.run(StateManager(str(client.db_path)).init_db())
-    _sql(client.db_path, "INSERT INTO prospects (id, first_name, email, status) VALUES ('p9', 'Ana', 'a@x.test', 'replied')")
+    _sql(client.db_path, "INSERT INTO personnes (id, first_name, email, status) VALUES ('p9', 'Ana', 'a@x.test', 'replied')")
     _sql(client.db_path, "INSERT INTO conversations (id, prospect_id, thread_json, status) VALUES ('c9', 'p9', '[]', 'open')")
     [convo] = client.get("/api/conversations").json()
     assert convo["emails"] == [] and convo["draft"] is None
@@ -67,16 +68,16 @@ def test_a_prospect_in_two_campaigns_sees_only_the_sequence_the_reply_answers(cl
 def test_an_escalated_conversation_shows_on_today_and_can_be_handed_back(client):
     db = client.db_path
     asyncio.run(StateManager(str(db)).init_db())
-    _sql(db, "INSERT INTO prospects (id, first_name, email, status) VALUES ('p1', 'Iris', 'i@x.test', 'replied')")
+    _sql(db, "INSERT INTO personnes (id, first_name, email, status) VALUES ('p1', 'Iris', 'i@x.test', 'replied')")
     _sql(db, "INSERT INTO conversations (id, prospect_id, status) VALUES ('c1', 'p1', 'needs_human')")
     today = client.get("/api/today").json()
     assert today["stats"]["needs_human"] == 1
     assert any(i["key"] == "needs-human" and i["tab"] == "conversations" for i in today["items"])
 
     assert client.post("/api/conversations/c1/status", json={"status": "open"}).json()["success"]
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         assert conn.execute("SELECT status FROM conversations WHERE id='c1'").fetchone()[0] == "open"
-        logged = conn.execute("SELECT details_json FROM actions WHERE action_type='conversation_status'").fetchone()
+        logged = conn.execute("SELECT details_json FROM actions_moteur WHERE action_type='conversation_status'").fetchone()
     conn.close()
     assert json.loads(logged[0]) == {"conversation_id": "c1", "from": "needs_human", "to": "open"}
     assert not any(i["key"] == "needs-human" for i in client.get("/api/today").json()["items"])
@@ -98,7 +99,7 @@ def test_awaiting_reply_cards_are_opt_in(client):
 
 def test_awaiting_reply_lists_everyone_emailed_who_has_not_replied(client):
     _seed(client.db_path)
-    _sql(client.db_path, "INSERT INTO prospects (id, company, email, status) VALUES ('p3', 'Acme Bins', 'info@acme.example', 'contacted')")
+    _sql(client.db_path, "INSERT INTO personnes (id, company, email, status) VALUES ('p3', 'Acme Bins', 'info@acme.example', 'contacted')")
     for oid, step, status, subject, sent_at in [
         ("o8", 1, "sent", "first note", "2026-10-12T09:00:00"),
         ("o9", 2, "sent", "second note", "2026-10-15T09:00:00"),
@@ -129,7 +130,7 @@ def test_awaiting_reply_lists_everyone_emailed_who_has_not_replied(client):
 def test_awaiting_reply_creates_no_conversation_rows(client):
     _seed(client.db_path)
     client.get("/api/conversations?awaiting=1")
-    with sqlite3.connect(client.db_path) as conn:
+    with base_directe.connexion(client.db_path) as conn:
         assert conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] == 1
     conn.close()
 
@@ -138,7 +139,7 @@ def test_awaiting_reply_creates_no_conversation_rows(client):
 
 def _emailed(db, pid, status="contacted", email_status="verified", sent="sent"):
     asyncio.run(StateManager(str(db)).init_db())
-    _sql(db, "INSERT INTO prospects (id, company, email, status, email_status) VALUES (?, 'Co', ?, ?, ?)",
+    _sql(db, "INSERT INTO personnes (id, company, email, status, email_status) VALUES (?, 'Co', ?, ?, ?)",
          (pid, pid + "@co.example", status, email_status))
     _sql(db, "INSERT INTO outbox (id, prospect_id, campaign_id, kind, step, to_email, subject, body, "
              "status, sent_at, send_at) VALUES (?, ?, 'k1', 'sequence', 1, ?, 's', 'Hi.', ?, "
@@ -184,7 +185,7 @@ def test_a_colleague_of_someone_who_replied_is_not_awaiting(client):
     _emailed(db, "jane")
     _emailed(db, "sam")
     _emailed(db, "other")
-    _sql(db, "UPDATE prospects SET company_id = 'acme' WHERE id IN ('jane', 'sam')")
+    _sql(db, "UPDATE personnes SET company_id = 'acme' WHERE id IN ('jane', 'sam')")
     _sql(db, "INSERT INTO conversations (id, prospect_id, campaign_id, channel, status, updated_at) "
              "VALUES ('j', 'jane', 'k1', 'email', 'open', '2026-10-20')")
     assert _awaiting(client) == ["other"]

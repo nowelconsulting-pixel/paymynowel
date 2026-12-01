@@ -20,6 +20,7 @@ from sellbird.integrations.mail_provider import (
     SendResult,
     looks_like_bounce,
 )
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _now_iso():
@@ -308,10 +309,9 @@ async def test_reply_cancels_pending_outbox(state):
 
 
 async def _logged(state, action_type):
-    import aiosqlite
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         async with db.execute(
-            "SELECT details_json FROM actions WHERE action_type = ?", (action_type,)
+            "SELECT details_json FROM actions_moteur WHERE action_type = ?", (action_type,)
         ) as cursor:
             return [json.loads(r[0]) for r in await cursor.fetchall()]
 
@@ -395,9 +395,8 @@ async def test_complaint_after_opt_out_still_reaches_a_human(state):
     assert await state.get_outbox() == []
     flagged = await state.get_conversations_by_status("needs_human")
     assert [c.prospect_id for c in flagged] == [pid]
-    import aiosqlite
-    async with aiosqlite.connect(state.db_path) as db:
-        async with db.execute("SELECT action_type FROM actions") as cursor:
+    async with base_directe.connexion_async(state.db_path) as db:
+        async with db.execute("SELECT action_type FROM actions_moteur") as cursor:
             logged = [r[0] for r in await cursor.fetchall()]
     assert "escalation" in logged
 
@@ -514,9 +513,15 @@ async def test_undo_and_its_log_are_one_write(state):
 
 @pytest.mark.asyncio
 async def test_actions_are_indexed_by_type(state):
-    import aiosqlite
-    async with aiosqlite.connect(state.db_path) as db:
+    if state.db_path.startswith("pg:"):
+        # NOWEL RH : sur Postgres, l'index vient de supabase/migrations/0004 (même colonnes).
+        async with base_directe.connexion_async(state.db_path) as db:
+            async with db.execute("SELECT indexdef FROM pg_indexes WHERE tablename = 'actions_moteur'") as cursor:
+                defs = [r[0] for r in await cursor.fetchall()]
+        assert any("(action_type, created_at)" in d for d in defs)
+        return
+    async with base_directe.connexion_async(state.db_path) as db:
         async with db.execute("SELECT name FROM sqlite_master WHERE type = 'index' "
-                              "AND tbl_name = 'actions'") as cursor:
+                              "AND tbl_name = 'actions_moteur'") as cursor:
             names = {r[0] for r in await cursor.fetchall()}
     assert "idx_actions_type_created" in names

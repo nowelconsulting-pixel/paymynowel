@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Outreach exports honor opt-outs; raw exports retain them for inspection."""
 
 import asyncio
@@ -12,6 +13,7 @@ import pytest_asyncio
 from sellbird.export import collect_prospects, export_prospects_csv
 from sellbird.models.prospect import Prospect
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 async def _seed_state(tmp_path):
@@ -78,12 +80,12 @@ async def test_raw_export_keeps_optouts_and_ignores_outreach_filters(state):
     assert {row["email_status"] for row in opted_out} == {"verified", "risky"}
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_export_does_not_drop_legacy_null_pipeline_status(state):
-    import aiosqlite
 
-    async with aiosqlite.connect(state.db_path) as db:
-        await db.execute("UPDATE prospects SET status = NULL WHERE first_name = 'New'")
+    async with base_directe.connexion_async(state.db_path) as db:
+        await db.execute("UPDATE personnes SET status = NULL WHERE first_name = 'New'")
         await db.commit()
     count, text = await export_prospects_csv(state)
     assert count == 3

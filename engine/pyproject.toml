@@ -35,6 +35,7 @@ dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn>=0.34,<1",
     "mcp>=2.3,<3",
+    "psycopg[binary]>=3.2,<4",   # NOWEL RH : backend Postgres (storage_pg.py)
 ]
 
 [project.optional-dependencies]
@@ -63,3 +64,7 @@ data-files = {"share/sellbird" = ["sellbird.yaml", ".env.example"], "share/sellb
 # are vendored so a local tool renders correctly with the network off.
 [tool.setuptools.package-data]
 sellbird = ["web/*", "web/fonts/*"]
+
+# NOWEL RH : backend Postgres (Supabase) pour sellbird.storage.
+[project.entry-points."sellbird.storage"]
+pg = "sellbird.storage_pg:PgBackend"

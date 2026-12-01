@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """The dashboard's Inboxes routes (sellbird.mailboxes).
 
 Reading every inbox and pausing one are open to the coding agent
@@ -121,7 +122,7 @@ async def list_inboxes():
         "pools": {cid: sorted(MAIN_PATH if m == MAIN else m for m in ids)
                   for cid, ids in (await store.campaign_pools()).items()},
         "campaigns": await store._rows(
-            "SELECT id, name, status FROM campaigns ORDER BY created_at DESC LIMIT 200"),
+            "SELECT id, name, status FROM campagnes ORDER BY created_at DESC LIMIT 200"),
         "sending_paused": paused,
         "connect_command": "sellbird inboxes connect gmail|microsoft|smtp --address you@domain",
         "can_connect": _can_connect(env),
@@ -212,7 +213,7 @@ async def remove_inbox(mailbox_id: str, request: Request):
 async def set_campaign_inboxes(campaign_id: str, request: Request):
     store = _store()
     await store.init_db()
-    if not await store._rows("SELECT 1 FROM campaigns WHERE id = ?", (campaign_id,)):
+    if not await store._rows("SELECT 1 FROM campagnes WHERE id = ?", (campaign_id,)):
         return _refuse("No campaign with that id.", 404)
     ids = (await _body(request)).get("inboxes")
     if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):

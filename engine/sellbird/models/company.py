@@ -1,8 +1,11 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Company data model."""
 
 from datetime import datetime, timezone
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
+
+from sellbird.models.base import ModeleNRH
 
 
 def _utcnow() -> datetime:
@@ -10,7 +13,7 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class Company(BaseModel):
+class Company(ModeleNRH):
     id: str = ""
     name: str = ""
     domain: str = ""

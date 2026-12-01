@@ -1,9 +1,12 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Conversation data model."""
 
 import json
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field
+
+from sellbird.models.base import ModeleNRH
 
 
 def _utcnow() -> datetime:
@@ -30,7 +33,7 @@ STAGES = [
 ]
 
 
-class Conversation(BaseModel):
+class Conversation(ModeleNRH):
     id: str
     prospect_id: str
     campaign_id: str = ""

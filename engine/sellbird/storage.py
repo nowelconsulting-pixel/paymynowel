@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Where Sellbird's database is, and how to open it.
 
 A database is named by a locator: a SQLite file path (the default, and all a
@@ -47,7 +48,44 @@ class StorageBackend(Protocol):
         """Whether the database is there."""
 
 
+# ── NOWEL RH : lignes communes aux deux bases (décision Q8) ──
+# Les références absentes sont NULL en base (clés étrangères, index d'unicité partiels) ; le
+# moteur, écrit pour SQLite, attend des chaînes vides : ces colonnes lui sont rendues ''.
+COLONNES_VIDES = frozenset({
+    "company_id", "prospect_id", "campaign_id", "conversation_id", "mailbox_id", "outbox_id",
+    "run_id", "domain", "external_id", "email", "linkedin_url", "dedup_key", "request_key",
+})
+
+
+class Ligne(tuple):
+    """Ligne lisible par position et par nom (comme sqlite3.Row), ``dict(ligne)`` compris."""
+
+    def __new__(cls, noms, valeurs):
+        valeurs = tuple("" if v is None and n in COLONNES_VIDES else v for n, v in zip(noms, valeurs))
+        obj = super().__new__(cls, valeurs)
+        obj._noms = tuple(noms)
+        return obj
+
+    def keys(self):
+        return list(self._noms)
+
+    def __getitem__(self, cle):
+        if isinstance(cle, str):
+            try:
+                cle = self._noms.index(cle)
+            except ValueError:
+                raise IndexError(f"No item with that key: {cle}") from None
+        return super().__getitem__(cle)
+
+
+def ligne(cursor, row) -> Ligne:
+    """Fabrique de lignes pour sqlite3 / aiosqlite (``db.row_factory = storage.ligne``)."""
+    return Ligne([d[0] for d in cursor.description], row)
+
+
 _BACKENDS: dict[str, StorageBackend] = {}
+# NOWEL RH : backend Postgres (Supabase) du moteur, voir sellbird/storage_pg.py.
+_BUILTIN = {"pg": "sellbird.storage_pg:PgBackend"}
 _ENTRY_POINTS_LOADED = False
 
 
@@ -84,6 +122,12 @@ def split(locator) -> tuple[StorageBackend | None, str]:
         return None, text
     _load_entry_points()
     backend = _BACKENDS.get(prefix)
+    if backend is None and prefix in _BUILTIN:
+        # NOWEL RH : backends livrés avec le moteur, chargés à la première utilisation.
+        module, _, attr = _BUILTIN[prefix].partition(":")
+        from importlib import import_module
+        register_backend(prefix, getattr(import_module(module), attr)())
+        backend = _BACKENDS[prefix]
     if backend is None:
         raise LookupError(f"no storage backend is registered for '{prefix}:'")
     return backend, rest

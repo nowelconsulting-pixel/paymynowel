@@ -1,6 +1,6 @@
 -- NOWEL RH · Migration 0007 — Paramètres initiaux et version du schéma.
 -- Rejouable : une valeur déjà présente (modifiée par Florian) n'est jamais écrasée, sauf
--- schema_version, qui suit toujours la dernière migration jouée.
+-- schema_version, qui monte avec chaque migration et ne redescend jamais.
 
 begin;
 
@@ -19,7 +19,9 @@ insert into public.parametres (cle, valeur) values
   ('envoi_pause', 'false'::jsonb)
 on conflict (cle) do nothing;
 
+-- Jamais de retour en arrière : rejouer une migration plus ancienne ne baisse pas la version.
 insert into public.parametres (cle, valeur) values ('schema_version', '7'::jsonb)
-on conflict (cle) do update set valeur = excluded.valeur, updated_at = now();
+on conflict (cle) do update set valeur = excluded.valeur, updated_at = now()
+  where (public.parametres.valeur)::int < (excluded.valeur)::int;
 
 commit;

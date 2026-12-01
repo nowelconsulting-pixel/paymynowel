@@ -328,7 +328,7 @@ class Sender:
         since = midnight.astimezone(timezone.utc).replace(tzinfo=None).isoformat()
         async with storage.connect(self.state.db_path) as db:
             async with db.execute(
-                "SELECT COUNT(*) FROM prospects "
+                "SELECT COUNT(*) FROM personnes "
                 "WHERE status = 'contacted' AND datetime(updated_at) >= datetime(?)",
                 (since,),
             ) as cursor:

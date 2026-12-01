@@ -7,7 +7,6 @@ the "Mark as sent" toggle (never erases a reply, refuses unknown prospects).
 
 import asyncio
 import json
-import sqlite3
 from datetime import datetime, timezone
 
 import pytest
@@ -15,6 +14,7 @@ from fastapi.testclient import TestClient
 
 import sellbird.dashboard as dash
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 ORIGIN = "http://127.0.0.1:5555"
 
@@ -43,18 +43,18 @@ def client(env):
 
 
 def _sql(env, query, params=()):
-    with sqlite3.connect(env["db"]) as db:
+    with base_directe.connexion(env["db"]) as db:
         db.execute(query, params)
 
 
 def _prospect(env, pid, email, email_status="verified", status="new"):
-    _sql(env, "INSERT INTO prospects (id, first_name, last_name, email, email_status, "
+    _sql(env, "INSERT INTO personnes (id, first_name, last_name, email, email_status, "
               "status, company) VALUES (?, '', '', ?, ?, ?, 'Acme')",
          (pid, email, email_status, status))
 
 
 def _campaign(env, cid, prospect_ids):
-    _sql(env, "INSERT INTO campaigns (id, name, channel, sequence_json, prospect_ids_json, "
+    _sql(env, "INSERT INTO campagnes (id, name, channel, sequence_json, prospect_ids_json, "
               "status) VALUES (?, ?, 'email', ?, ?, 'draft')",
          (cid, cid, json.dumps([{"step": 1, "subject": "hi", "body": "Hi {{company}}",
                                  "delay_days": 0}]), json.dumps(prospect_ids)))
@@ -84,20 +84,20 @@ def test_mark_sent_and_undo(client, env):
     _prospect(env, "p1", "a@acme.test")
     assert client.post("/api/prospects/p1/sent", json={"sent": True}).json()["sent"] is True
     assert client.get("/api/campaigns").json() == []  # no campaign needed to toggle
-    with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT status FROM prospects").fetchone()[0] == "contacted"
-        assert db.execute("SELECT action_type FROM actions").fetchone()[0] == "manual_send"
+    with base_directe.connexion(env["db"]) as db:
+        assert db.execute("SELECT status FROM personnes").fetchone()[0] == "contacted"
+        assert db.execute("SELECT action_type FROM actions_moteur").fetchone()[0] == "manual_send"
     client.post("/api/prospects/p1/sent", json={"sent": False})
-    with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT status FROM prospects").fetchone()[0] == "new"
+    with base_directe.connexion(env["db"]) as db:
+        assert db.execute("SELECT status FROM personnes").fetchone()[0] == "new"
 
 
 def test_unticking_never_erases_a_reply(client, env):
     _prospect(env, "p1", "a@acme.test", status="replied")
     r = client.post("/api/prospects/p1/sent", json={"sent": False}).json()
     assert r == {"success": True, "sent": True, "status": "replied"}
-    with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT status FROM prospects").fetchone()[0] == "replied"
+    with base_directe.connexion(env["db"]) as db:
+        assert db.execute("SELECT status FROM personnes").fetchone()[0] == "replied"
 
 
 def test_unknown_prospect_is_refused(client):
@@ -119,7 +119,7 @@ def _outbox(env, oid, pid, status, step=1, campaign="c1"):
 
 
 def _status(env, table, row_id):
-    with sqlite3.connect(env["db"]) as db:
+    with base_directe.connexion(env["db"]) as db:
         return db.execute(f"SELECT status FROM {table} WHERE id = ?", (row_id,)).fetchone()[0]
 
 
@@ -138,7 +138,7 @@ def test_undo_puts_the_prospect_and_their_drafts_back_for_review(client, env):
     client.post("/api/prospects/p1/sent", json={"sent": True})
     assert _status(env, "outbox", "o1") == "cancelled"
     assert client.post("/api/prospects/p1/sent", json={"sent": False}).json()["sent"] is False
-    assert _status(env, "prospects", "p1") == "queued"   # not 'new': the Writer won't redraft
+    assert _status(env, "personnes", "p1") == "queued"   # not 'new': the Writer won't redraft
     assert _status(env, "outbox", "o1") == "pending_review"  # back for review
 
 
@@ -155,7 +155,7 @@ def test_unticking_someone_sellbird_emailed_is_refused(client, env):
     _outbox(env, "o1", "p1", "sent")
     r = client.post("/api/prospects/p1/sent", json={"sent": False})
     assert r.status_code == 409
-    assert _status(env, "prospects", "p1") == "contacted"
+    assert _status(env, "personnes", "p1") == "contacted"
 
 
 def test_recipients_say_who_can_be_sent_by_hand(client, env):
@@ -182,7 +182,7 @@ def test_no_gmail_button_while_sellbird_can_send_but_a_hand_send_can_still_be_re
     r = client.get("/api/campaigns").json()[0]["recipients"][0]
     assert r["can_send_by_hand"] is False and r["can_mark_sent"] is True
     assert client.post("/api/prospects/p1/sent", json={"sent": True}).json()["sent"] is True
-    assert _status(env, "prospects", "p1") == "contacted"
+    assert _status(env, "personnes", "p1") == "contacted"
     assert _status(env, "outbox", "o1") == "cancelled"
 
 
@@ -260,11 +260,11 @@ def test_a_hand_sent_prospect_is_marked_for_the_sender(client, env):
     client.post("/api/prospects/p1/sent", json={"sent": True})
     r = client.get("/api/campaigns").json()[0]["recipients"][0]
     assert r["sent_by_hand"] is True and r["can_send_by_hand"] is False
-    with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT value FROM settings WHERE key = 'manual_send:p1'").fetchone()[0] == "queued"
+    with base_directe.connexion(env["db"]) as db:
+        assert db.execute("SELECT value FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone()[0] == "queued"
     client.post("/api/prospects/p1/sent", json={"sent": False})
-    with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT 1 FROM settings WHERE key = 'manual_send:p1'").fetchone() is None
+    with base_directe.connexion(env["db"]) as db:
+        assert db.execute("SELECT 1 FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone() is None
 
 
 def test_ticking_someone_sellbird_emailed_changes_nothing(client, env):
@@ -278,16 +278,16 @@ def test_ticking_someone_sellbird_emailed_changes_nothing(client, env):
 def test_undo_after_a_reply_keeps_the_reply(client, env):
     _prospect(env, "p1", "a@acme.test", status="queued")
     client.post("/api/prospects/p1/sent", json={"sent": True})
-    _sql(env, "UPDATE prospects SET status = 'replied'")
+    _sql(env, "UPDATE personnes SET status = 'replied'")
     client.post("/api/prospects/p1/sent", json={"sent": False})
-    assert _status(env, "prospects", "p1") == "replied"
+    assert _status(env, "personnes", "p1") == "replied"
 
 
 @pytest.mark.parametrize("payload", [[], "x", {"sent": "false"}])
 def test_a_body_that_is_not_an_object_is_refused(client, env, payload):
     _prospect(env, "p1", "a@acme.test")
     assert client.post("/api/prospects/p1/sent", json=payload).status_code == 400
-    assert _status(env, "prospects", "p1") == "new"
+    assert _status(env, "personnes", "p1") == "new"
 
 
 # ── When is sending by hand offered at all? ──
@@ -356,11 +356,11 @@ def test_mail_approved_while_marking_is_refused_and_the_marker_removed(client, e
 
     async def approved_meanwhile():
         _outbox(env, "o1", "p1", "approved")
-        with sqlite3.connect(env["db"]) as db:
-            assert db.execute("SELECT 1 FROM settings WHERE key = 'manual_send:p1'").fetchone()
+        with base_directe.connexion(env["db"]) as db:
+            assert db.execute("SELECT 1 FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone()
         return await real()
     monkeypatch.setattr(dash, "_sellbird_committed_ids", approved_meanwhile)
     assert client.post("/api/prospects/p1/sent", json={"sent": True}).status_code == 409
-    with sqlite3.connect(env["db"]) as db:
-        assert db.execute("SELECT 1 FROM settings WHERE key = 'manual_send:p1'").fetchone() is None
-    assert _status(env, "prospects", "p1") == "queued"
+    with base_directe.connexion(env["db"]) as db:
+        assert db.execute("SELECT 1 FROM reglages_moteur WHERE key = 'manual_send:p1'").fetchone() is None
+    assert _status(env, "personnes", "p1") == "queued"

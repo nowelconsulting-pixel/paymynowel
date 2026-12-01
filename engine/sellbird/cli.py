@@ -134,7 +134,7 @@ def cmd_run(args):
     """Start Sellbird's heartbeat loop."""
     from sellbird.main import main
 
-    main()
+    main(une_fois=getattr(args, "un_cycle", False))
 
 
 def cmd_train(args):
@@ -419,13 +419,16 @@ def cmd_companies(args):
     from datetime import date
     from sellbird.config import load_config
     from sellbird.paths import PROJECT_ROOT
+    from sellbird import storage
     from sellbird.register import build_register, sqlite_query, to_csv
-    from sellbird.state import DB_PATH
+    from sellbird.state import StateManager
 
-    if not DB_PATH.exists():
+    # NOWEL RH : la base est celle que StateManager résout (SQLite ou Postgres).
+    base = StateManager().db_path
+    if not storage.exists(base):
         print("\n  No database yet: run 'sellbird discover' or 'sellbird run' first.\n")
         return
-    rows = asyncio.run(build_register(sqlite_query(DB_PATH), load_config()))
+    rows = asyncio.run(build_register(sqlite_query(base), load_config()))
     out = Path(args.out) if args.out else (
         PROJECT_ROOT / "data" / "exports" / f"company-register-{date.today():%Y-%m-%d}.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1298,6 +1301,8 @@ def main():
 
     # sellbird run
     sub = subparsers.add_parser("run", help="Start Sellbird's heartbeat loop")
+    sub.add_argument("--un-cycle", action="store_true",
+                     help="NOWEL RH : un seul cycle puis arrêt (hébergement par GitHub Actions)")
     sub.set_defaults(func=cmd_run)
 
     # sellbird train <url>

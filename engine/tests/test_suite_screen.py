@@ -1,7 +1,9 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Everything Sellbird does: every part of the suite with its state."""
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from tests.test_suite_screens import agent  # noqa: F401  (fixture)
+from tests import base_directe  # NOWEL RH
 
 
 def test_every_part_has_a_state_and_hosted_parts_have_no_button(client):  # noqa: F811
@@ -19,6 +21,8 @@ def test_every_part_has_a_state_and_hosted_parts_have_no_button(client):  # noqa
     assert by["Brand mentions"]["state"] == "off"
 
 
+# NOWEL RH : publications sociales et mentions reportées (tables non reprises dans le schéma cible).
+@base_directe.tableau_de_bord
 def test_switching_a_feature_on_changes_its_state(client):  # noqa: F811
     client.post("/api/social/playbooks/finished_work", json={"active": True})
     client.post("/api/mentions/watches", json={"term": "Example Roofing"})

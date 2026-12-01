@@ -1,15 +1,16 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """/api/stats pipeline: one funnel stage per contact. Prospect status stops at
 "replied"; how the reply went comes from the latest conversation."""
 
 import asyncio
-import sqlite3
 
 from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 def _sql(db, query, params=()):
-    with sqlite3.connect(db) as conn:
+    with base_directe.connexion(db) as conn:
         conn.execute(query, params)
     conn.close()
 
@@ -20,8 +21,8 @@ def test_pipeline_buckets_each_contact_once(client):
     people = [("a", "new"), ("b", "queued"), ("c", "contacted"), ("d", "replied"), ("e", "replied"),
               ("f", "replied"), ("g", "replied"), ("h", "lost"), ("i", "opted_out"), ("j", "replied"), ("k", "contacted")]
     for pid, status in people:
-        _sql(db, "INSERT INTO prospects (id, first_name, status) VALUES (?, 'X', ?)", (pid, status))
-    _sql(db, "UPDATE prospects SET email_status = 'invalid' WHERE id = 'k'")   # bounced
+        _sql(db, "INSERT INTO personnes (id, first_name, status) VALUES (?, 'X', ?)", (pid, status))
+    _sql(db, "UPDATE personnes SET email_status = 'invalid' WHERE id = 'k'")   # bounced
     convos = [
         ("c1", "d", "question", "engaged", "2026-10-01"),
         ("c2", "e", "interested", "engaged", "2026-10-01"),
@@ -51,7 +52,7 @@ def test_a_paused_brain_is_on_today_not_hidden(client, monkeypatch):
     import sellbird.dashboard as dash
     asyncio.run(StateManager(str(client.db_path)).init_db())
     monkeypatch.setattr(dash, "_active_provider", lambda: "codex")
-    _sql(client.db_path, "INSERT INTO settings (key, value) VALUES (?, ?)",
+    _sql(client.db_path, "INSERT INTO reglages_moteur (key, value) VALUES (?, ?)",
          (__import__("sellbird.brain", fromlist=["x"]).BRAIN_STATUS_KEY,
           _json.dumps({"provider": "codex", "status": "paused", "reason": "codex login expired"})))
     items = client.get("/api/today").json()["items"]
@@ -63,9 +64,9 @@ def test_a_run_that_went_quiet_is_not_shown_as_running(client):
     from datetime import datetime, timedelta, timezone
     asyncio.run(StateManager(str(client.db_path)).init_db())
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    _sql(client.db_path, "INSERT INTO runs (id, stage, status, started_at) VALUES ('old', 'profile', 'running', ?)",
+    _sql(client.db_path, "INSERT INTO executions (id, stage, status, started_at) VALUES ('old', 'profile', 'running', ?)",
          ((now - timedelta(hours=2)).isoformat(),))
-    _sql(client.db_path, "INSERT INTO runs (id, stage, status, started_at) VALUES ('new', 'profile', 'running', ?)",
+    _sql(client.db_path, "INSERT INTO executions (id, stage, status, started_at) VALUES ('new', 'profile', 'running', ?)",
          ((now - timedelta(minutes=2)).isoformat(),))
     runs = {r["id"]: r["status"] for r in client.get("/api/runs").json()}
     assert runs == {"old": "stalled", "new": "running"}

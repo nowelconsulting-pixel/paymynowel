@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Tests for tech detection, company signals storage, and prospect export."""
 
 import os
@@ -11,6 +12,7 @@ from sellbird.models.company import Company
 from sellbird.models.prospect import Prospect
 from sellbird.integrations.tech_detect import detect_tech
 from sellbird.export import collect_prospects, export_prospects_csv, to_csv, CSV_COLUMNS
+from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
 @pytest_asyncio.fixture
@@ -75,13 +77,13 @@ async def test_company_signals_roundtrip_and_merge(state):
     assert len(fetched.signals) == 2
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_legacy_company_rows_parse(state):
     """Rows written before v5 (empty JSON columns) must still load."""
-    import aiosqlite
-    async with aiosqlite.connect(state.db_path) as db:
+    async with base_directe.connexion_async(state.db_path) as db:
         await db.execute(
-            "INSERT INTO companies (id, name, domain, tech_stack_json, signals_json) "
+            "INSERT INTO comptes (id, name, domain, tech_stack_json, signals_json) "
             "VALUES ('c1', 'Old Co', 'old.com', '', 'not-json')"
         )
         await db.commit()
