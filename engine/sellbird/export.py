@@ -48,7 +48,7 @@ async def collect_prospects(
     if not include_all:
         # Opt-outs must not be reintroduced by an outreach filter. IS NOT also
         # preserves legacy NULL statuses; only known opt-outs are suppressed.
-        where.append("status IS NOT ?")
+        where.append("status IS DISTINCT FROM ?")
         params.append("opted_out")
         wanted = email_statuses if email_statuses is not None else DEFAULT_EMAIL_STATUSES
         if wanted:

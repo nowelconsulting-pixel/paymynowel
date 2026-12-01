@@ -1063,7 +1063,7 @@ class StateManager:
         async with self._connect() as db:
             await db.execute(
                 "UPDATE personnes SET status = ?, updated_at = ? "
-                "WHERE id = ? AND status IS NOT 'opted_out' "
+                "WHERE id = ? AND status IS DISTINCT FROM 'opted_out' "
                 # A booked meeting outlives a later reply: they stay booked.
                 "AND NOT (status = 'meeting' AND ? IN ('new', 'queued', 'contacted', 'replied', 'interested'))",
                 (status, _utcnow().isoformat(), prospect_id, status),
@@ -2478,8 +2478,8 @@ class StateManager:
                        (id, company_id, prospect_id, signal_code, collector,
                         value_num, value_text, confidence, evidence_url,
                         observed_at, run_id)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
-                           COALESCE(?, CURRENT_TIMESTAMP), ?)""",
+                   VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?,
+                           COALESCE(?, CURRENT_TIMESTAMP), NULLIF(?, ''))""",
                 (obs_id, company_id, prospect_id, signal_code, collector,
                  value_num, value_text, float(confidence), evidence_url,
                  observed_at, run_id),
@@ -2508,8 +2508,8 @@ class StateManager:
                        (id, company_id, prospect_id, signal_code, collector,
                         value_num, value_text, confidence, evidence_url,
                         observed_at, run_id)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
-                           COALESCE(?, CURRENT_TIMESTAMP), ?)""",
+                   VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?,
+                           COALESCE(?, CURRENT_TIMESTAMP), NULLIF(?, ''))""",
                 payload,
             )
             await db.commit()

@@ -94,7 +94,8 @@ create table if not exists public.personnes (
   desinscrite            boolean not null default false,
   created_at             timestamptz not null default now(),
   updated_at             timestamptz not null default now(),
-  check (first_name <> '' or last_name <> '' or company <> '' or company_id is not null)
+  -- Une personne a un nom, une entreprise ou au moins une adresse (demande entrante réduite à un e-mail).
+  check (first_name <> '' or last_name <> '' or company <> '' or company_id is not null or email is not null)
 );
 create unique index if not exists personnes_email_uq on public.personnes (lower(email)) where email is not null;
 create unique index if not exists personnes_linkedin_uq on public.personnes (linkedin_url) where linkedin_url is not null;
