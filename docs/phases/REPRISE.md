@@ -21,7 +21,7 @@ Phase 3, portage requête par requête (`engine/sellbird/state.py` d'abord, puis
 4. Après chaque tranche : suite SQLite au vert (obligatoire), tests du schéma au vert, commit, nouvelle mesure Postgres.
 5. Reste à traiter : `stage_events` (absente de Postgres, Q7 : l'historique passe par le journal des personnes), tests qui ouvrent SQLite directement (37 fichiers), verrou consultatif (`pg_try_advisory_lock`), mode « cycle unique » du moteur, tableau de bord non porté (QA7).
 
-Mesures Postgres : départ 2 145 réussis / 693 échecs / 36 erreurs ; les suivantes sont dans les messages de commit.
+Mesures Postgres : départ 2 145 réussis / 693 échecs / 36 erreurs ; dernière : 2 652 réussis / 212 échecs / 10 erreurs (les intermédiaires sont dans les messages de commit). Version de schéma attendue : 10.
 
 ## Comment travailler
 

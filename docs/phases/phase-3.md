@@ -9,10 +9,10 @@
 | Mesure | Départ (avant tout portage) | Maintenant |
 |---|---|---|
 | Suite du moteur **sur SQLite** | 2 874 réussis, 480 ignorés, 0 échec | **2 874 réussis, 480 ignorés, 0 échec** (vert à chaque commit) |
-| Suite du moteur **sur Postgres** (`NRH_BACKEND=pg`) | 2 145 réussis, 693 échecs, 36 erreurs | **2 577 réussis, 287 échecs, 10 erreurs** (avant la dernière correction des conversations) |
+| Suite du moteur **sur Postgres** (`NRH_BACKEND=pg`) | 2 145 réussis, 693 échecs, 36 erreurs | **2 652 réussis, 212 échecs, 10 erreurs** (dernière mesure) |
 | Tests du schéma (`tests/schema`) | 35 | **49 réussis** |
 
-Le moteur fonctionne déjà sur Postgres pour l'essentiel de ce que couvre la suite : 2 577 tests sur 2 874 (90 %).
+Le moteur fonctionne déjà sur Postgres pour l'essentiel de ce que couvre la suite : 2 652 tests sur 2 874 (92 %). Sur les 222 restants, environ 130 sont des tests qui ouvrent SQLite directement (à adapter, pas des défauts du moteur).
 
 ## 1. Ce qui a été fait
 
@@ -27,7 +27,8 @@ Le moteur fonctionne déjà sur Postgres pour l'essentiel de ce que couvre la su
 | `5365eb7` | Tranche 3 : faits sourcés, `IS DISTINCT FROM`, personne réduite à une adresse |
 | `e0e3a40` | Tranche 4 : fonctions de date et JSON au comportement de SQLite (Supabase 0009, testées contre SQLite), `LIKE` sur JSON, restes Codex et Instantly |
 | `4579fbd` | Tranche 5 : `stage_events` devient une vue sur le journal (Q7) ; colonne `rowid` (ordre d'insertion) dans Postgres |
-| (ce commit) | Conversations : références `NULL` |
+| `e33e0d9` | Conversations : références `NULL` ; compte rendu d'avancement |
+| (suivant) | Adresse et vérification d'une personne en SQL commun |
 
 Migrations Supabase ajoutées pendant la phase 3 :
 - `0008` : réglages du moteur, `instr()` ;
