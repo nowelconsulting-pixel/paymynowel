@@ -334,3 +334,41 @@ def test_no_autopilot_is_left_in_the_code_or_the_interface():
 # Fixtures du tableau de bord (client, agent), pour le chemin « API ».
 from tests.test_dashboard_signals import client  # noqa: E402,F401
 from tests.test_suite_screens import agent  # noqa: E402,F401
+
+
+# ── QA12 : prospection réservée aux comptes à IDCC vérifiée ─────────────────
+
+@pytest.mark.idcc_verifiee
+@pytest.mark.asyncio
+async def test_prospecting_without_a_verified_idcc_waits(state):
+    from sellbird.gate import IDCC_REQUIRED
+    sans_compte = await seed_prospect(state, email="a@nocompany.example")
+    item = await _approved(state, sans_compte, to_email="a@nocompany.example")
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert provider.sent == []
+    row = await state.get_outbox_item(item)
+    assert row["status"] == "pending_review" and IDCC_REQUIRED in row["error"]
+    assert [e["outbox_id"] for e in await _blocked_log(state)] == [item]
+
+
+@pytest.mark.idcc_verifiee
+@pytest.mark.asyncio
+async def test_prospecting_a_verified_idcc_account_goes(state):
+    pid = await _prospect_at(state, idcc=["1486"], certitude="verifie")
+    await _approved(state, pid)
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert [m["to"] for m in provider.sent] == ["jane@acme.com"]
+
+
+@pytest.mark.idcc_verifiee
+@pytest.mark.asyncio
+async def test_a_reply_is_not_held_by_the_idcc_rule(state):
+    pid = await seed_prospect(state, status="replied")
+    await state.add_outbox_item(prospect_id=pid, to_email="jane@acme.com", subject="Re: hi",
+                                body="Thanks, Thursday works.", send_at=_now_iso(), status="approved",
+                                approved_by="you", kind="reply")
+    provider = FakeProvider()
+    await make_sender(state, provider)._drain_due()
+    assert [m["to"] for m in provider.sent] == ["jane@acme.com"]

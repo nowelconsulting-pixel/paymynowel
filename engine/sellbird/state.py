@@ -728,6 +728,15 @@ MIGRATIONS: list[str] = [
     ALTER TABLE comptes ADD COLUMN idcc TEXT DEFAULT '[]';
     ALTER TABLE comptes ADD COLUMN idcc_certitude TEXT DEFAULT 'hypothese';
     """,
+    # ── v29 (NOWEL RH, phase 5) : identité SIRENE d'un compte, certitude et extrait d'un fait,
+    # comme dans Postgres (supabase/migrations/0002). ──
+    """
+    ALTER TABLE comptes ADD COLUMN siren TEXT;
+    ALTER TABLE comptes ADD COLUMN siret_siege TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS comptes_siren_uq ON comptes(siren) WHERE siren IS NOT NULL;
+    ALTER TABLE observations ADD COLUMN certitude TEXT DEFAULT 'probable';
+    ALTER TABLE observations ADD COLUMN extrait TEXT DEFAULT '';
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -3259,6 +3268,53 @@ class StateManager:
             await db.commit()
 
     # ── Actions Log ──
+
+    async def enregistrer_entreprise_fr(self, *, siren: str, nom: str, idcc: list[str],
+                                        idcc_certitude: str, siret_siege: str = "",
+                                        industry: str = "", company_size: str = "",
+                                        location: str = "", source_url: str = "") -> str:
+        """NOWEL RH (phase 5) : crée ou met à jour un compte par son SIREN ; rend son id."""
+        idcc_val = list(idcc) if storage.manages_schema(self.db_path) else json.dumps(list(idcc))
+        async with self._connect() as db:
+            async with db.execute("SELECT id FROM comptes WHERE siren = ?", (siren,)) as cur:
+                row = await cur.fetchone()
+            if row:
+                cid = row[0]
+                await db.execute(
+                    "UPDATE comptes SET name = ?, siret_siege = NULLIF(?, ''), industry = ?, company_size = ?, "
+                    "location = ?, idcc = ?, idcc_certitude = ?, source_url = ?, updated_at = ? WHERE id = ?",
+                    (nom, siret_siege, industry, company_size, location, idcc_val, idcc_certitude,
+                     source_url, _utcnow().isoformat(), cid))
+            else:
+                cid = _new_id()
+                await db.execute(
+                    "INSERT INTO comptes (id, name, siren, siret_siege, industry, company_size, location, "
+                    "idcc, idcc_certitude, source, source_url) "
+                    "VALUES (?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, 'sirene', ?)",
+                    (cid, nom, siren, siret_siege, industry, company_size, location, idcc_val,
+                     idcc_certitude, source_url))
+            await db.commit()
+        return cid
+
+    async def noter_fait(self, signal_code: str, *, company_id: str = "", prospect_id: str = "",
+                         collector: str, evidence_url: str, certitude: str,
+                         value_text: str = "", value_num: float | None = None, extrait: str = "") -> str:
+        """NOWEL RH (phase 5) : un fait sourcé (lien de vérification) avec sa certitude."""
+        if certitude not in ("verifie", "probable", "hypothese"):
+            raise ValueError(f"certitude inconnue : {certitude!r}")
+        if not evidence_url:
+            raise ValueError("un fait sans source n'est pas enregistré")
+        obs_id = _new_id()
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO observations (id, company_id, prospect_id, signal_code, collector, value_num, "
+                "value_text, confidence, evidence_url, certitude, extrait) "
+                "VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?)",
+                (obs_id, company_id, prospect_id, signal_code, collector, value_num, value_text,
+                 {"verifie": 1.0, "probable": 0.7, "hypothese": 0.4}[certitude], evidence_url,
+                 certitude, extrait))
+            await db.commit()
+        return obs_id
 
     async def compte_pour_envoi(self, company_id: str) -> dict | None:
         """NOWEL RH (phase 4) : ce que la garde avant envoi lit d'un compte (exclusion,

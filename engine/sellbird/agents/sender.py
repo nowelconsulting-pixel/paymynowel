@@ -618,7 +618,8 @@ class Sender:
         # NOWEL RH (phase 4) : mention d'information, compte exclu, convention non confirmée.
         account = await self.state.compte_pour_envoi(getattr(prospect, "company_id", "") or "")
         problems = human_control_problems(
-            item, self._outgoing_body(item), compliance_of(self.config).opt_out_line, account)
+            item, self._outgoing_body(item), compliance_of(self.config).opt_out_line, account,
+            idcc_required=compliance_of(self.config).idcc_verifiee_obligatoire)
         if problems:
             status = "cancelled" if any(st == "cancelled" for st, _ in problems) else "pending_review"
             return status, "; ".join(motif for _, motif in problems)[:300]

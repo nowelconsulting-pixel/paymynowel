@@ -262,6 +262,7 @@ NO_HUMAN_APPROVAL = "aucun accord humain enregistré (qui et quand)"
 NO_INFORMATION_NOTICE = "sans mention d'information (ligne d'opposition absente)"
 ACCOUNT_EXCLUDED = "compte exclu"
 IDCC_NOT_CONFIRMED = "convention collective non confirmée"
+IDCC_REQUIRED = "prospection réservée aux comptes à convention collective vérifiée"
 
 
 def human_approval_problem(item: dict) -> str:
@@ -273,7 +274,8 @@ def human_approval_problem(item: dict) -> str:
 
 
 def human_control_problems(item: dict, outgoing_body: str, opt_out_line: str,
-                           account: dict | None = None) -> list[tuple[str, str]]:
+                           account: dict | None = None,
+                           idcc_required: bool = False) -> list[tuple[str, str]]:
     """Ce qui interdit l'envoi au titre du contrôle humain, en (statut, motif).
 
     - sans accord humain enregistré : le message revient « à valider » ;
@@ -281,7 +283,9 @@ def human_control_problems(item: dict, outgoing_body: str, opt_out_line: str,
       d'opposition (compliance.opt_out_line) ; il revient « à valider » ;
     - compte exclu (client, refus, concurrent) : le message est annulé ;
     - convention déclarée mais non vérifiée : le message serait fondé sur une convention
-      non confirmée ; il revient « à valider ».
+      non confirmée ; il revient « à valider » ;
+    - avec ``idcc_required`` (QA12) : un message de prospection vers un compte sans IDCC
+      vérifiée revient « à valider ».
     Les oppositions (adresse ou domaine) sont contrôlées avant, par Sender._blocked.
     """
     problems: list[tuple[str, str]] = []
@@ -292,6 +296,10 @@ def human_control_problems(item: dict, outgoing_body: str, opt_out_line: str,
         line = (opt_out_line or "").strip()
         if not line or line not in (outgoing_body or ""):
             problems.append(("pending_review", NO_INFORMATION_NOTICE))
+    if idcc_required and item.get("kind", "sequence") == "sequence" and not (
+            account and account.get("idcc") and account.get("idcc_certitude") == "verifie"):
+        # QA12 : en prospection sortante, seulement un compte à IDCC vérifiée.
+        problems.append(("pending_review", IDCC_REQUIRED))
     if account:
         if account.get("exclusion"):
             problems.append(("cancelled", f"{ACCOUNT_EXCLUDED} ({account['exclusion']})"))

@@ -26,6 +26,7 @@ FAKE_HELP = "\n".join(f"  {flag} <value>   test" for flag in claude_runtime.REQU
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_claude_cli: runs the installed Claude CLI (no stand-in)")
+    config.addinivalue_line("markers", "idcc_verifiee: test de la règle QA12 (IDCC vérifiée), active")
 
 
 @pytest.fixture(autouse=True)
@@ -74,6 +75,26 @@ def _no_home_seeding(monkeypatch):
 # Chaque chemin de base SQLite d'un test est redirigé vers une base Postgres vierge, créée à
 # partir d'un modèle déjà migré (supabase/migrations/), puis supprimée en fin de session.
 # Sans NRH_BACKEND=pg, rien ne change : la suite tourne sur SQLite comme avant.
+# ── QA12 (Florian, 01/12/2026) : prospection réservée aux comptes à IDCC vérifiée ──
+# La règle est active par défaut dans le moteur (ComplianceConfig.idcc_verifiee_obligatoire).
+# La suite héritée de Sellbird envoie à des prospects sans compte : elle tourne sans la règle,
+# qui est vérifiée explicitement par les tests marqués « idcc_verifiee »
+# (tests/test_controle_humain.py).
+@pytest.fixture(autouse=True)
+def _qa12_hors_tests_dedies(request, monkeypatch):
+    if request.node.get_closest_marker("idcc_verifiee"):
+        yield
+        return
+    import sellbird.agents.sender as sender_mod
+    reel = sender_mod.compliance_of
+
+    def compliance_of(config):
+        return reel(config).model_copy(update={"idcc_verifiee_obligatoire": False})
+
+    monkeypatch.setattr(sender_mod, "compliance_of", compliance_of)
+    yield
+
+
 if os.environ.get("NRH_BACKEND") == "pg":
     import psycopg  # noqa: E402
 
