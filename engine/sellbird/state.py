@@ -1720,11 +1720,11 @@ class StateManager:
         async with self._connect() as db:
             await db.execute(
                 """UPDATE personnes
-                   SET email = ?, email_status = ?, email_verified = ?, updated_at = ?
+                   SET email = NULLIF(?, ''), email_status = ?, email_verified = ?, updated_at = ?
                    WHERE id = ?""",
                 (
                     _norm(email), email_status,
-                    1 if email_status == "verified" else 0,
+                    email_status == "verified",
                     _utcnow().isoformat(), prospect_id,
                 ),
             )

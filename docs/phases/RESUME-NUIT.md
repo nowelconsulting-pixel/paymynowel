@@ -8,7 +8,7 @@ Mis à jour à la fin de chaque phase. État au moment de la dernière mise à j
 |---|---|---|---|
 | 1 — Dépôt unifié et nettoyage | ✅ Terminée | `phase-1` | https://github.com/nowelconsulting-pixel/paymynowel/pull/1 |
 | 2 — Schéma Supabase cible | ✅ Terminée (validation du schéma par Florian en attente) | `phase-2` | https://github.com/nowelconsulting-pixel/paymynowel/pull/2 |
-| 3 — Moteur sur Postgres | ⏳ En cours (90 % de la suite verte sur Postgres) | `phase-3` | pull request en brouillon (voir ci-dessous) |
+| 3 — Moteur sur Postgres | ⏳ En cours (90 % de la suite verte sur Postgres) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 (brouillon) |
 | 4 — Contrôle humain renforcé | Non commencée | — | — |
 | 5 — Sourcing français (code et tests simulés) | Non commencée | — | — |
 
