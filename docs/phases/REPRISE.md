@@ -9,11 +9,19 @@ Mode autonome de nuit du 30/11/2026 (consignes de Florian : phases 1 → 4 puis 
 | 0 | `claude/quirky-johnson-muik54` | Validée par Florian | `phase-0-audit.md` |
 | 1 | `phase-1` | Terminée, pull request ouverte | `phase-1.md` |
 | 2 | `phase-2` (part de `phase-1`) | Terminée, pull request ouverte (validation du schéma en attente) | `phase-2.md` |
-| 3 | `phase-3` (part de `phase-2`) | À commencer | — |
+| 3 | `phase-3` (part de `phase-2`) | **En cours** : backend `pg:`, noms de tables communs, tranche 1 du portage | `phase-3.md` (à écrire en fin de phase) |
 
 ## Prochaine étape exacte
 
-Phase 3 : créer `phase-3` depuis `phase-2` ; démarrer le Postgres local s'il est arrêté (`tests/README.md`) ; décision écrite sur la bibliothèque (psycopg 3 asynchrone) ; backend `pg:` dans `engine/sellbird/storage.py` ; réécriture des requêtes de `state.py` table par table en s'appuyant sur `docs/phases/phase-0-annexe-sql.md` et `docs/decisions/2026-12-01-conventions-schema.md`.
+Phase 3, portage requête par requête (`engine/sellbird/state.py` d'abord, puis `mailboxes.py`, `register.py`, `export.py`, `agents/sender.py`) :
+
+1. Démarrer le Postgres local s'il est arrêté (`tests/README.md`).
+2. Mesurer : `cd engine && NRH_BACKEND=pg python -m pytest -q -rf tests` ; regrouper les erreurs par cause (`grep -E '^E +(psycopg|sqlite3)'`).
+3. Réécrire en SQL commun (décision « architecture du portage ») : `ON CONFLICT` au lieu de `INSERT OR IGNORE/REPLACE` ; dates calculées en Python au lieu de `datetime('now', …)` / `date()` / `julianday` ; tri par `created_at, id` au lieu de `rowid` ; `NULLIF(?, '')` à l'écriture et `COALESCE(x, '')` à la lecture pour les colonnes de `storage.COLONNES_VIDES` ; booléens Python ; JSON via une fonction de dialecte.
+4. Après chaque tranche : suite SQLite au vert (obligatoire), tests du schéma au vert, commit, nouvelle mesure Postgres.
+5. Reste à traiter : `stage_events` (absente de Postgres, Q7 : l'historique passe par le journal des personnes), tests qui ouvrent SQLite directement (37 fichiers), verrou consultatif (`pg_try_advisory_lock`), mode « cycle unique » du moteur, tableau de bord non porté (QA7).
+
+Mesures Postgres : départ 2 145 réussis / 693 échecs / 36 erreurs ; les suivantes sont dans les messages de commit.
 
 ## Comment travailler
 
