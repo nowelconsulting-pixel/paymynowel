@@ -24,13 +24,19 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 
 ## Prochaine étape exacte
 
-Phases 3 et 4 terminées (consigne du 01/12/2026 : phase 3 puis phase 4). La suite attend Florian :
+Consigne du 01/12/2026 (après phases 3 et 4) : A (schéma 0016) puis C.1 (phase 5 resserrée), mode économe. Branche `phase-5` (part de `phase-4`).
 
-1. Revue du schéma (PR 2, migrations 0001 à 0015) et des PR 3 et 4.
-2. Réponses aux questions QA9 à QA14 (`questions-en-attente.md`).
-3. Feu vert pour la phase 5 (sourcing français, PROMPT_MAITRE § 11), à faire sur une branche `phase-5` partant de `phase-4`.
+- A : fait (migration 0016, tests du schéma 60, banc Postgres adapté). Décision : `docs/decisions/2026-12-01-accord-humain-positif.md`.
+- C.1, à faire dans cet ordre :
+  1. adaptateur API Recherche d'entreprises (réseau réel autorisé, 7 appels/s max) : SIREN, IDCC, effectif 10-49, dirigeants, site ;
+  2. BODACC (réseau réel autorisé) ;
+  3. adaptateur France Travail (simulé, prêt à brancher, signal « offre d'emploi paie ») ;
+  4. enrichissement : site, dirigeant ou RAF, adresse vérifiée Reoon (simulé, prêt à brancher) ;
+  5. garde QA12 : prospection sortante seulement vers comptes à IDCC vérifiée ;
+  6. échantillon réel 30 entreprises IDCC 1486 10-49 salariés → `docs/phases/phase-5-echantillon.md`.
+- Puis C.2 (gabarit de séquence), C.3 (écran de validation), C.4 (`docs/phases/mise-en-service.md`).
 
-Mesures de fin de phase 4 : SQLite 2 817 / 481 ignorés / 0 échec ; Postgres 2 728 réussis / 0 échec / 81 échecs attendus (tableau de bord) ; schéma 51. Version de schéma attendue : 15.
+Mesures après A : SQLite 2 816 réussis / 0 échec ; Postgres 0 échec (81 attendus, tableau de bord) ; schéma 60. Version de schéma attendue : 16.
 
 ## Comment travailler
 

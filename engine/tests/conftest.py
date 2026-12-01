@@ -84,6 +84,7 @@ if os.environ.get("NRH_BACKEND") == "pg":
 
     _MODELE = "nrh_modele_" + os.urandom(4).hex()
     _BASES: dict[str, str] = {}
+    _BANC: dict[str, str] = {}
 
     def _base_pour(chemin: str) -> str:
         chemin = str(chemin)
@@ -105,11 +106,26 @@ if os.environ.get("NRH_BACKEND") == "pg":
                 c.execute(m.read_text(encoding="utf-8"))
             from tests import base_directe
             c.execute(base_directe.BANC_SQL)
+            # L'utilisateur authentifié du banc : sur Postgres, seul un humain approuve (0016).
+            _BANC["uid"] = c.execute("insert into auth.users (email) values ('banc@nowelrh.test') "
+                                     "returning id::text").fetchone()[0]
+            c.execute("update public.profiles set role = 'admin' where id = %s", (_BANC["uid"],))
 
     def pytest_sessionfinish(session, exitstatus):
         with psycopg.connect(dsn_for("postgres"), autocommit=True) as c:
             for nom in list(_BASES.values()) + [_MODELE]:
                 c.execute(f'drop database if exists "{nom}" with (force)')
+
+    async def _approuver_comme_humain(locator: str, item_id: str) -> int:
+        """Accord d'un utilisateur authentifié (request.jwt.claims), comme depuis le cockpit."""
+        import json
+
+        async with await psycopg.AsyncConnection.connect(dsn_for(locator[3:]), autocommit=True) as c:
+            await c.execute("select set_config('request.jwt.claims', %s, false)",
+                            (json.dumps({"sub": _BANC["uid"], "role": "authenticated"}),))
+            cur = await c.execute("update public.outbox set status = 'approved', error = '' "
+                                  "where id = %s and status = 'pending_review'", (item_id,))
+            return cur.rowcount
 
     @pytest.fixture(autouse=True)
     def _postgres_pour_chaque_base(monkeypatch):
@@ -134,9 +150,57 @@ if os.environ.get("NRH_BACKEND") == "pg":
                     await db.execute("INSERT INTO campagnes (id, name, status) VALUES (?, ?, 'completed') "
                                      "ON CONFLICT DO NOTHING", (campagne, "Campagne de test"))
                     await db.commit()
-            return await ajout(self, *args, **kwargs)
+            statut = kwargs.get("status", "pending_review")
+            if args or statut not in ("approved", "sending", "sent", "failed"):
+                return await ajout(self, *args, **kwargs)
+            # 0016 : sur Postgres, un message ne naît ni approuvé ni envoyé, et seul un humain
+            # approuve. Le test affirme un accord humain : le banc le rejoue comme il a lieu en
+            # production (brouillon, accord d'un utilisateur authentifié, puis envoi par le moteur).
+            from sellbird.gate import NOT_A_HUMAN
+            if statut != "failed" and (kwargs.get("approved_by") or "").strip() in NOT_A_HUMAN:
+                return await ajout(self, *args, **kwargs)      # refusé par le moteur, comme en vrai
+            item = await ajout(self, **{**kwargs, "status": "pending_review", "approved_by": ""})
+            if item:
+                await _approuver_comme_humain(self.db_path, item)
+                if statut in ("sending", "sent", "failed"):
+                    async with self._connect() as db:
+                        await db.execute("UPDATE outbox SET status = 'sending' WHERE id = ?", (item,))
+                        if statut == "failed":
+                            await db.execute("UPDATE outbox SET status = 'failed' WHERE id = ?", (item,))
+                        if statut == "sent":
+                            await db.execute("UPDATE outbox SET status = 'sent', sent_at = ? WHERE id = ?",
+                                             (kwargs.get("send_at") or _state_mod._utcnow().isoformat(), item))
+                        await db.commit()
+            return item
 
         monkeypatch.setattr(_state_mod.StateManager, "add_outbox_item", add_outbox_item)
+
+        maj = _state_mod.StateManager.update_outbox_item
+
+        async def update_outbox_item(self, item_id, **kwargs):
+            # 0016 : « sent » et « failed » seulement depuis « sending ». Un test qui prépare son
+            # cas en marquant envoyé un message approuvé passe d'abord par la prise en main, comme
+            # le Sender. Seuls les appels venus d'un fichier de test sont concernés : le moteur
+            # reste soumis à la règle.
+            import sys
+            appelant = sys._getframe(1).f_code.co_filename
+            if kwargs.get("status") in ("sent", "failed") and "/tests/" in appelant:
+                async with self._connect() as db:
+                    await db.execute("UPDATE outbox SET status = 'sending' WHERE id = ? AND status = 'approved'",
+                                     (item_id,))
+                    await db.commit()
+            return await maj(self, item_id, **kwargs)
+
+        monkeypatch.setattr(_state_mod.StateManager, "update_outbox_item", update_outbox_item)
+
+        async def approve_outbox(self, item_id=None):
+            # Sur Postgres, le moteur n'approuve jamais (0016) : l'accord donné par
+            # « sellbird outbox --approve » ou le tableau de bord est rejoué par l'utilisateur du banc.
+            if not item_id:
+                raise ValueError("each email is approved one by one: an outbox item id is required")
+            return await _approuver_comme_humain(self.db_path, item_id)
+
+        monkeypatch.setattr(_state_mod.StateManager, "approve_outbox", approve_outbox)
 
         # De même, des conversations sont ouvertes pour une personne fictive (« p »).
         ouvre = _state_mod.StateManager.add_conversation

@@ -107,7 +107,11 @@ begin
     execute format('drop trigger if exists nrh_banc_completer on public.%I', t);
     execute format('create trigger nrh_banc_completer before insert or update on public.%I '
                    'for each row execute function public.nrh_banc_completer()', t);
+    -- Les écritures directes des tests passent en mode « replica » (voir _ConnexionPg) : seuls
+    -- les triggers ENABLE ALWAYS s'y appliquent.
+    execute format('alter table public.%I enable always trigger nrh_banc_completer', t);
   end loop;
+  alter table public.comptes enable always trigger comptes_exclusion;
 end $$;
 """
 
@@ -152,6 +156,9 @@ class _ConnexionPg:
         _OUVERTES.append(self._c)
         self._c.execute("SET TIME ZONE 'UTC'")
         self._c.execute("SET nrh.banc_direct = 'on'")
+        # Un test qui prépare un état (un message déjà envoyé, par exemple) écrit en dehors des
+        # gardes de la file de validation (0016) : ce n'est pas le moteur qui agit.
+        self._c.execute("SET session_replication_role = replica")
         self._c.commit()
         self.row_factory = None
 
@@ -215,4 +222,5 @@ async def connexion_async(chemin, *args, **kwargs):
     async with storage.connect(loc) as db:
         if loc.startswith("pg:"):
             await db.execute("SET nrh.banc_direct = 'on'")   # écriture directe d'un test
+            await db.execute("SET session_replication_role = replica")
         yield db

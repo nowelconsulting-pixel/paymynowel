@@ -567,7 +567,7 @@ class Sender:
     async def _blocked(self, item: dict, prospect, allow_risky: bool) -> tuple[str, str] | None:
         """Why this email must not go out, as (status, error), or None."""
         if prospect is None:
-            return "failed", "prospect missing"
+            return "cancelled", "prospect missing"   # NOWEL RH (0016) : « failed » seulement après un envoi tenté
         # NOWEL RH (phase 4) : rien ne part sans accord humain enregistré (qui, quand).
         approval = human_approval_problem(item)
         if approval:
@@ -613,7 +613,8 @@ class Sender:
                 f"Sender: gate blocked email to {item['to_email']}: "
                 f"{gate.reasons}"
             )
-            return "failed", "gate: " + "; ".join(gate.reasons)[:300]
+            # NOWEL RH (0016) : refusé avant tout envoi, le message est « à corriger » (pas « failed »).
+            return "a_corriger", "gate: " + "; ".join(gate.reasons)[:300]
         # NOWEL RH (phase 4) : mention d'information, compte exclu, convention non confirmée.
         account = await self.state.compte_pour_envoi(getattr(prospect, "company_id", "") or "")
         problems = human_control_problems(
@@ -877,7 +878,7 @@ class Sender:
                         # UNKNOWN_ATTEMPTS answers of unknown on the same facts.
                         verdict = f"unknown after {clearance.unknown_attempts} checks"
                     await self.state.update_outbox_item(
-                        item["id"], status="failed",
+                        item["id"], status="cancelled",   # NOWEL RH (0016) : refusé avant envoi
                         error=f"precleared: {verdict}: {clearance.reason}"[:300],
                     )
                     logger.warning(
@@ -907,6 +908,8 @@ class Sender:
             # data. From now on nothing else can cancel this email.
             prospect = await self.state.get_prospect(item["prospect_id"])
             blocked = await self._blocked(item, prospect, allow_risky)
+            if blocked and blocked[0] == "a_corriger":
+                blocked = ("failed", blocked[1])   # après la prise en main (en cours d'envoi)
             if blocked:
                 await self.state.update_outbox_item(
                     item["id"], status=blocked[0], error=blocked[1])

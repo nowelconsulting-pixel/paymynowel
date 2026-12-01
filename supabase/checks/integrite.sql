@@ -42,5 +42,8 @@ select controle, critique, nombre from (
   union all select 13, 'signal immédiat sans alerte', false,
          (select count(*) from public.signaux s where s.niveau = 'immediat'
             and not exists (select 1 from public.alertes a where a.signal_id = s.id))
+  union all select 14, 'accord qui ne correspond à aucun profil', true,
+         (select count(*) from public.outbox o where o.status in ('approved', 'sending', 'sent')
+            and not exists (select 1 from public.profiles p where p.id::text = o.approved_by))
 ) controles
 order by ordre;

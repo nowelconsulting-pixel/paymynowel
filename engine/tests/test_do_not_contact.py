@@ -122,7 +122,7 @@ async def test_an_approved_email_to_a_listed_domain_never_leaves(state):
 
     assert provider.sent == [], "an email went to a do-not-contact domain"
     item = await state.get_outbox_item(item_id)
-    assert item["status"] == "failed"
+    assert item["status"] == "a_corriger"     # NOWEL RH (0016) : refusé avant tout envoi
     assert "do-not-contact" in item["error"]
 
 

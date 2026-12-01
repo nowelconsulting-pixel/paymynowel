@@ -4,6 +4,8 @@
 -- en cours d'envoi ou envoyé, les étiquettes qui ne nomment pas un humain : « autopilot » et
 -- « earlier » (accord dont l'auteur n'est pas connu). 0003 exigeait déjà un auteur non vide
 -- et une date d'accord.
+-- Complétée par 0016 : règle positive (seul un utilisateur authentifié approuve ; approved_by
+-- et valide_le posés par garde_outbox). Cette liste noire reste une défense supplémentaire.
 
 begin;
 
@@ -12,7 +14,7 @@ alter table public.outbox add constraint outbox_accord_humain
   check (status not in ('approved', 'sending', 'sent') or approved_by not in ('autopilot', 'earlier'));
 
 comment on column public.outbox.approved_by is
-  'Qui a donné l''accord : un humain nommé (utilisateur du cockpit, ou « you » pour l''opérateur local du moteur). Jamais « autopilot » ni « earlier ».';
+  'Qui a donné l''accord (voir 0016 : uuid de l''utilisateur authentifié). Jamais « autopilot » ni « earlier ».';
 
 insert into public.parametres (cle, valeur) values ('schema_version', '15'::jsonb)
 on conflict (cle) do update set valeur = excluded.valeur, updated_at = now()

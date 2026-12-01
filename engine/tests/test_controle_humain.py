@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Phase 4 — contrôle humain renforcé (PROMPT_MAITRE § 11).
 
@@ -18,7 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 from sellbird.gate import (
-    ACCOUNT_EXCLUDED, IDCC_NOT_CONFIRMED, NO_HUMAN_APPROVAL, NO_INFORMATION_NOTICE,
+    NOT_A_HUMAN, ACCOUNT_EXCLUDED, IDCC_NOT_CONFIRMED, NO_HUMAN_APPROVAL, NO_INFORMATION_NOTICE,
     human_control_problems,
 )
 from sellbird.integrations.mail_provider import InboundMessage
@@ -150,8 +151,8 @@ async def test_an_email_without_a_named_human_is_never_sent(state, who):
     try:
         await _write_raw(state, "o-raw", who, _now_iso())
     except Exception as e:      # Postgres : contrainte outbox_accord_humain (ou 0003 pour « »)
-        assert _pg(state) and ("outbox_accord_humain" in str(e) or "outbox_check" in str(e)
-                               or who == "")
+        assert _pg(state) and ("Seul un utilisateur authentifié" in str(e)
+                               or "outbox_accord_humain" in str(e) or "outbox_check" in str(e))
         return
     provider = FakeProvider()
     await make_sender(state, provider)._drain_due()
@@ -181,7 +182,8 @@ async def test_a_human_approval_is_sent(state):
     await make_sender(state, provider)._drain_due()
     assert [m["to"] for m in provider.sent] == ["jane@acme.com"]
     row = await state.get_outbox_item(item)
-    assert row["status"] == "sent" and row["approved_by"] == "you" and row["valide_le"]
+    # « you » sur SQLite (opérateur local) ; l'uuid de l'utilisateur authentifié sur Postgres (0016).
+    assert row["status"] == "sent" and row["approved_by"] not in NOT_A_HUMAN and row["valide_le"]
     assert await _blocked_log(state) == []
 
 
