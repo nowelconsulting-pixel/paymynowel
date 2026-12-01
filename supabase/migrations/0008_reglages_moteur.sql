@@ -24,7 +24,9 @@ create policy reglages_moteur_lecture on public.reglages_moteur for select to au
 create or replace function public.instr(texte text, motif text) returns integer
 language sql immutable as $$ select strpos(texte, motif) $$;
 
+-- Jamais de retour en arrière : rejouer une migration plus ancienne ne baisse pas la version.
 insert into public.parametres (cle, valeur) values ('schema_version', '8'::jsonb)
-on conflict (cle) do update set valeur = excluded.valeur, updated_at = now();
+on conflict (cle) do update set valeur = excluded.valeur, updated_at = now()
+  where (public.parametres.valeur)::int < (excluded.valeur)::int;
 
 commit;
