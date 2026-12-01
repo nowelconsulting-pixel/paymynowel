@@ -119,7 +119,7 @@ Le mécanisme reste couvert par les autres tests de `test_discover.py` (budget, 
 | Chaque retrait renvoie à l'inventaire | ✅ | Messages de commit et `engine/CHANGELOG-NOWEL-RH.md` (colonne « Référence ») |
 | Modules Reporter désactivés, pas supprimés | ✅ | `sellbird/reporter.py`, commit `d47a10e` |
 | `docs/LEGAL.md` | ✅ | Créé |
-| Branche dédiée et pull request | ✅ | Branche `phase-1` (lien de la pull request dans `RESUME-NUIT.md`) |
+| Branche dédiée et pull request | ✅ | Branche `phase-1` (lien de la pull request dans `RESUME.md`) |
 
 ## 6. Écarts et questions pour Florian
 

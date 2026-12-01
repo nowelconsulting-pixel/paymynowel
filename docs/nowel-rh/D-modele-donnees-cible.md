@@ -1,6 +1,6 @@
 # D — Modèle de données cible (Supabase / PostgreSQL)
 
-Une seule base Postgres. Les tables du socle GRAFFAGNINO sont gardées et élargies, celles de Sellbird sont portées ou fusionnées, six tables nouvelles portent les évolutions métier. Les noms sont indicatifs : Claude Code les fixe en phase 2 et documente tout écart.
+Une seule base Postgres. Les tables du socle GRAFFAGNINO sont gardées et élargies, celles de Sellbird sont portées ou fusionnées, six tables nouvelles portent les évolutions métier. Les noms sont indicatifs : Claude Code les fixe en phase 2 et documente tout écart. Noms retenus et correspondance avec Sellbird : `docs/decisions/2026-12-01-conventions-schema.md` (colonnes Sellbird gardées en anglais, nouvelles colonnes en français, validé par Florian le 01/12/2026).
 
 Règles communes : clé primaire UUID (ou texte si Sellbird l'exige, à justifier) ; `created_at` / `updated_at` en `timestamptz` ; RLS sur chaque table ; écritures du navigateur limitées aux tables métier éditables ; journal par triggers uniquement.
 
@@ -8,6 +8,7 @@ Règles communes : clé primaire UUID (ou texte si Sellbird l'exige, à justifie
 |---|---|---|---|
 | `profiles` | Socle | Utilisateurs, rôle (`admin`, `user`, `lecture`), actif | Dernier administrateur protégé (trigger du socle) |
 | `parametres` | Socle (+ réglages Sellbird non secrets) | Clé / valeur JSON : `schema_version`, seuils, plafonds, plages d'envoi, réglages des agents | Écriture : administrateurs |
+| `reglages_moteur` | Sellbird `settings` *(décision du 01/12/2026, validée par Florian)* | État technique du moteur, en clé / valeur texte : interrupteur d'envoi, état du cerveau, marqueurs par adresse, par compte ou par personne. Ce ne sont pas des réglages métier | Écriture : moteur seul ; lecture : utilisateurs actifs |
 | `documents` (+ bucket) | Socle | Propositions, contrats, exports | Privé |
 | `comptes` | Socle `prospects` + Sellbird `companies`, `register` | Raison sociale, SIREN (unique), SIRET siège, NAF, tranche et effectif, IDCC déclarée(s) et certitude, adresse, domaine, site, état de la relation (active, veille, sommeil, close), date de réveil, exclusion (client, refus, concurrent), responsable | SIREN unique ; un compte exclu ne peut recevoir aucun message |
 | `personnes` | Socle `contacts` + Sellbird `prospects` | Nom, fonction, rôle dans l'achat (utilisateur, relais, prescripteur, évaluateur économique, porteur, décideur, opposant, expert-comptable), pouvoir, influence, engagement, intérêt, principal, e-mail, statut de vérification, téléphone, lien LinkedIn saisi à la main, statut (en poste, partie), source, certitude, désinscrite | Une adresse = une personne ; un seul principal par compte ; nom ou entreprise obligatoire |
@@ -36,7 +37,7 @@ Règles communes : clé primaire UUID (ou texte si Sellbird l'exige, à justifie
 | `evenements_sortants` | Sellbird `events`, `event_deliveries` | Notifications vers d'autres outils (webhooks) | — |
 | `consommation` | Sellbird `usage_log`, `usage_events` | Appels au modèle et coûts par jour | — |
 
-Tables Sellbird non reprises : `texts`, `consents`, `phone_blocks` (SMS retirés) ; `mentions`, `mention_watches`, `social_posts`, `social_playbooks` (reportés : à recréer si la fonction est réactivée) ; `agent_requests` (remplacée par les droits Supabase) ; `settings` (absorbée par `parametres`).
+Tables Sellbird non reprises : `texts`, `consents`, `phone_blocks` (SMS retirés) ; `mentions`, `mention_watches`, `social_posts`, `social_playbooks` (reportés : à recréer si la fonction est réactivée) ; `agent_requests` (remplacée par les droits Supabase) . `settings` devient `reglages_moteur` (et non `parametres`, qui garde les réglages métier). `stage_events` (Q7) : l'historique des étapes est dans `evenements` (type « etape ») ; le schéma Postgres expose une vue `stage_events` sur ce journal pour le moteur.
 
 ## Contrôles d'intégrité attendus (script `supabase/checks/`)
 
