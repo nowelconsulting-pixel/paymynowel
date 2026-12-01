@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """When Sellbird holds sending because replies couldn't be read, you see it.
 
 Sending waits for replies so an opt-out stops its follow-up (main.py). That

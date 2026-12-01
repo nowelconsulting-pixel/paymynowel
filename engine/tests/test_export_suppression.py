@@ -80,6 +80,7 @@ async def test_raw_export_keeps_optouts_and_ignores_outreach_filters(state):
     assert {row["email_status"] for row in opted_out} == {"verified", "risky"}
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_export_does_not_drop_legacy_null_pipeline_status(state):
 

@@ -82,7 +82,8 @@ async def test_migration_downgrades_legacy_verified(state):
         await db.execute(
             "INSERT INTO personnes (id, first_name, last_name, email, "
             "email_verified, email_status, title, status) "
-            "VALUES ('leg1','Old','Row','old@acme.com',1,'guess','VP','new')"
+            "VALUES ('leg1','Old','Row','old@acme.com',?,'guess','VP','new')",
+            (True,),   # NOWEL RH : booléen, que SQLite stocke 1 et Postgres true
         )
         await db.commit()
     p = await state.get_prospect("leg1")

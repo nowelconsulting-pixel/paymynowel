@@ -8,6 +8,7 @@ comme pour le moteur : SQLite reste SQLite (même comportement qu'avant), Postgr
 par psycopg avec les mêmes lignes que le moteur (storage.Ligne).
 """
 
+import contextlib
 import os
 import sqlite3
 
@@ -27,6 +28,94 @@ def emplacement(chemin) -> str:
 sqlite_seulement = pytest.mark.skipif(
     os.environ.get("NRH_BACKEND") == "pg",
     reason="teste une migration SQLite du moteur ; le schéma Postgres vient de supabase/migrations",
+)
+
+
+# Les tests écrivent parfois en SQL brut un état « historique » : un message déjà envoyé sans
+# accord enregistré, rattaché à une campagne ou une personne fictives. SQLite l'accepte ;
+# le schéma cible le refuse, à raison. Pour ces seules écritures directes des tests (repérées
+# par le réglage de session nrh.banc_direct, posé uniquement par cette connexion), le banc
+# complète la ligne avant les contrôles : références vides mises à NULL, campagne ou personne
+# manquante créée, accord daté « earlier » sur un message approuvé ou envoyé. Les écritures
+# du moteur ne sont jamais complétées : elles restent soumises à toutes les règles.
+BANC_SQL = """
+create or replace function public.nrh_banc_completer() returns trigger
+language plpgsql as $$
+begin
+  if coalesce(current_setting('nrh.banc_direct', true), '') <> 'on' then
+    return new;
+  end if;
+  if tg_table_name in ('outbox', 'conversations', 'observations') then
+    new.prospect_id := nullif(new.prospect_id, '');
+    if new.prospect_id is not null then
+      insert into public.personnes (id, first_name, status) values (new.prospect_id, 'Personne de test', 'banc')
+      on conflict do nothing;
+    end if;
+  end if;
+  if tg_table_name in ('outbox', 'conversations') then
+    new.campaign_id := nullif(new.campaign_id, '');
+    if new.campaign_id is not null then
+      insert into public.campagnes (id, name, status) values (new.campaign_id, 'Campagne de test', 'completed')
+      on conflict do nothing;
+    end if;
+  end if;
+  if tg_table_name = 'personnes' then
+    if new.first_name = '' and new.last_name = '' and new.company = ''
+       and new.company_id is null and new.email is null then
+      new.company := 'Entreprise de test';
+    end if;
+    -- Une personne déjà créée à vide par le banc (référencée avant d'être insérée) est
+    -- complétée au lieu d'être insérée une seconde fois.
+    if tg_op = 'INSERT' and exists (select 1 from public.personnes
+                                    where id = new.id and first_name = 'Personne de test') then
+      execute (
+        select format('update public.personnes t set (%s) = (select %s from jsonb_populate_record(null::public.personnes, $1) r) where t.id = $2',
+                      string_agg(quote_ident(column_name), ', '), string_agg('r.' || quote_ident(column_name), ', '))
+        from information_schema.columns
+        where table_schema = 'public' and table_name = 'personnes' and column_name <> 'id'
+      ) using to_jsonb(new), new.id;
+      return null;
+    end if;
+  end if;
+  if tg_table_name in ('personnes', 'observations') then
+    new.company_id := nullif(new.company_id, '');
+    if new.company_id is not null then
+      insert into public.comptes (id, name) values (new.company_id, 'Compte de test')
+      on conflict do nothing;
+    end if;
+  end if;
+  if tg_table_name = 'outbox' then
+    new.conversation_id := nullif(new.conversation_id, '');
+    if new.status in ('approved', 'sending', 'sent') then
+      if coalesce(new.approved_by, '') = '' then
+        new.approved_by := 'earlier';
+      end if;
+      new.valide_le := coalesce(new.valide_le, now());
+    end if;
+    if new.status = 'sent' and new.sent_at is null then
+      new.sent_at := coalesce(new.send_at, now());
+    end if;
+  end if;
+  return new;
+end $$;
+do $$
+declare t text;
+begin
+  foreach t in array array['outbox', 'conversations', 'personnes', 'observations'] loop
+    execute format('drop trigger if exists nrh_banc_completer on public.%I', t);
+    execute format('create trigger nrh_banc_completer before insert or update on public.%I '
+                   'for each row execute function public.nrh_banc_completer()', t);
+  end loop;
+end $$;
+"""
+
+# Tests du tableau de bord Sellbird qui portent sur ce qui n'existe pas dans le schéma cible
+# (fichier SQLite, table agent_requests, compteur Codex) : échec attendu sur Postgres (QA7,
+# tableau de bord retiré en phase 8). Les autres tests du tableau de bord sont classés par
+# le banc (conftest.py) seulement s'ils lisent SQLite par le tableau de bord.
+tableau_de_bord = pytest.mark.xfail(
+    os.environ.get("NRH_BACKEND") == "pg",
+    reason="QA7 : tableau de bord Sellbird non porté sur Postgres (retiré en phase 8)",
 )
 
 
@@ -60,6 +149,8 @@ class _ConnexionPg:
         self._c = psycopg.connect(dsn_for(nom))
         _OUVERTES.append(self._c)
         self._c.execute("SET TIME ZONE 'UTC'")
+        self._c.execute("SET nrh.banc_direct = 'on'")
+        self._c.commit()
         self.row_factory = None
 
     def execute(self, sql, params=()):
@@ -115,6 +206,11 @@ def connexion(chemin, *args, **kwargs):
     return sqlite3.connect(loc, *args, **kwargs)
 
 
-def connexion_async(chemin, *args, **kwargs):
+@contextlib.asynccontextmanager
+async def connexion_async(chemin, *args, **kwargs):
     """Remplace aiosqlite.connect(chemin) dans un test (« async with »)."""
-    return storage.connect(emplacement(chemin))
+    loc = emplacement(chemin)
+    async with storage.connect(loc) as db:
+        if loc.startswith("pg:"):
+            await db.execute("SET nrh.banc_direct = 'on'")   # écriture directe d'un test
+        yield db

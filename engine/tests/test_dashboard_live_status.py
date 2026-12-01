@@ -90,6 +90,7 @@ def test_live_status_on_an_empty_database(client):
     assert data["next_tab"] == "discover"
 
 
+@base_directe.tableau_de_bord
 def test_live_status_without_a_database_file(client, env):
     env["db"].unlink()
     assert client.get("/api/live-status").status_code == 200

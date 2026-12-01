@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """sellbird.storage: SQLite by default, other backends by locator prefix."""
 
 import sqlite3
@@ -8,6 +9,7 @@ import pytest
 
 from sellbird import storage
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH
 
 
 class _Recorder:
@@ -96,6 +98,7 @@ async def test_a_behind_schema_stops_init(backend):
         await StateManager(db_path="rec:acme").init_db()
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_state_on_sqlite_still_migrates(tmp_path):
     state = StateManager(db_path=str(tmp_path / "s.db"))
@@ -104,6 +107,7 @@ async def test_state_on_sqlite_still_migrates(tmp_path):
         assert raw.execute("PRAGMA user_version").fetchone()[0] > 0
 
 
+@base_directe.sqlite_seulement
 def test_a_bare_state_manager_uses_the_current_homes_database(tmp_path):
     from sellbird.workspace_home import Home, use_home
 

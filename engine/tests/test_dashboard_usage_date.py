@@ -13,6 +13,7 @@ from tests.test_dashboard_signals import client  # noqa: F401
 from tests import base_directe  # NOWEL RH : base résolue par StateManager
 
 
+@base_directe.tableau_de_bord
 @pytest.mark.parametrize("offset", [-1, 1])
 def test_stats_use_local_day_when_sqlite_utc_day_differs(client, monkeypatch, offset):
     asyncio.run(StateManager(str(client.db_path)).init_db())

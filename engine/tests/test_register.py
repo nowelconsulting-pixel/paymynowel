@@ -138,6 +138,7 @@ def test_cli_writes_the_register(tmp_path, monkeypatch, capsys):
     assert "1 companies" in capsys.readouterr().out
 
 
+@base_directe.sqlite_seulement   # NOWEL RH : sur Postgres, la base existe toujours
 def test_cli_without_a_database_says_so(tmp_path, monkeypatch, capsys):
     import sellbird.state as sellbird_state
     from sellbird.cli import cmd_companies

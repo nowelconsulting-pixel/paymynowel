@@ -711,6 +711,17 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE settings RENAME TO reglages_moteur;
     """,
+    # ── v27 (NOWEL RH) : la boîte principale d'une campagne est notée NULL (au lieu de ''),
+    # comme dans Postgres (supabase/migrations/0013), où la référence vide n'existe pas. ──
+    """
+    CREATE TABLE campagnes_boites_v27 (campaign_id TEXT NOT NULL, mailbox_id TEXT);
+    INSERT INTO campagnes_boites_v27 (campaign_id, mailbox_id)
+      SELECT campaign_id, NULLIF(mailbox_id, '') FROM campagnes_boites;
+    DROP TABLE campagnes_boites;
+    ALTER TABLE campagnes_boites_v27 RENAME TO campagnes_boites;
+    CREATE UNIQUE INDEX IF NOT EXISTS campagnes_boites_uq
+      ON campagnes_boites (campaign_id, COALESCE(mailbox_id, ''));
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -1770,7 +1781,8 @@ class StateManager:
                        source = CASE WHEN excluded.confidence >= email_patterns.confidence
                                       AND excluded.pattern != ''
                                      THEN excluded.source ELSE email_patterns.source END,
-                       confidence = MAX(email_patterns.confidence, excluded.confidence),
+                       confidence = CASE WHEN excluded.confidence > email_patterns.confidence
+                                        THEN excluded.confidence ELSE email_patterns.confidence END,
                        mx_type = CASE WHEN excluded.mx_type != ''
                                       THEN excluded.mx_type ELSE email_patterns.mx_type END,
                        is_catch_all = CASE WHEN excluded.is_catch_all != -1
@@ -1821,15 +1833,17 @@ class StateManager:
                 """INSERT INTO outbox
                    (id, campaign_id, prospect_id, conversation_id, step, kind,
                     to_email, subject, body, status, send_at, provider,
-                    thread_ref, in_reply_to, mailbox_id, approved_by, valide_le)
+                    thread_ref, in_reply_to, mailbox_id, approved_by, valide_le, sent_at)
                    VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?,
-                           ?, ?, NULLIF(?, ''), ?, ?)
+                           ?, ?, NULLIF(?, ''), ?, ?, ?)
                    ON CONFLICT DO NOTHING""",
                 (
                     item_id, campaign_id, prospect_id, conversation_id,
                     int(step), kind, _norm(to_email), subject, body,
                     status, send_at, provider, thread_ref, in_reply_to, mailbox_id or "",
                     approved_by or "", _utcnow().isoformat() if accord else None,
+                    # NOWEL RH : un message créé « envoyé » porte sa date d'envoi (schéma cible).
+                    (send_at or _utcnow().isoformat()) if status == "sent" else None,
                 ),
             )
             await db.commit()
@@ -1987,12 +2001,17 @@ class StateManager:
         fields = {k: v for k, v in kwargs.items() if k in self._OUTBOX_COLUMNS}
         if not fields:
             return
-        sets = ", ".join(f"{k} = ?" for k in fields)
+        # NOWEL RH : une référence de boîte vide (la boîte principale) est écrite NULL (Q8).
+        sets = ", ".join(f"{k} = NULLIF(?, '')" if k == "mailbox_id" else f"{k} = ?" for k in fields)
         if fields.get("status") in ("approved", "sending", "sent"):
             # NOWEL RH : tout accord est daté ; sans auteur enregistré : « earlier ».
             sets += (", valide_le = COALESCE(valide_le, ?),"
                      " approved_by = CASE WHEN approved_by = '' THEN 'earlier' ELSE approved_by END")
             fields["_valide_le"] = _utcnow().isoformat()
+        if fields.get("status") == "sent" and "sent_at" not in fields:
+            # NOWEL RH : un message envoyé porte sa date d'envoi (schéma cible).
+            sets += ", sent_at = COALESCE(sent_at, ?)"
+            fields["_sent_at"] = _utcnow().isoformat()
         async with self._connect() as db:
             await db.execute(
                 f"UPDATE outbox SET {sets}, updated_at = ? WHERE id = ?",
@@ -2524,23 +2543,26 @@ class StateManager:
     ) -> list[dict]:
         where, params = [], []
         if company_id:
-            where.append("company_id = ?")
+            where.append("o.company_id = ?")
             params.append(company_id)
         if signal_code:
-            where.append("signal_code = ?")
+            where.append("o.signal_code = ?")
             params.append(signal_code)
-        sql = "SELECT * FROM observations"
-        if where:
-            sql += " WHERE " + " AND ".join(where)
         if latest_only:
             # Newest observation per (company, signal) — the current view of
             # the world, with history still on disk underneath.
-            sql = (
-                "SELECT * FROM (" + sql + " ORDER BY observed_at DESC) "
-                "GROUP BY company_id, signal_code"
+            # NOWEL RH : SQL commun aux deux bases (le « GROUP BY » à colonnes libres de
+            # SQLite n'existe pas en Postgres) ; à date égale, la dernière insérée.
+            where.append(
+                "o.rowid = (SELECT n.rowid FROM observations n "
+                "WHERE COALESCE(n.company_id, '') = COALESCE(o.company_id, '') "
+                "AND n.signal_code = o.signal_code "
+                "ORDER BY n.observed_at DESC, n.rowid DESC LIMIT 1)"
             )
-        else:
-            sql += " ORDER BY observed_at DESC"
+        sql = "SELECT o.* FROM observations o"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY o.observed_at DESC"
         sql += " LIMIT ?"
         params.append(int(limit))
         async with self._connect() as db:
@@ -2611,7 +2633,7 @@ class StateManager:
                        COUNT(*) AS observations
                 FROM positive p
                 LEFT JOIN signal_codes sc ON sc.code = p.signal_code
-                GROUP BY p.signal_code
+                GROUP BY p.signal_code, sc.label, sc.status
                 ORDER BY companies DESC"""
             ) as cursor:
                 return [dict(r) for r in await cursor.fetchall()]
@@ -3325,7 +3347,7 @@ class StateManager:
             await db.execute(
                 f"""INSERT INTO consommation_jour (id, date, {column})
                    VALUES (?, ?, 1)
-                   ON CONFLICT(date) DO UPDATE SET {column} = {column} + 1""",
+                   ON CONFLICT(date) DO UPDATE SET {column} = consommation_jour.{column} + 1""",
                 (_new_id(), today),
             )
             await db.commit()

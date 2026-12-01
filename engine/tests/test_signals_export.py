@@ -77,6 +77,7 @@ async def test_company_signals_roundtrip_and_merge(state):
     assert len(fetched.signals) == 2
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_legacy_company_rows_parse(state):
     """Rows written before v5 (empty JSON columns) must still load."""

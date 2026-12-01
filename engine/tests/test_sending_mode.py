@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Approval or autopilot: which one you're in, what it means, and switching.
 
 Approval (the default): every email waits in the Outbox for you. Autopilot

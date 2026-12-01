@@ -78,6 +78,7 @@ if os.environ.get("NRH_BACKEND") == "pg":
     import psycopg  # noqa: E402
 
     from sellbird import state as _state_mod  # noqa: E402
+    from sellbird import storage  # noqa: E402
     from sellbird.storage_pg import dsn_for  # noqa: E402
     from tests import pg_base  # noqa: E402
 
@@ -86,8 +87,8 @@ if os.environ.get("NRH_BACKEND") == "pg":
 
     def _base_pour(chemin: str) -> str:
         chemin = str(chemin)
-        if chemin.startswith("pg:"):
-            return chemin
+        if chemin.startswith("pg:") or storage.split(chemin)[0] is not None:
+            return chemin       # un locator de backend (pg:, ou celui d'un test) reste tel quel
         if chemin not in _BASES:
             nom = "nrh_t_" + os.urandom(6).hex()
             with psycopg.connect(dsn_for("postgres"), autocommit=True) as c:
@@ -102,6 +103,8 @@ if os.environ.get("NRH_BACKEND") == "pg":
             c.execute(pg_base.COMPAT.read_text(encoding="utf-8"))
             for m in pg_base.MIGRATIONS:
                 c.execute(m.read_text(encoding="utf-8"))
+            from tests import base_directe
+            c.execute(base_directe.BANC_SQL)
 
     def pytest_sessionfinish(session, exitstatus):
         with psycopg.connect(dsn_for("postgres"), autocommit=True) as c:
@@ -127,12 +130,30 @@ if os.environ.get("NRH_BACKEND") == "pg":
             campagne = kwargs.get("campaign_id") or ""
             if campagne:
                 async with self._connect() as db:
-                    await db.execute("INSERT INTO campagnes (id, name) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                                     (campagne, "Campagne de test"))
+                    # « completed » : une campagne inerte, que le moteur ne cherche pas à déployer.
+                    await db.execute("INSERT INTO campagnes (id, name, status) VALUES (?, ?, 'completed') "
+                                     "ON CONFLICT DO NOTHING", (campagne, "Campagne de test"))
                     await db.commit()
             return await ajout(self, *args, **kwargs)
 
         monkeypatch.setattr(_state_mod.StateManager, "add_outbox_item", add_outbox_item)
+
+        # De même, des conversations sont ouvertes pour une personne fictive (« p »).
+        ouvre = _state_mod.StateManager.add_conversation
+
+        async def add_conversation(self, conv, *args, **kwargs):
+            async with self._connect() as db:
+                if getattr(conv, "prospect_id", ""):
+                    # Statut « banc » : inconnu du moteur, la personne fictive ne compte nulle part.
+                    await db.execute("INSERT INTO personnes (id, first_name, status) VALUES (?, ?, 'banc') "
+                                     "ON CONFLICT DO NOTHING", (conv.prospect_id, "Personne de test"))
+                if getattr(conv, "campaign_id", ""):
+                    await db.execute("INSERT INTO campagnes (id, name, status) VALUES (?, ?, 'completed') "
+                                     "ON CONFLICT DO NOTHING", (conv.campaign_id, "Campagne de test"))
+                await db.commit()
+            return await ouvre(self, conv, *args, **kwargs)
+
+        monkeypatch.setattr(_state_mod.StateManager, "add_conversation", add_conversation)
         yield
         from tests import base_directe
         base_directe.fermer_tout()
@@ -165,6 +186,20 @@ if os.environ.get("NRH_BACKEND") == "pg":
             return lire_boites(*a, **k)
 
         monkeypatch.setattr(dash, "_extra_inboxes_connected", _extra_inboxes_connected)
+
+        # Journal des appels de l'API « agent » du tableau de bord : table agent_requests non
+        # reprise dans le schéma cible (décision sur les conventions du schéma). Seul le
+        # tableau de bord appelle ces deux méthodes.
+        for nom in ("log_agent_request", "get_agent_requests"):
+            vraie = getattr(_state_mod.StateManager, nom)
+
+            def _marque(vraie=vraie):
+                async def methode(self, *a, **k):
+                    _TABLEAU["touche"] = True
+                    return await vraie(self, *a, **k)
+                return methode
+
+            monkeypatch.setattr(_state_mod.StateManager, nom, _marque())
 
         def connect(*a, **k):
             _TABLEAU["touche"] = True

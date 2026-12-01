@@ -30,6 +30,7 @@ def _action(db, kind, agent, when, details=None):
          (kind, agent, json.dumps(details or {}), when))
 
 
+@base_directe.tableau_de_bord
 def test_who_did_it_comes_from_the_record(client, monkeypatch):  # noqa: F811
     asyncio.run(StateManager(str(client.db_path)).init_db())
     db = client.db_path

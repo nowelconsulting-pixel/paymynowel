@@ -8,6 +8,7 @@ import pytest
 import pytest_asyncio
 
 from sellbird.state import StateManager
+from tests import base_directe  # NOWEL RH
 from sellbird.models.company import Company
 from sellbird.models.prospect import Prospect
 from sellbird.models.campaign import Campaign, EmailStep
@@ -24,6 +25,7 @@ async def state(tmp_path):
 
 # ── Init / schema ──
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_init_db_is_idempotent(tmp_path):
     sm = StateManager(str(tmp_path / "test.db"))
@@ -32,6 +34,7 @@ async def test_init_db_is_idempotent(tmp_path):
     assert os.path.exists(sm.db_path)
 
 
+@base_directe.sqlite_seulement
 @pytest.mark.asyncio
 async def test_init_db_creates_parent_dirs(tmp_path):
     sm = StateManager(str(tmp_path / "nested" / "dirs" / "test.db"))

@@ -257,7 +257,9 @@ def test_contraintes_des_comptes_et_des_personnes(s):
     personne(s, cid, "a@exemple.test", principal=True)
     refuse(s, "insert into public.personnes (company_id, first_name, principal) values (%s, 'B', true)", (cid,))
     refuse(s, "insert into public.personnes (first_name, email) values ('C', 'A@exemple.test')")
-    refuse(s, "insert into public.personnes (phone) values ('0102030405')")      # ni nom, ni entreprise, ni adresse
+    refuse(s, "insert into public.personnes (title) values ('DRH')")      # ni nom, ni entreprise, ni adresse, ni numéro
+    # 0012 : un numéro seul suffit (demande entrante par téléphone, comme le moteur l'accepte).
+    s.ex("insert into public.personnes (phone) values ('0102030405')")
     s.ex("update public.comptes set exclusion = 'refus' where id = %s", (cid,))
     assert s.un("select exclusion_le is not null from public.comptes where id = %s", (cid,))
 

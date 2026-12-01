@@ -244,7 +244,7 @@ class MailboxStore(StateManager):
         async with self._connect() as db:
             await db.execute("DELETE FROM campagnes_boites WHERE campaign_id = ?", (campaign_id,))
             await db.executemany(
-                "INSERT INTO campagnes_boites (campaign_id, mailbox_id) VALUES (?, ?)",
+                "INSERT INTO campagnes_boites (campaign_id, mailbox_id) VALUES (?, NULLIF(?, ''))",
                 [(campaign_id, m) for m in dict.fromkeys(mailbox_ids)])
             await db.commit()
 
@@ -311,7 +311,7 @@ class MailboxStore(StateManager):
         marks = ", ".join("?" * len(_UNSENT))
         async with self._connect() as db:
             await db.execute(
-                "UPDATE outbox SET mailbox_id = ? WHERE COALESCE(campaign_id, '') = ?"
+                "UPDATE outbox SET mailbox_id = NULLIF(?, '') WHERE COALESCE(campaign_id, '') = ?"
                 f" AND prospect_id = ? AND kind = 'sequence' AND status IN ({marks})",
                 (mailbox_id, campaign_id or "", prospect_id, *_UNSENT))
             await db.commit()
