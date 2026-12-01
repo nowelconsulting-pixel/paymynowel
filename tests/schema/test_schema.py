@@ -1,0 +1,321 @@
+"""Schéma Supabase de NOWEL RH (phase 2) : rejouabilité, droits, journal, gardes, intégrité."""
+
+import subprocess
+import uuid
+
+import psycopg
+import pytest
+
+from .conftest import COMPAT, DSN, INTEGRITE, MIGRATIONS, creer_utilisateur, jouer, _serveur
+
+
+def refuse(s, sql, params=None, motif=None):
+    """La requête doit échouer (erreur SQL), sans casser la transaction du test."""
+    with pytest.raises(psycopg.Error) as e:
+        with s.conn.transaction():
+            s.ex(sql, params)
+    if motif:
+        assert motif in str(e.value), str(e.value)
+    return e.value
+
+
+def compte(s, **cols):
+    s.comme("service_role")
+    cols.setdefault("name", "Exemple Conseil")
+    cles = ", ".join(cols)
+    return s.un(f"insert into public.comptes ({cles}) values ({', '.join(['%s'] * len(cols))}) returning id",
+                tuple(cols.values()))
+
+
+def personne(s, compte_id, email, **cols):
+    s.comme("service_role")
+    return s.un("insert into public.personnes (company_id, first_name, email, principal) "
+                "values (%s, 'Alex', %s, %s) returning id", (compte_id, email, cols.get("principal", False)))
+
+
+def brouillon(s, personne_id, email):
+    s.comme("service_role")
+    return s.un("insert into public.outbox (prospect_id, to_email, subject, body) "
+                "values (%s, %s, 'Diagnostic paie', 'Bonjour') returning id", (personne_id, email))
+
+
+# ── Migrations ──
+
+def test_toutes_les_migrations_sont_numerotees_et_en_transaction():
+    assert [m.name[:4] for m in MIGRATIONS] == [f"{i:04d}" for i in range(1, len(MIGRATIONS) + 1)]
+    for m in MIGRATIONS:
+        texte = m.read_text(encoding="utf-8").lower()
+        assert "\nbegin;" in texte and texte.rstrip().endswith("commit;"), m.name
+
+
+def _empreinte(nom):
+    schema = subprocess.run(["pg_dump", "--schema-only", "--no-owner", "-d", DSN + f" dbname={nom}"],
+                            capture_output=True, text=True, check=True).stdout
+    # pg_dump 16.10+ écrit un jeton aléatoire (\restrict / \unrestrict) à chaque export.
+    # Lignes triées : revoke puis grant réordonne les droits dans l'export sans les changer.
+    schema = sorted(l for l in schema.splitlines() if not l.startswith(("\\restrict", "\\unrestrict")))
+    with psycopg.connect(DSN + f" dbname={nom}") as c:
+        lignes = c.execute("select (select count(*) from public.evenements), "
+                           "(select count(*) from public.parametres)").fetchone()
+    return schema, lignes
+
+
+def test_migrations_sur_base_vierge_puis_rejouees_sans_effet():
+    nom = "nrh_rejeu_" + uuid.uuid4().hex[:8]
+    with _serveur() as srv:
+        srv.execute(f'create database "{nom}"')
+    try:
+        with psycopg.connect(DSN + f" dbname={nom}", autocommit=True) as c:
+            jouer(c, COMPAT)
+            for m in MIGRATIONS:
+                jouer(c, m)
+        avant = _empreinte(nom)
+        with psycopg.connect(DSN + f" dbname={nom}", autocommit=True) as c:
+            jouer(c, COMPAT)
+            for m in MIGRATIONS:
+                jouer(c, m)
+        assert _empreinte(nom) == avant
+    finally:
+        with _serveur() as srv:
+            srv.execute(f'drop database if exists "{nom}" with (force)')
+
+
+def test_version_du_schema_et_budget_initial(s):
+    s.comme("postgres")
+    assert s.un("select valeur from public.parametres where cle = 'schema_version'") == len(MIGRATIONS)
+    assert s.un("select valeur from public.parametres where cle = 'budget_mois_eur'") == 20
+
+
+def test_rls_active_sur_chaque_table(s):
+    s.comme("postgres")
+    sans = s.ex("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+                "where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity").fetchall()
+    assert sans == []
+
+
+# ── Droits ──
+
+def test_anon_ne_voit_rien(s):
+    compte(s)
+    s.comme("anon")
+    refuse(s, "select * from public.comptes")
+    refuse(s, "select * from public.evenements")
+
+
+def test_un_utilisateur_lecture_ne_peut_rien_ecrire(s):
+    uid = creer_utilisateur(s, "lecture@example.test", role="lecture")
+    cid = compte(s)
+    s.comme("authenticated", uid)
+    assert s.un("select count(*) from public.comptes") == 1           # il lit
+    refuse(s, "insert into public.comptes (name) values ('X')")
+    assert s.ex("update public.comptes set notes = 'x' where id = %s", (cid,)).rowcount == 0
+    refuse(s, "insert into public.retours (comment) values ('x')")
+    refuse(s, "insert into public.exchanges (compte_id, type, commentaire, auteur_id) values (%s, 'note', 'x', %s)",
+           (cid, uid))
+
+
+def test_un_utilisateur_inactif_ne_lit_rien(s):
+    uid = creer_utilisateur(s, "parti@example.test", actif=False)
+    compte(s)
+    s.comme("authenticated", uid)
+    assert s.un("select count(*) from public.comptes") == 0
+
+
+@pytest.mark.parametrize("table, colonnes", [
+    ("observations", "(company_id, signal_code) values (%s, 'X')"),
+    ("signaux", "(compte_id, code, niveau) values (%s, 'X', 'faible')"),
+    ("messages", "(conversation_id, sens) values (%s, 'recu')"),
+    ("executions", "(stage) values ('x') --%s"),
+    ("consommation", "(agent) values ('x') --%s"),
+    ("actions_moteur", "(action_type) values ('x') --%s"),
+    ("campagnes", "(name) values ('x') --%s"),
+    ("evenements", "(type) values ('x') --%s"),
+])
+def test_le_navigateur_ne_peut_pas_ecrire_dans_les_tables_du_moteur(s, table, colonnes):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    s.comme("authenticated", uid)
+    refuse(s, f"insert into public.{table} {colonnes}", (cid,))
+
+
+def test_le_journal_est_inalterable_meme_pour_le_moteur(s):
+    compte(s, name="Journalisée")
+    s.comme("service_role")
+    eid = s.un("select id from public.evenements where entite = 'comptes' limit 1")
+    refuse(s, "update public.evenements set commentaire = 'x' where id = %s", (eid,), motif="inaltérable")
+    refuse(s, "delete from public.evenements where id = %s", (eid,), motif="inaltérable")
+    s.comme("postgres")
+    refuse(s, "delete from public.evenements where id = %s", (eid,), motif="inaltérable")
+
+
+def test_le_journal_ne_peut_pas_etre_alimente_par_l_api(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("authenticated", uid)
+    refuse(s, "select public.journal(null, 'x', 'x', 'x', null, null)")
+
+
+def test_le_dernier_administrateur_est_protege(s):
+    uid = creer_utilisateur(s, "seul@example.test", role="admin")
+    s.comme("postgres")
+    refuse(s, "update public.profiles set role = 'user' where id = %s", (uid,), motif="administrateur")
+
+
+# ── Journal ──
+
+def test_une_correction_de_florian_est_journalisee_avec_son_auteur(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    s.comme("authenticated", uid)
+    s.ex("update public.comptes set notes = 'Échéance contrat : juin' where id = %s", (cid,))
+    s.comme("postgres")
+    ev = s.ex("select type, auteur_id::text, acteur, compte_id, apres->>'notes' from public.evenements "
+              "where entite = 'comptes' and type = 'comptes_modif'").fetchall()
+    assert ev == [("comptes_modif", uid, "utilisateur", cid, "Échéance contrat : juin")]
+
+
+def test_une_action_du_moteur_est_journalisee(s):
+    s.comme("service_role")
+    s.ex("insert into public.actions_moteur (action_type, agent) values ('prospect', 'scout')")
+    s.comme("postgres")
+    assert s.un("select acteur from public.evenements where type = 'moteur_prospect'") == "moteur"
+
+
+# ── File de validation (outbox) ──
+
+def test_l_accord_de_florian_est_enregistre_qui_et_quand(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("authenticated", uid)
+    s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))
+    approuve, quand = s.ex("select approved_by, valide_le from public.outbox where id = %s", (oid,)).fetchone()
+    assert approuve == uid and quand is not None
+
+
+def test_aucun_message_approuve_ou_envoye_sans_accord(s):
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("service_role")
+    refuse(s, "update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,))
+    refuse(s, "update public.outbox set status = 'approved' where id = %s", (oid,))
+
+
+def test_le_navigateur_n_envoie_pas_et_ne_retouche_pas_un_message_envoye(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("authenticated", uid)
+    refuse(s, "update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,), motif="moteur")
+    s.ex("update public.outbox set status = 'approved' where id = %s", (oid,))
+    s.comme("service_role")
+    s.ex("update public.outbox set status = 'sent', sent_at = now() where id = %s", (oid,))
+    s.comme("authenticated", uid)
+    refuse(s, "update public.outbox set body = 'autre' where id = %s", (oid,), motif="ne se modifie plus")
+
+
+def test_un_rejet_demande_un_motif_et_une_modification_garde_la_version(s):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("authenticated", uid)
+    refuse(s, "update public.outbox set status = 'rejected' where id = %s", (oid,), motif="motif")
+    s.ex("update public.outbox set body = 'Bonjour Madame' where id = %s", (oid,))
+    assert s.un("select versions->0->>'body' from public.outbox where id = %s", (oid,)) == "Bonjour"
+    s.ex("update public.outbox set status = 'rejected', motif_rejet = 'Ton trop commercial' where id = %s", (oid,))
+
+
+@pytest.mark.parametrize("bloquage", ["adresse", "domaine", "desinscrite", "exclu"])
+def test_aucun_accord_vers_une_opposition_une_desinscription_ou_un_compte_exclu(s, bloquage):
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    cid = compte(s)
+    pid = personne(s, cid, "dg@exemple.test")
+    oid = brouillon(s, pid, "dg@exemple.test")
+    s.comme("service_role")
+    if bloquage == "adresse":
+        s.ex("insert into public.oppositions (kind, value) values ('address', 'DG@exemple.test')")
+    elif bloquage == "domaine":
+        s.ex("insert into public.oppositions (kind, value) values ('domain', 'exemple.test')")
+    elif bloquage == "desinscrite":
+        s.ex("update public.personnes set desinscrite = true where id = %s", (pid,))
+    else:
+        s.ex("update public.comptes set exclusion = 'client' where id = %s", (cid,))
+    s.comme("authenticated", uid)
+    refuse(s, "update public.outbox set status = 'approved' where id = %s", (oid,), motif="Envoi refusé")
+
+
+# ── Contraintes métier ──
+
+def test_contraintes_des_comptes_et_des_personnes(s):
+    cid = compte(s, siren="123456789")
+    refuse(s, "insert into public.comptes (name, siren) values ('Doublon', '123456789')")
+    refuse(s, "insert into public.comptes (name, siren) values ('Faux', '12A')")
+    refuse(s, "insert into public.comptes (name, etat_relation) values ('Dort', 'sommeil')")
+    personne(s, cid, "a@exemple.test", principal=True)
+    refuse(s, "insert into public.personnes (company_id, first_name, principal) values (%s, 'B', true)", (cid,))
+    refuse(s, "insert into public.personnes (first_name, email) values ('C', 'A@exemple.test')")
+    refuse(s, "insert into public.personnes (email) values ('anonyme@exemple.test')")
+    s.ex("update public.comptes set exclusion = 'refus' where id = %s", (cid,))
+    assert s.un("select exclusion_le is not null from public.comptes where id = %s", (cid,))
+
+
+def test_opportunites_etape_apres_transmission_et_motif_sans_suite(s):
+    cid = compte(s)
+    refuse(s, "insert into public.opportunites (compte_id, etape) values (%s, 'proposition')", (cid,))
+    oid = s.un("insert into public.opportunites (compte_id, transmise_le, etape) values (%s, now(), 'rendez_vous') "
+               "returning id", (cid,))
+    refuse(s, "update public.opportunites set etape = 'sans_suite' where id = %s", (oid,))
+    s.ex("update public.opportunites set etape = 'sans_suite', motif_sans_suite = 'Contrat renouvelé' where id = %s", (oid,))
+
+
+def test_une_seule_version_active_de_playbook_par_idcc_et_role(s):
+    s.comme("service_role")
+    s.ex("insert into public.playbooks (idcc, version, actif, valide_le) values ('1486', 1, true, now())")
+    refuse(s, "insert into public.playbooks (idcc, version, actif, valide_le) values ('1486', 2, true, now())")
+    refuse(s, "insert into public.playbooks (idcc, version, actif) values ('3043', 1, true)")
+
+
+def test_une_seule_tache_active_par_cle(s):
+    s.comme("service_role")
+    s.ex("insert into public.taches (type, cle) values ('recherche', 'sirene:1486')")
+    refuse(s, "insert into public.taches (type, cle) values ('recherche', 'sirene:1486')")
+    s.ex("update public.taches set statut = 'terminee' where cle = 'sirene:1486'")
+    s.ex("insert into public.taches (type, cle) values ('recherche', 'sirene:1486')")
+
+
+def test_un_signal_immediat_cree_une_alerte(s):
+    cid = compte(s)
+    s.comme("service_role")
+    s.ex("insert into public.signal_codes (code, niveau_defaut) values ('DEMANDE_DEVIS', 'immediat')")
+    sid = s.un("insert into public.signaux (compte_id, code, niveau, action_recommandee) "
+               "values (%s, 'DEMANDE_DEVIS', 'immediat', 'Rappeler aujourd''hui') returning id", (cid,))
+    assert s.ex("select niveau, motif from public.alertes where signal_id = %s", (sid,)).fetchall() == \
+        [("immediat", "Rappeler aujourd'hui")]
+
+
+def test_un_fait_reference_un_code_connu(s):
+    cid = compte(s)
+    s.comme("service_role")
+    refuse(s, "insert into public.observations (company_id, signal_code) values (%s, 'INCONNU')", (cid,))
+
+
+# ── Contrôle d'intégrité ──
+
+def _integrite(s):
+    s.comme("postgres")
+    return {c: n for c, _, n in s.ex(INTEGRITE.read_text(encoding="utf-8")).fetchall()}
+
+
+def test_le_controle_d_integrite_est_au_vert_puis_detecte_un_probleme(s):
+    cid = compte(s)
+    personne(s, cid, "dg@exemple.test")
+    assert set(_integrite(s).values()) == {0}
+    s.comme("postgres")
+    s.ex("alter table public.alertes disable trigger alertes_journal")
+    s.ex("insert into public.signal_codes (code) values ('FORMULAIRE')")
+    sid = s.un("insert into public.signaux (compte_id, code, niveau) values (%s, 'FORMULAIRE', 'immediat') returning id", (cid,))
+    s.ex("delete from public.alertes where signal_id = %s", (sid,))
+    assert _integrite(s)["signal immédiat sans alerte"] == 1
