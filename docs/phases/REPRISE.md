@@ -24,15 +24,11 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 
 ## Prochaine étape exacte
 
-Consigne du 01/12/2026 (après phases 3 et 4) : A (schéma 0016) puis C.1 (phase 5 resserrée), mode économe. Branche `phase-5` (part de `phase-4`).
+Passe de nuit du 01/12/2026 (mode autonome + économe) : PR unique phase-5 → main ouverte (nowelconsulting-pixel/paymynowel#6, fusion par Florian) ; phase 6 version pilote sur la branche `phase-6` (part de `phase-5`), sans écran. S'arrêter à la fin de la phase 6.
 
-- A : fait (migration 0016, tests du schéma 60, banc Postgres adapté). Décision : `docs/decisions/2026-12-01-accord-humain-positif.md`.
-- C.1, à faire dans cet ordre :
-  1-5. FAIT : `sellbird/sourcing_fr/` (Recherche d'entreprises, BODACC, France Travail, enrichissement, pipeline), garde QA12, tests `test_sourcing_fr.py`. Réseau : environnement personnel « paymynowel » (deux hôtes publics autorisés) ; filtre IDCC réel = `id_convention_collective`.
-  6. Workflow `echantillon-phase-5` prêt (à lancer par Florian). Avant : BLOQUÉ PAR LE RÉSEAU (01/12/2026) : la liaison vers les deux API publiques est coupée (proxy de sortie : « ws_closed_mid_exchange », puis plus aucune réponse). Script prêt : `cd engine && python -m sellbird.sourcing_fr.echantillon 30 ../docs/phases/phase-5-echantillon.md`. Échantillon réel 30 entreprises IDCC 1486 10-49 salariés → `docs/phases/phase-5-echantillon.md`.
-- FAIT aussi : 0017 (pied de message strict). FAIT : C.2 (séquence `sequences_fr.py`, alertes sur réponse et demande entrante, formulaires via `inbound.form_senders`, tests `test_parcours_paie.py`). FAIT : C.3 (`web/js/ui/validation.js`, test `tests/web/test_validation.js`). FAIT : C.4 (`docs/phases/mise-en-service.md`, workflows `cycle-moteur`, `migrations-supabase`, `echantillon-phase-5`). Compte rendu : `docs/phases/phase-5.md`. EN ATTENTE DE FLORIAN : lancer `echantillon-phase-5`, vérifier l'échantillon, fournir les éléments de la mise en service. Ancienne note C.4 (`docs/phases/mise-en-service.md`).
-
-Mesures de fin de phase 5 : SQLite 2 834 / 0 échec ; Postgres 2 747 / 0 échec (81 attendus) ; schéma 62 ; cockpit OK. Version de schéma attendue : 17.
+- FAIT : `sellbird/parcours.py` (rôles, relations, deux axes, états et réveils, transfert, opportunités et pipeline après transmission), SQLite v31, branchements (Handler, sourcing), scénarios `tests/test_parcours.py` (6). Décision : `docs/decisions/2026-12-01-parcours-remplace-deals.md`.
+- FAIT : suites complètes (SQLite 2 841 / 0 ; Postgres 2 754 / 0, 81 attendus ; schéma 62 ; cockpit OK) ; `docs/phases/phase-6.md` ; RESUME.md ; PR phase-6 → phase-5.
+- ARRÊT demandé à la fin de la phase 6. Suite : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, QA15 à QA17).
 
 ## Comment travailler
 
