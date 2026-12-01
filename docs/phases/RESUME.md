@@ -10,7 +10,7 @@ Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jo
 | 2 — Schéma Supabase cible | ✅ Terminée (validation du schéma par Florian en attente) | `phase-2` | https://github.com/nowelconsulting-pixel/paymynowel/pull/2 |
 | 3 — Moteur sur Postgres | ✅ Terminée (100 % hors tableau de bord ; un écart signalé, QA11) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 |
 | 4 — Contrôle humain renforcé | ✅ Terminée | `phase-4` | https://github.com/nowelconsulting-pixel/paymynowel/pull/4 |
-| 5 — Circuit étroit (A, C.1 à C.4) | ✅ Fait ; échantillon réel et mise en service en attente de Florian | `phase-5` | voir pull request de la phase 5 |
+| 5 — Circuit étroit (A, C.1 à C.4) | ✅ Fait ; échantillon réel et mise en service en attente de Florian | `phase-5` | https://github.com/nowelconsulting-pixel/paymynowel/pull/5 |
 
 ## Tests (avant / après)
 
