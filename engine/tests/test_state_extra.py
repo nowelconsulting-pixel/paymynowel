@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Extra coverage for the state layer: CRUD, dedup, analytics, robustness."""
 
 import os
@@ -175,10 +176,12 @@ async def test_campaign_add_and_fetch_by_status(state):
 @pytest.mark.asyncio
 async def test_update_campaign_fields(state):
     cid = await state.add_campaign(Campaign(id="", name="Test"))
-    await state.update_campaign(cid, status="active", instantly_campaign_id="inst-9")
+    await state.update_campaign(cid, status="active", name="Renamed")
     active = await state.get_campaigns_by_status("active")
     assert len(active) == 1
-    assert active[0].instantly_campaign_id == "inst-9"
+    assert active[0].name == "Renamed"
+    with pytest.raises(ValueError):  # NOWEL RH : colonne Instantly retirée (inventaire n° 24)
+        await state.update_campaign(cid, instantly_campaign_id="inst-9")
 
 
 # ── Conversations ──

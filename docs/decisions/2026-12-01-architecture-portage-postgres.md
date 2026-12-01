@@ -44,3 +44,16 @@ L'inventaire de la phase 0 recense 354 requêtes et 49 fragments.
 - Le portage avance table par table, et la suite reste verte sur SQLite à chaque commit.
 - Une requête est « portée » quand elle tourne sur les deux bases et qu'un test la couvre.
 - La phase 3 est la plus longue du projet (3 à 4 semaines selon PROMPT_MAITRE) : son avancement est suivi dans `docs/phases/phase-3.md`, table par table.
+
+## Complément (01/12/2026, au portage) : fonctions de date et JSON
+
+En portant les requêtes, une limite du point 3 est apparue. SQLite garde les dates **en texte, sous deux formats mélangés** : `2026-12-01 10:00:00` (valeur par défaut `CURRENT_TIMESTAMP`) et `2026-12-01T10:00:00` (écrites par Python). C'est pourquoi Sellbird compare toujours au travers de `datetime()`. Remplacer ces appels par des dates calculées en Python fausserait les comparaisons côté SQLite (`' '` se trie avant `'T'`).
+
+Choix : côté Postgres, la migration `0009_fonctions_compat_sqlite.sql` ajoute des fonctions SQL au comportement identique à SQLite, pour les **seules formes utilisées par le moteur** :
+- `datetime(x)` ;
+- `datetime('now' | date, '-7 days')` ;
+- `julianday(x)` ;
+- `json_valid(texte)` ;
+- `json_extract(texte, '$.cle')`.
+
+`date(x)` et `date('now')` existent déjà nativement dans Postgres (sessions du moteur en UTC). Ce ne sont pas des traductions de texte SQL à l'exécution : ce sont des fonctions de base déterministes, testées une à une contre SQLite (`tests/schema/test_compat_sqlite.py`). Toute requête qui utilise une autre forme est réécrite à la main.

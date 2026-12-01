@@ -4,7 +4,7 @@
 import pytest
 
 from sellbird import storage
-from sellbird.storage_pg import Row, to_pyformat
+from sellbird.storage_pg import SCHEMA_VERSION, Row, to_pyformat
 from tests.pg_base import exige_postgres, nouvelle_base, supprimer_bases
 
 
@@ -65,5 +65,5 @@ async def test_le_schema_est_verifie_jamais_migre(base):
     with pytest.raises(RuntimeError, match="schema 6"):
         await storage.check_schema(base)
     async with storage.connect(base) as db:
-        await db.execute("UPDATE parametres SET valeur = '7' WHERE cle = 'schema_version'")
+        await db.execute("UPDATE parametres SET valeur = ? WHERE cle = 'schema_version'", (str(SCHEMA_VERSION),))
         await db.commit()

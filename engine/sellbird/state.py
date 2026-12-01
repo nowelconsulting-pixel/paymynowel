@@ -739,7 +739,7 @@ _LAST_PROFILED = (
 
 # Column whitelists for dynamic UPDATEs (prevents SQL injection via kwargs).
 _CAMPAIGN_COLUMNS = frozenset({
-    "name", "channel", "instantly_campaign_id",
+    "name", "channel",
     "sequence_json", "prospect_ids_json", "status",
 })
 _CONVERSATION_COLUMNS = frozenset({
@@ -1896,7 +1896,7 @@ class StateManager:
                 texts += [r[0] or "" for r in await cursor.fetchall()]
             async with db.execute(
                 "SELECT sequence_json, prospect_ids_json FROM campagnes "
-                "WHERE prospect_ids_json LIKE ? ORDER BY created_at DESC LIMIT ?",
+                "WHERE CAST(prospect_ids_json AS TEXT) LIKE ? ORDER BY created_at DESC LIMIT ?",
                 ("%" + prospect_id + "%", int(limit)),
             ) as cursor:
                 rows = await cursor.fetchall()
@@ -3138,12 +3138,12 @@ class StateManager:
         async with self._connect() as db:
             await db.execute(
                 """INSERT INTO campagnes
-                   (id, name, channel, instantly_campaign_id, sequence_json,
+                   (id, name, channel, sequence_json,
                     prospect_ids_json, status, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (
                     campaign.id, campaign.name, campaign.channel,
-                    campaign.instantly_campaign_id, campaign.sequence_json(),
+                    campaign.sequence_json(),
                     json.dumps(campaign.prospect_ids), campaign.status,
                     campaign.created_at.isoformat(),
                 ),
@@ -3482,11 +3482,10 @@ class StateManager:
             ) as cursor:
                 auto_reply_handoffs = (await cursor.fetchone())[0]
             async with db.execute(
-                "SELECT claude_calls, codex_calls FROM consommation_jour WHERE date = ?", (today,)
+                "SELECT claude_calls FROM consommation_jour WHERE date = ?", (today,)
             ) as cursor:
                 usage_row = await cursor.fetchone()
                 usage_today = (usage_row[0] or 0) if usage_row else 0
-                codex_today = (usage_row[1] or 0) if usage_row else 0
 
         return {
             "prospects": prospect_counts,
@@ -3504,7 +3503,7 @@ class StateManager:
             "open_conversations": open_conversations,
             "auto_reply_handoffs": auto_reply_handoffs,
             "usage_today": usage_today,  # Claude calls (kept for compatibility)
-            "usage_today_by_provider": {"claude": usage_today, "codex": codex_today},
+            "usage_today_by_provider": {"claude": usage_today},
             # Companies discovered but not yet read. The heartbeat profiles
             # these every cycle — it is free, so it never competes with the
             # Claude budget the rest of the loop is rationing.
