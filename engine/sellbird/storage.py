@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-11-30 (voir CHANGELOG-NOWEL-RH.md).
 """Where Sellbird's database is, and how to open it.
 
 A database is named by a locator: a SQLite file path (the default, and all a
@@ -48,6 +49,8 @@ class StorageBackend(Protocol):
 
 
 _BACKENDS: dict[str, StorageBackend] = {}
+# NOWEL RH : backend Postgres (Supabase) du moteur, voir sellbird/storage_pg.py.
+_BUILTIN = {"pg": "sellbird.storage_pg:PgBackend"}
 _ENTRY_POINTS_LOADED = False
 
 
@@ -84,6 +87,12 @@ def split(locator) -> tuple[StorageBackend | None, str]:
         return None, text
     _load_entry_points()
     backend = _BACKENDS.get(prefix)
+    if backend is None and prefix in _BUILTIN:
+        # NOWEL RH : backends livrés avec le moteur, chargés à la première utilisation.
+        module, _, attr = _BUILTIN[prefix].partition(":")
+        from importlib import import_module
+        register_backend(prefix, getattr(import_module(module), attr)())
+        backend = _BACKENDS[prefix]
     if backend is None:
         raise LookupError(f"no storage backend is registered for '{prefix}:'")
     return backend, rest

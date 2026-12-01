@@ -16,3 +16,5 @@ pytz>=2024.1
 fastapi>=0.115,<1
 uvicorn>=0.34,<1
 mcp>=2.3,<3
+# NOWEL RH : backend Postgres (Supabase), voir sellbird/storage_pg.py
+psycopg[binary]>=3.2,<4
