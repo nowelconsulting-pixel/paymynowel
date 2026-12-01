@@ -1,6 +1,8 @@
 {
-  "generated_at": "2026-12-01T06:36:44.180870",
-  "pipeline": {},
+  "generated_at": "2026-12-01T06:48:57.626383",
+  "pipeline": {
+    "contacted": 1
+  },
   "campaigns": [],
   "intents": {},
   "stages": {},
