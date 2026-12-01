@@ -9,7 +9,7 @@ Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jo
 | 1 — Dépôt unifié et nettoyage | ✅ Terminée | `phase-1` | https://github.com/nowelconsulting-pixel/paymynowel/pull/1 |
 | 2 — Schéma Supabase cible | ✅ Terminée (validation du schéma par Florian en attente) | `phase-2` | https://github.com/nowelconsulting-pixel/paymynowel/pull/2 |
 | 3 — Moteur sur Postgres | ✅ Terminée (100 % hors tableau de bord ; un écart signalé, QA11) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 |
-| 4 — Contrôle humain renforcé | ✅ Terminée | `phase-4` | PR_4 |
+| 4 — Contrôle humain renforcé | ✅ Terminée | `phase-4` | https://github.com/nowelconsulting-pixel/paymynowel/pull/4 |
 | 5 — Sourcing français | Non commencée : hors du périmètre donné le 01/12 (phases 3 puis 4) ; attend votre feu vert | — | — |
 
 ## Tests (avant / après)
