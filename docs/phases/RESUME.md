@@ -1,6 +1,6 @@
 # Résumé du travail autonome
 
-Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jour : 01/12/2026, fin de la phase 5 resserrée (A, C.1 à C.4).
+Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jour : 01/12/2026, passe de nuit : PR unique vers main et fin de la phase 6 (version pilote).
 
 ## Phases
 
@@ -11,6 +11,7 @@ Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jo
 | 3 — Moteur sur Postgres | ✅ Terminée (100 % hors tableau de bord ; un écart signalé, QA11) | `phase-3` | https://github.com/nowelconsulting-pixel/paymynowel/pull/3 |
 | 4 — Contrôle humain renforcé | ✅ Terminée | `phase-4` | https://github.com/nowelconsulting-pixel/paymynowel/pull/4 |
 | 5 — Circuit étroit (A, C.1 à C.4) | ✅ Fait ; échantillon réel et mise en service en attente de Florian | `phase-5` | https://github.com/nowelconsulting-pixel/paymynowel/pull/5 |
+| 6 — Modèle relationnel et parcours (pilote, sans écran) | ✅ Terminée ; QA16, QA17 | `phase-6` | https://github.com/nowelconsulting-pixel/paymynowel/pull/7 |
 
 ## Tests (avant / après)
 
@@ -21,6 +22,8 @@ Mis à jour à la fin de chaque phase et de chaque session. Dernière mise à jo
 | 3 | Moteur sur Postgres : 2 145 réussis, 693 échecs, 36 erreurs | Moteur sur Postgres : **2 787 réussis, 0 échec** (81 échecs attendus du tableau de bord, QA7 ; 9 tests propres à SQLite ignorés) ; sur SQLite : 2 876 / 481 / 0 (vert à chaque commit) ; schéma : 49 réussis |
 
 | 4 | Moteur SQLite : 2 876 / 481 / 0 ; Postgres : 2 787 / 0 échec | SQLite : **2 817 réussis, 0 échec** (85 cas du pilote retirés, 30 ajoutés) ; Postgres : **2 728 réussis, 0 échec** (81 attendus, QA7) ; schéma : 51 |
+
+| 6 | SQLite 2 834 / 0 ; Postgres 2 747 / 0 | SQLite **2 841 / 0 échec** ; Postgres **2 754 / 0 échec** (81 attendus) ; schéma 62 ; cockpit OK |
 
 ## Critères d'acceptation
 
@@ -59,6 +62,12 @@ Détail : [questions-en-attente.md](questions-en-attente.md).
 - Phase 3 terminée et prouvée (PR 3 prête à relire).
 - Phase 4 terminée et prouvée : pilote automatique retiré, garde renforcée et journalisée (PR 4).
 - Arrêt après la phase 4, comme demandé : la phase 5 attend votre feu vert.
+
+## Passe de nuit du 01/12/2026
+
+- Pull request unique phases 1 à 5 → `main` : nowelconsulting-pixel/paymynowel#6 (à fusionner par vous pour activer les workflows).
+- Phase 6, version pilote : `sellbird/parcours.py` remplace `deals.py` ; les 4 scénarios exigés passent sur SQLite et Postgres. Compte rendu : `docs/phases/phase-6.md`. Questions QA16, QA17.
+- Arrêt à la fin de la phase 6, comme demandé.
 
 ## Incident signalé
 

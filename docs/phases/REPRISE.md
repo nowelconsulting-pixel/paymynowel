@@ -27,7 +27,8 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 Passe de nuit du 01/12/2026 (mode autonome + économe) : PR unique phase-5 → main ouverte (nowelconsulting-pixel/paymynowel#6, fusion par Florian) ; phase 6 version pilote sur la branche `phase-6` (part de `phase-5`), sans écran. S'arrêter à la fin de la phase 6.
 
 - FAIT : `sellbird/parcours.py` (rôles, relations, deux axes, états et réveils, transfert, opportunités et pipeline après transmission), SQLite v31, branchements (Handler, sourcing), scénarios `tests/test_parcours.py` (6). Décision : `docs/decisions/2026-12-01-parcours-remplace-deals.md`.
-- À FAIRE : suites complètes (SQLite, Postgres, schéma, cockpit) ; `docs/phases/phase-6.md` ; RESUME.md ; PR phase-6 → phase-5.
+- FAIT : suites complètes (SQLite 2 841 / 0 ; Postgres 2 754 / 0, 81 attendus ; schéma 62 ; cockpit OK) ; `docs/phases/phase-6.md` ; RESUME.md ; PR phase-6 → phase-5.
+- ARRÊT demandé à la fin de la phase 6. Suite : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, QA15 à QA17).
 
 ## Comment travailler
 
