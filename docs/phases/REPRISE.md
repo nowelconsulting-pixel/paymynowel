@@ -24,11 +24,15 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 
 ## Prochaine étape exacte
 
-Passe de nuit du 01/12/2026 (mode autonome + économe) : PR unique phase-5 → main ouverte (nowelconsulting-pixel/paymynowel#6, fusion par Florian) ; phase 6 version pilote sur la branche `phase-6` (part de `phase-5`), sans écran. S'arrêter à la fin de la phase 6.
+Passe de nuit (suite) du 01/12/2026 : enchaîner phase 7 (branche `phase-7` ← `phase-6`), puis phase 8 réduite (`phase-8` ← `phase-7`), puis liste de parité du tableau de bord ; une PR par phase, rien fusionné ; RESUME.md à la fin.
 
-- FAIT : `sellbird/parcours.py` (rôles, relations, deux axes, états et réveils, transfert, opportunités et pipeline après transmission), SQLite v31, branchements (Handler, sourcing), scénarios `tests/test_parcours.py` (6). Décision : `docs/decisions/2026-12-01-parcours-remplace-deals.md`.
-- FAIT : suites complètes (SQLite 2 841 / 0 ; Postgres 2 754 / 0, 81 attendus ; schéma 62 ; cockpit OK) ; `docs/phases/phase-6.md` ; RESUME.md ; PR phase-6 → phase-5.
-- ARRÊT demandé à la fin de la phase 6. Suite : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, QA15 à QA17).
+Phase 7 :
+1. FAIT : QA16 (maturité : bulletins ≥ 10 s'il est connu) ; transmission = rendez-vous + objectif écrit ; SQLite v32 (rendez_vous NOWEL, playbooks).
+2. À FAIRE : `sellbird/lecteur.py` (grille + signaux depuis une réponse, prompt `prompts/fr/lecteur.md`, branché dans le Handler) ;
+3. playbook IDCC 1486 (`sellbird/playbooks.py`, amorçage par `trainer.py` depuis `deploy/playbook-1486.md`) ;
+4. dossier de transmission la veille (`sellbird/dossier.py`, branché dans le cycle) ;
+5. `brain.langue: fr` + `prompts/fr/` et `skills/fr/` ;
+6. tests simulés, suites complètes, `docs/phases/phase-7.md`, PR.
 
 ## Comment travailler
 

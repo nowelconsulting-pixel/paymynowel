@@ -195,12 +195,20 @@ def calculer_force(personnes: list[dict]) -> str:
     return "aucun_contact"
 
 
+BULLETINS_MINIMUM = 10     # QA16 : un « bon rendez-vous » vise au moins 10 bulletins par mois
+
+
 def calculer_maturite(opportunite: dict, signaux: set[str], force: str) -> str:
-    """Maturité : prête pour le closer quand le prospect a formulé sa douleur, que le circuit
-    de décision est connu et qu'un porteur ou le décideur est engagé ; besoin exprimé dès qu'il
-    a formulé sa douleur ; besoin probable sur un signal fort ou un déclencheur connu."""
+    """Maturité (QA16, Florian le 01/12/2026) : prête pour le closer quand le prospect a formulé
+    sa douleur, que le circuit de décision est connu, qu'un porteur ou le dirigeant est engagé et
+    que le nombre de bulletins, s'il est connu, atteint 10 (inconnu, il ne bloque pas : le dossier
+    de transmission le signale). Besoin exprimé dès qu'il a formulé sa douleur ; besoin probable
+    sur un signal fort ou un déclencheur connu."""
     douleur = bool((opportunite.get("douleur") or "").strip())
-    if douleur and (opportunite.get("circuit_decision") or "").strip() and force in ("porteur_engage", "decideur_engage"):
+    bulletins = opportunite.get("nb_bulletins")
+    assez = bulletins is None or bulletins == "" or int(bulletins) >= BULLETINS_MINIMUM
+    if (douleur and (opportunite.get("circuit_decision") or "").strip()
+            and force in ("porteur_engage", "decideur_engage") and assez):
         return "pret"
     if douleur:
         return "besoin_exprime"
@@ -247,8 +255,13 @@ GRILLE = ("douleur", "declencheur", "circuit_decision", "cout_actuel", "echeance
 
 
 async def noter_grille(state, op_id: str, **grille) -> dict:
-    """Grille de qualification (douleur, déclencheur, circuit, coût actuel, échéance) ; recalcule."""
+    """Grille de qualification (douleur, déclencheur, circuit, coût actuel, échéance, et le
+    nombre de bulletins par mois s'il est connu) ; recalcule les deux axes."""
     champs = {k: str(v) for k, v in grille.items() if k in GRILLE}
+    if grille.get("nb_bulletins") not in (None, ""):
+        champs["nb_bulletins"] = int(grille["nb_bulletins"])
+    if grille.get("echeance_date"):
+        champs["echeance_date"] = str(grille["echeance_date"])[:10]
     if champs:
         sets = ", ".join(f"{k} = ?" for k in champs)
         async with state._connect() as db:
@@ -272,18 +285,29 @@ async def recalculer(state, compte_id: str) -> tuple[str, str]:
     return maturite, force
 
 
-async def transmettre(state, op_id: str) -> dict:
-    """Transmission au closer (rendez-vous) : seulement une opportunité prête."""
+async def transmettre(state, op_id: str, *, personne_id: str, debut: str, objectif: str) -> dict:
+    """Transmission au closer : un rendez-vous avec une personne du compte, à une date, et un
+    objectif écrit accepté par le prospect (QA16). Seulement pour une opportunité prête."""
     op = await _opportunite(state, op_id)
     maturite, _ = await recalculer(state, op["compte_id"])
     if maturite != "pret":
         raise ValueError(f"opportunité pas prête pour le closer (maturité : {maturite})")
+    if not (objectif or "").strip():
+        raise ValueError("la transmission exige l'objectif écrit accepté par le prospect")
+    p = await state.get_prospect(personne_id)
+    if p is None or p.company_id != op["compte_id"]:
+        raise ValueError("le rendez-vous est pris avec une personne du compte")
+    rdv = _id()
     async with state._connect() as db:
         await db.execute("UPDATE opportunites SET transmise_le = ?, etape = 'rendez_vous', updated_at = ? "
                          "WHERE id = ? AND transmise_le IS NULL", (_maintenant(), _maintenant(), op_id))
+        await db.execute("INSERT INTO rendez_vous (id, prospect_id, starts_at, note, recorded_by, opportunite_id, objectif) "
+                         "VALUES (?, ?, ?, '', 'parcours', ?, ?)", (rdv, personne_id, debut, op_id, objectif.strip()))
         await db.commit()
-    await state.log_action("opportunite_transmise", "parcours", {"opportunite": op_id, "compte": op["compte_id"]})
-    return await _opportunite(state, op_id)
+    await noter_engagement(state, personne_id, 3)
+    await state.log_action("opportunite_transmise", "parcours",
+                           {"opportunite": op_id, "compte": op["compte_id"], "rendez_vous": rdv})
+    return {**await _opportunite(state, op_id), "rendez_vous_id": rdv}
 
 
 async def changer_etape(state, op_id: str, etape: str, *, motif: str = "") -> dict:
