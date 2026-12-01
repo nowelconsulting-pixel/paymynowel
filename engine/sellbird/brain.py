@@ -559,7 +559,7 @@ class Brain:
     def _lire_langue(self, folder: str, name: str) -> str:
         """NOWEL RH : la version dans la langue configurée (``<folder>/fr/<name>.md``) si elle
         existe, sinon le texte d'origine."""
-        langue = getattr(self.config, "langue", "en") or "en"
+        langue = getattr(getattr(self, "config", None), "langue", "en") or "en"
         if langue != "en":
             try:
                 return _read_knowledge(folder, f"{langue}/{name}")

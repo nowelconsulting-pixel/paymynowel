@@ -29,7 +29,9 @@ Passe de nuit (suite) du 01/12/2026 : enchaîner phase 7 (branche `phase-7` ← 
 Phase 7 :
 1. FAIT : QA16 (maturité : bulletins ≥ 10 s'il est connu) ; transmission = rendez-vous + objectif écrit ; SQLite v32 (rendez_vous NOWEL, playbooks).
 2-5. FAIT : lecteur de réponses, playbook 1486, dossier de transmission, consignes et guides en français ; tests `tests/test_phase7.py`.
-6. À FAIRE : suites complètes, `docs/phases/phase-7.md`, PR phase-7 → phase-6 ; puis phase 8 réduite (branche `phase-8`).
+6. FAIT : suites (SQLite 2 848 / 0, Postgres 2 761 / 0), `docs/phases/phase-7.md`, PR.
+
+Phase 8 réduite (branche `phase-8` ← `phase-7`) : À FAIRE écran « Maintenant », fiche compte (grille éditable), écran Budget ; tests navigateur simulés.
 
 ## Comment travailler
 
