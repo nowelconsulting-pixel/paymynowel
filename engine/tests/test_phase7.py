@@ -91,7 +91,7 @@ async def test_le_playbook_1486_est_amorce_depuis_un_texte_et_active_par_une_per
     assert all(a.endswith("?") for a in v1["axes"])                      # des questions, jamais des constats
     assert await playbooks.actif(state) is None                          # proposé, pas actif
     if state.db_path.startswith("pg:"):
-        with pytest.raises(Exception, match="Seul un utilisateur authentifié"):
+        with pytest.raises(Exception, match="Seul un administrateur authentifié"):
             await playbooks.activer(state, v1["id"])                     # le moteur n'active jamais
         return
     await playbooks.activer(state, v1["id"])

@@ -89,3 +89,20 @@ def test_la_base_de_production_vient_de_l_environnement(monkeypatch):
     from sellbird.state import StateManager
     monkeypatch.setenv("NRH_BASE", "pg:postgres")
     assert StateManager().db_path == "pg:postgres"
+
+
+@pytest.mark.asyncio
+async def test_supervision_derniere_execution_reussie_et_alerte_sur_echec(monkeypatch, tmp_path):
+    """NOWEL RH (supervision) : un cycle réussi est daté ; un cycle en échec crée une alerte."""
+    moteur = Harness(monkeypatch, tmp_path)
+    await moteur.state.init_db()
+    await asyncio.wait_for(main_mod.heartbeat(asyncio.Event(), une_fois=True), 120)
+    assert await moteur.state.get_setting("derniere_execution_reussie")
+    assert await moteur.state.alertes_ouvertes() == []
+
+    async def panne(*a, **k):
+        raise RuntimeError("base injoignable")
+    monkeypatch.setattr(main_mod, "decide_next_action", panne)
+    await asyncio.wait_for(main_mod.heartbeat(asyncio.Event(), une_fois=True), 120)
+    [alerte] = await moteur.state.alertes_ouvertes()
+    assert alerte["motif"].startswith("Cycle du moteur en échec : RuntimeError: base injoignable")

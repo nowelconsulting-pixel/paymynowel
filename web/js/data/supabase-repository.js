@@ -231,6 +231,52 @@ GA.createSupabaseRepository = function (client) {
       return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
         .gte('starts_at', new Date().toISOString()).lte('starts_at', fin).order('starts_at'));
     },
+    // Transmission : rendez-vous sans résultat (passés ou à venir), avec leur dossier.
+    async rendezVousATransmettre() {
+      return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_transmission, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
+        .is('resultat', null).order('starts_at'));
+    },
+    async enregistrerResultat(id, resultat, note) {
+      return one(await q(client.from('rendez_vous').update({ resultat, resultat_note: note || '', resultat_le: new Date().toISOString() }).eq('id', id).select()));
+    },
+    // Supervision : date (ISO) de la dernière exécution réussie du moteur, ou null.
+    async derniereExecution() {
+      const r = await q(client.from('reglages_moteur').select('value').eq('key', 'derniere_execution_reussie').maybeSingle());
+      return r ? r.value : null;
+    },
+    // Écran Agents : dernières exécutions du moteur et état de la pause globale des envois.
+    async executionsRecentes() {
+      return q(client.from('executions').select('id, stage, agent, status, records, error, started_at, ended_at')
+        .order('started_at', { ascending: false }).limit(30));
+    },
+    async pauseEnvois() {
+      const r = await q(client.from('reglages_moteur').select('value').eq('key', 'sending_paused').maybeSingle());
+      return r ? r.value : '';
+    },
+    // Administrateur seulement (vérifié et journalisé par la base : migration 0020).
+    async definirPauseEnvois(pause, motif) {
+      const { error } = await client.rpc('pause_envois', { p_pause: pause, p_motif: motif || '' });
+      if (error) throw new Error(message(error));
+      return true;
+    },
+    // File LinkedIn manuelle du jour : lecture et case « fait » seulement (migration 0021).
+    async fileLinkedin(jour) {
+      return q(client.from('file_linkedin').select('id, raison, message, fait, personne:personnes(first_name, last_name, company, title, linkedin_url)')
+        .eq('jour', jour).order('created_at'));
+    },
+    async cocherLinkedin(id, fait, userId) {
+      return one(await q(client.from('file_linkedin').update({ fait, fait_le: fait ? new Date().toISOString() : null, fait_par: fait ? userId : null }).eq('id', id).select()));
+    },
+    // Playbooks : toutes les versions ; l'activation passe par la base, réservée à l'administrateur (migration 0022).
+    async playbooks() {
+      return q(client.from('playbooks').select('id, idcc, role_cible, version, actif, axes, arguments, problematiques, questions, instructions, sequence, propose_par, justification, valide_le, created_at')
+        .order('idcc').order('role_cible').order('version', { ascending: false }));
+    },
+    async activerPlaybook(id) {
+      const { error } = await client.rpc('activer_playbook', { p_id: id });
+      if (error) throw new Error(message(error));
+      return true;
+    },
     async chercherComptes(texte) {
       let r = client.from('comptes').select('id, name, siren, company_size, location, etat_relation, idcc, idcc_certitude')
         .order('updated_at', { ascending: false }).limit(50);

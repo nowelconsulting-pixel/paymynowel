@@ -114,6 +114,85 @@ def test_un_utilisateur_lecture_ne_peut_rien_ecrire(s):
            (cid, uid))
 
 
+def test_le_resultat_d_un_rendez_vous_s_enregistre_depuis_le_cockpit_mais_pas_en_lecture(s):
+    # Même requête que le cockpit (supabase-repository.enregistrerResultat) : update résultat, note, date.
+    cid = compte(s)
+    pid = personne(s, cid, "marc@example.test")
+    s.comme("service_role")
+    rid = s.un("insert into public.rendez_vous (prospect_id, starts_at, objectif) "
+               "values (%s, now() + interval '1 day', 'Diagnostic') returning id", (pid,))
+    maj = ("update public.rendez_vous set resultat = 'bon', resultat_note = 'ok', resultat_le = now() "
+           "where id = %s returning resultat")
+    lecteur = creer_utilisateur(s, "lecture@example.test", role="lecture")
+    s.comme("authenticated", lecteur)
+    assert s.un("select count(*) from public.rendez_vous") == 1       # il voit le rendez-vous
+    assert s.ex(maj, (rid,)).fetchall() == []                         # mais la RLS ne l'écrit pas
+    refuse(s, "insert into public.rendez_vous (prospect_id) values (%s)", (pid,))
+    assert s.un("select resultat from public.rendez_vous where id = %s", (rid,)) is None
+    ecrivain = creer_utilisateur(s, "user@example.test", role="user")
+    s.comme("authenticated", ecrivain)
+    assert s.ex(maj, (rid,)).fetchall() == [("bon",)]
+    refuse(s, "update public.rendez_vous set resultat = 'excellent', resultat_le = now() where id = %s", (rid,))
+    refuse(s, "update public.rendez_vous set resultat = 'bon', resultat_le = null where id = %s", (rid,))
+
+
+def test_la_pause_des_envois_est_reservee_a_l_administrateur_et_journalisee(s):
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    simple = creer_utilisateur(s, "user@example.test", role="user")
+    s.comme("authenticated", simple)
+    refuse(s, "select public.pause_envois(true, 'x')", motif="administrateur")
+    refuse(s, "insert into public.reglages_moteur (key, value) values ('sending_paused', 'x')")
+    s.comme("anon")
+    refuse(s, "select public.pause_envois(true, 'x')")
+    s.comme("authenticated", admin)
+    s.ex("select public.pause_envois(true, 'Vérification des messages')")
+    assert s.un("select value from public.reglages_moteur where key = 'sending_paused'") == "Vérification des messages"
+    s.ex("select public.pause_envois(false)")
+    assert s.un("select value from public.reglages_moteur where key = 'sending_paused'") == ""
+    s.comme("postgres")
+    assert s.ex("select type, auteur_id::text, commentaire from public.evenements where entite = 'reglages_moteur' order by type desc").fetchall() \
+        == [("envois_repris", admin, ""), ("envois_pause", admin, "Vérification des messages")]
+
+
+def test_la_file_linkedin_se_coche_a_la_main_dix_par_jour_au_plus(s):
+    cid = compte(s)
+    pids = [personne(s, cid, f"p{i}@example.test") for i in range(11)]
+    s.comme("service_role")
+    ids = [s.un("insert into public.file_linkedin (jour, personne_id, raison, message) values (current_date, %s, 'Recrute en paie', 'Bonjour') returning id",
+                (p,)) for p in pids[:10]]
+    refuse(s, "insert into public.file_linkedin (jour, personne_id, raison) values (current_date, %s, 'x')", (pids[10],), motif="10 personnes")
+    refuse(s, "insert into public.file_linkedin (jour, personne_id, raison) values (current_date, %s, '  ')", (pids[0],))
+    lecteur = creer_utilisateur(s, "lecture@example.test", role="lecture")
+    s.comme("authenticated", lecteur)
+    assert s.un("select count(*) from public.file_linkedin") == 10
+    coche = "update public.file_linkedin set fait = true, fait_le = now(), fait_par = %s where id = %s returning id"
+    assert s.ex(coche, (lecteur, ids[0])).fetchall() == []             # lecture : rien ne se coche
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("authenticated", admin)
+    assert len(s.ex(coche, (admin, ids[0])).fetchall()) == 1
+    refuse(s, "update public.file_linkedin set message = 'autre' where id = %s", (ids[1],))      # seul « fait » se modifie
+    refuse(s, "insert into public.file_linkedin (jour, personne_id, raison) values (current_date, %s, 'x')", (pids[10],))
+    refuse(s, "update public.file_linkedin set fait = true where id = %s", (ids[1],))          # fait sans date : refusé
+    refuse(s, "delete from public.file_linkedin where id = %s", (ids[1],))
+
+
+def test_seul_un_administrateur_active_un_playbook_et_l_ancienne_version_se_desactive(s):
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    simple = creer_utilisateur(s, "user@example.test", role="user")
+    s.comme("service_role")
+    v1, v2 = [s.un("insert into public.playbooks (idcc, version) values ('1486', %s) returning id", (n,)) for n in (1, 2)]
+    s.comme("authenticated", simple)
+    refuse(s, "select public.activer_playbook(%s)", (v1,), motif="administrateur")
+    refuse(s, "update public.playbooks set actif = true where id = %s", (v1,), motif="administrateur")
+    s.comme("authenticated", admin)
+    s.ex("select public.activer_playbook(%s)", (v1,))
+    s.ex("select public.activer_playbook(%s)", (v2,))
+    assert s.ex("select version, actif, valide_par::text from public.playbooks order by version").fetchall() \
+        == [(1, False, admin), (2, True, admin)]
+    s.comme("postgres")
+    assert s.un("select count(*) from public.evenements where entite = 'playbooks' and type = 'playbooks_modif'") >= 3
+
+
 def test_un_utilisateur_inactif_ne_lit_rien(s):
     uid = creer_utilisateur(s, "parti@example.test", actif=False)
     compte(s)
@@ -146,6 +225,33 @@ def test_le_journal_est_inalterable_meme_pour_le_moteur(s):
     refuse(s, "delete from public.evenements where id = %s", (eid,), motif="inaltérable")
     s.comme("postgres")
     refuse(s, "delete from public.evenements where id = %s", (eid,), motif="inaltérable")
+
+
+def test_l_effacement_d_une_personne_purgee_retire_ses_donnees_du_journal_et_rien_d_autre(s):
+    """QA18 : par la fonction dédiée seulement, au moteur seul ; l'événement, son type et sa date restent."""
+    cid = compte(s)
+    pid = personne(s, cid, "alex@exemple.test")
+    autre = personne(s, cid, "sam@exemple.test")
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("authenticated", uid)
+    refuse(s, "select public.effacer_personne_du_journal(%s)", (pid,))
+    s.comme("postgres")
+    s.ex("select set_config('nrh.effacement', 'on', true)")      # le réglage seul ne suffit pas
+    refuse(s, "update public.evenements set commentaire = 'x' where entite_id = %s", (pid,), motif="inaltérable")
+    refuse(s, "update public.evenements set apres = apres || '{\"email\": \"faux@x\"}' where entite_id = %s",
+           (pid,), motif="inaltérable")
+    s.ex("select set_config('nrh.effacement', 'off', true)")
+    avant = s.un("select created_at from public.evenements where type = 'personnes_ajout' and entite_id = %s", (pid,))
+    assert s.un("select public.effacer_personne_du_journal(%s)", (pid,)) >= 1
+    ev = s.ex("select type, created_at, apres from public.evenements where entite_id = %s order by created_at",
+              (pid,)).fetchall()
+    ajout = next(e for e in ev if e[0] == "personnes_ajout")
+    assert ajout[1] == avant and "email" not in ajout[2] and "first_name" not in ajout[2]
+    assert ajout[2]["donnees_effacees"] is True and ajout[2]["id"] == pid
+    assert any(e[0] == "personnes_effacement_journal" for e in ev)
+    assert s.un("select apres->>'email' from public.evenements where type = 'personnes_ajout' "
+                "and entite_id = %s", (autre,)) == "sam@exemple.test"          # les autres, intacts
+    refuse(s, "update public.evenements set commentaire = 'x' where entite_id = %s", (pid,), motif="inaltérable")
 
 
 def test_le_journal_ne_peut_pas_etre_alimente_par_l_api(s):
@@ -268,7 +374,7 @@ def test_seule_une_personne_active_un_playbook(s):
          "values ('1486', 1, 'agent', %s, now())", (uid,))           # proposé : inactif, sans validation
     assert s.un("select coalesce(valide_par::text, '') || '|' || coalesce(valide_le::text, '') "
                 "from public.playbooks where version = 1") == "|"
-    refuse(s, "update public.playbooks set actif = true where version = 1", motif="Seul un utilisateur authentifié")
+    refuse(s, "update public.playbooks set actif = true where version = 1", motif="Seul un administrateur authentifié")
     s.comme("service_role", uid)
     s.ex("update public.playbooks set actif = true where version = 1")
     assert s.un("select valide_par::text from public.playbooks where version = 1") == uid

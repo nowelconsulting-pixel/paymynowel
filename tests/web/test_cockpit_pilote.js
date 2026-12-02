@@ -24,6 +24,7 @@ const { chromium } = require('playwright');
       alertesOuvertes: async () => alertes.slice(),
       compterMessagesAValider: async () => 3,
       rendezVousProches: async () => [],
+      derniereExecution: async () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 19),
       resoudreAlerte: async (id, uid) => { appels.push(['alerte', id, uid]); alertes = alertes.filter(a => a.id !== id); return { id }; },
       messagesAValider: async () => [], approuverMessage: async () => ({}),
       chercherComptes: async t => [{ id: 'c1', name: 'Conseil A', siren: '111111111', idcc: ['1486'], idcc_certitude: 'verifie', company_size: '10 à 19 salariés', etat_relation: 'active' }],
@@ -45,6 +46,8 @@ const { chromium } = require('playwright');
   const v = {};
   // Maintenant : l'alerte immédiate d'abord, puis les messages à valider, puis le réveil.
   await page.waitForSelector('#view-maintenant .now');
+  v.supervision = /Dernière exécution réussie du moteur/.test(await page.textContent('#n-sup')) && /plus de 3 h/.test(await page.textContent('#n-sup'));
+  v.supervision_vide = await page.evaluate(() => GA.maintenant.supervision(null).retard === true && GA.maintenant.supervision(new Date().toISOString()).retard === false);
   v.immediat_d_abord = /Question de prix/.test(await page.textContent('#view-maintenant')) && /1 sur 3/.test(await page.textContent('#view-maintenant'));
   await page.click('#n-suiv');
   v.puis_validation = /3 messages attendent votre accord/.test(await page.textContent('#view-maintenant'));

@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from sellbird.sourcing_fr import bodacc, enrichissement, recherche_entreprises
+from sellbird.sourcing_fr.adzuna import Adzuna
 from sellbird.sourcing_fr.france_travail import FranceTravail, rattacher
 from sellbird.sourcing_fr.limiteur import Limiteur
 from sellbird.sourcing_fr.pipeline import sourcer
@@ -192,3 +193,49 @@ async def _comptes(state):
 
 async def _compte(state, siren):
     return dict((s, i) for i, s in await _comptes(state))[siren]
+
+
+@pytest.mark.asyncio
+async def test_adzuna_non_branche_le_dit():
+    az = Adzuna(app_id="", app_key="")
+    assert not az.branche
+    with pytest.raises(RuntimeError, match="pas branché"):
+        await az.offres_paie()
+
+
+def _adzuna(offres):
+    vus = []
+
+    def repondre(request: httpx.Request):
+        vus.append(request)
+        assert request.url.host == "api.adzuna.com" and "/jobs/fr/" in request.url.path
+        assert request.url.params["app_id"] == "id" and request.url.params["app_key"] == "cle"
+        return httpx.Response(200, json={"results": offres})
+    return Adzuna("id", "cle", transport=httpx.MockTransport(repondre), limiteur=Sans()), vus
+
+
+@pytest.mark.asyncio
+async def test_adzuna_lit_les_offres_paie_et_les_rattache_par_le_nom():
+    az, vus = _adzuna([
+        {"id": 7, "title": "Gestionnaire de paie (H/F)", "company": {"display_name": "Conseil A SARL"},
+         "created": "2026-11-28T08:00:00Z", "redirect_url": "https://www.adzuna.fr/details/7"},
+        {"id": 8, "title": "Comptable", "company": {"display_name": "Conseil A"}}])
+    offres = await az.offres_paie()
+    assert len(vus) == 4                                  # un appel par mot-clé
+    assert [(o.id, o.source, o.lien) for o in offres] == [("adzuna-7", "adzuna", "https://www.adzuna.fr/details/7")]
+    assert [o.id for o in rattacher(offres, "111111111", "CONSEIL A")] == ["adzuna-7"]
+
+
+@pytest.mark.asyncio
+async def test_le_pipeline_note_le_signal_recrutement_paie_trouve_par_adzuna(state):  # noqa: F811
+    client = httpx.AsyncClient(transport=_transport([_entreprise("111111111", "Conseil A")]))
+    import sellbird.sourcing_fr.limiteur as lim
+    lim.LIMITEUR._appels.clear()
+    az, _ = _adzuna([{"id": 7, "title": "Responsable paie", "company": {"display_name": "Conseil A"},
+                      "redirect_url": "https://www.adzuna.fr/details/7"}])
+    rapport = await sourcer(state, client=client, client_bodacc=client,
+                            france_travail=FranceTravail("", ""), adzuna=az)
+    assert rapport.adzuna == "1 offres paie lues" and rapport.avec_offre_paie == ["111111111"]
+    faits = await state.get_observations(company_id=await _compte(state, "111111111"))
+    [offre] = [f for f in faits if f["signal_code"] == "OFFRE_EMPLOI_PAIE"]
+    assert offre["evidence_url"] == "https://www.adzuna.fr/details/7" and offre["certitude"] == "verifie"

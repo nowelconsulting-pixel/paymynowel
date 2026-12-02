@@ -91,3 +91,19 @@ Un commit de la phase 3 (`79d9b5b`) annonçait « Schéma : 35 réussis » alors
 - **Phase 8 réduite** : écrans Maintenant, Comptes et fiche (grille éditable), Budget ; tests navigateur.
 - **Parité du tableau de bord Sellbird** : `docs/phases/parite-tableau-de-bord.md` (115 routes : 8 reprises, 13 en partie, 40 à reprendre, 12 reportées, 42 abandonnées). Rien n'est supprimé.
 - **Pull requests** : phases 1 à 5 vers `main` (nowelconsulting-pixel/paymynowel#6) ; phase 6 (nowelconsulting-pixel/paymynowel#7) ; phase 7 (nowelconsulting-pixel/paymynowel#8) ; phase 8 réduite (lien dans le tableau des phases). Aucune fusion.
+
+## Session du 02/12/2026 (après-midi)
+
+Branche `exploitation` (partie de `phase-8`).
+
+- **PR phases 6 à 8 → main** : nowelconsulting-pixel/paymynowel#10, sans conflit, à fusionner après la #6.
+- **Jours fériés** : aucun envoi ni relance un jour férié français (API Nager.Date, liste annuelle gardée en base, repli sur les fériés fixes) ; les messages attendent le jour ouvré suivant.
+- **Supervision** : la dernière exécution réussie est notée et affichée en haut de « Maintenant » (signalée au-delà de 3 h) ; un cycle en échec crée une alerte, y compris s'il plante dans GitHub Actions.
+- **Purge des contacts inactifs** : chaque personne a une date de dernière activité (demande, réponse, envoi). Après 24 mois sans activité (réglable, QA19), elle est supprimée avec ses messages, conversations, demandes, faits, relations, rendez-vous et alertes. Le journal ne garde que son identifiant. La liste d'opposition n'est jamais purgée. Question QA18 : le journal inaltérable garde l'historique antérieur.
+- **Adzuna** : second capteur du signal « recrutement paie », prêt à brancher (secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`), testé avec des réponses simulées.
+- **Journée complète** : un test enchaîne sourcing, campagne, validation, envoi, réponse, alerte, rendez-vous et dossier de transmission, sur SQLite et sur Postgres.
+- **Tests (état final de la PR nowelconsulting-pixel/paymynowel#11)** : SQLite 2 859 réussis, 483 ignorés ; Postgres 2 772 réussis, 81 échecs attendus (QA7), 489 ignorés ; schéma 63 ; cockpit 4 tests navigateur sur 4.
+- **Réponses de Florian (QA18, QA19)** : à la purge, les données personnelles de la personne sont aussi retirées de ses entrées du journal par une fonction dédiée (migration 0019), réservée au moteur et journalisée ; l'événement, son type et sa date restent, et le journal reste inaltérable pour tout le reste. 24 mois confirmés.
+- **Écran Transmission** : les rendez-vous sans résultat, le dossier d'une page préparé la veille, et le résultat noté en un geste (bon, moyen, mauvais ; touches 1, 2, 3).
+- **Agents, file LinkedIn, Playbook (fin d'après-midi)** : l'écran Agents montre les dernières exécutions du moteur, les erreurs et la dernière exécution réussie ; un administrateur peut mettre tous les envois en pause ou les reprendre (journalisé, migration 0020 ; reprendre ne contourne aucun accord). La file LinkedIn manuelle (migration 0021) montre 5 à 10 personnes par jour avec la raison et le message préparé ; on coche « fait » après avoir écrit soi-même sur LinkedIn, rien n'est automatisé. L'écran Playbook liste les versions, compare deux versions ; seul un administrateur en active une (migration 0022). Le résultat d'un rendez-vous enregistré depuis le cockpit est testé sur Postgres. Reste à faire : que le moteur remplisse la file LinkedIn chaque jour.
+- **Tests de fin de séance** : SQLite 2 848 réussis, Postgres 2 760 réussis (81 échecs attendus QA7), schéma 67, cockpit 7 tests navigateur. 11 tests du tableau de bord Sellbird échouent (503 au lieu de 401), déjà avant ce travail avec un environnement neuf : à examiner (dépendance non épinglée ?).

@@ -24,14 +24,22 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 
 ## Prochaine étape exacte
 
-Passe de nuit (suite) du 01/12/2026 : enchaîner phase 7 (branche `phase-7` ← `phase-6`), puis phase 8 réduite (`phase-8` ← `phase-7`), puis liste de parité du tableau de bord ; une PR par phase, rien fusionné ; RESUME.md à la fin.
+Session du 02/12/2026, 14 h 30 à 18 h (Paris), arrêt à 17 h 45 au plus tard. Branche `exploitation` (← `phase-8`). Mode économe. Napkin : `.claude/napkin.md`.
 
-Phase 7 :
-1. FAIT : QA16 (maturité : bulletins ≥ 10 s'il est connu) ; transmission = rendez-vous + objectif écrit ; SQLite v32 (rendez_vous NOWEL, playbooks).
-2-5. FAIT : lecteur de réponses, playbook 1486, dossier de transmission, consignes et guides en français ; tests `tests/test_phase7.py`.
-6. FAIT : suites (SQLite 2 848 / 0, Postgres 2 761 / 0), `docs/phases/phase-7.md`, PR.
-
-Phase 8 réduite (branche `phase-8` ← `phase-7`) : FAIT écrans Maintenant, Comptes/fiche, Budget (`web/js/ui/maintenant.js`, `fiche.js`, `budget.js`), test `tests/web/test_cockpit_pilote.js`. FAIT : compte rendu `docs/phases/phase-8.md`, liste de parité, RESUME, PR. LISTE TERMINÉE : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, mesures de phase 7 avec le vrai modèle).
+- a. FAIT : PR phases 6 à 8 → main (nowelconsulting-pixel/paymynowel#10), sans conflit.
+- b. FAIT : jours fériés (Nager.Date, hôte ajouté à l'environnement « paymynowel »), tests `test_jours_feries.py`.
+- c. FAIT : supervision (moteur, workflow `if: failure()`, affichage dans « Maintenant »).
+- d. FAIT : dernière activité (`personnes.derniere_activite`, SQLite v33, migration 0018) + purge des inactifs à chaque cycle (`compliance.purge_inactifs_mois`, 24 mois, QA19), journalisée par identifiant seulement ; oppositions jamais purgées ; QA18 (journal inaltérable). Tests `test_purge.py`.
+- e. FAIT : adaptateur Adzuna (`sourcing_fr/adzuna.py`), prêt à brancher, simulé ; branché dans `sourcer` et `cycle-moteur`.
+- f. FAIT : `tests/test_journee_complete.py` (deux bases).
+- Suites complètes (02/12, avant la correction de la revue) : SQLite 2 859 réussis, 483 ignorés ; Postgres 2 772 réussis, 81 attendus (QA7), 489 ignorés ; schéma 62 ; cockpit 3/3. ponytail-review : 1 correction appliquée (purge isolée dans le cycle, alerte en cas d'échec).
+- QA18 FAIT (réponse de Florian) : migration 0019, `effacer_personne_du_journal` (moteur seul, journalisée), appelée par la purge ; tests `test_purge.py` (Postgres) et schéma. QA19 confirmé (24 mois).
+- Écran Transmission du cockpit FAIT (dossier d'une page, résultat en un geste, clavier, état vide) ; `tests/web/test_transmission.js`.
+- Session du 02/12/2026 (17 h) : FAIT — test Postgres du résultat de rendez-vous (utilisateur : oui ; lecture : non) ; écran Agents (exécutions, erreurs, dernière réussie, pause globale des envois réservée à l'administrateur et journalisée, migration 0020) ; file LinkedIn manuelle (migration 0021, table `file_linkedin`, 10 par jour au plus, case « fait » seule modifiable, aucune automatisation) ; écran Playbook (versions, comparaison, activation par un administrateur seulement, migration 0022). Tests navigateur : `test_agents.js`, `test_linkedin.js`, `test_playbook.js`. ponytail-review : 3 corrections appliquées (jour de Paris écrit par le moteur, dernière exécution réussie exacte, focus après annulation).
+- À FAIRE (prochaine étape exacte) : le moteur ne remplit pas encore `file_linkedin` (5 à 10 personnes par jour, `jour` en heure de Paris, raison, message préparé ; service_role) ; ajouter l'étape au cycle, avec test sur Postgres.
+- Suites complètes (02/12, 17 h) : SQLite 2 848 réussis, 483 ignorés ; Postgres 2 760 réussis, 81 attendus (QA7), 489 ignorés ; schéma 67 ; cockpit 7 tests navigateur. Échecs restants, tous hors de ce travail : 11 tests du tableau de bord Sellbird (`test_dashboard_auth.py` ×9, `test_dashboard_signals.py::test_cohort_csv_requires_authorization`, `test_outbox_review.py::test_editing_needs_the_dashboard_token`) qui reçoivent 503 au lieu de 401/403.
+- Environnement : `tests/test_dashboard_auth.py` échoue (503 au lieu de 401) y compris sur le commit de départ `caa080d` avec un venv neuf sans versions épinglées ; sans lien avec ce travail, à regarder (dépendance non épinglée ?).
+- PR du bloc : nowelconsulting-pixel/paymynowel#11, `exploitation` → `phase-8` (travail de l'après-midi seulement), à fusionner par Florian après la #10. Aucune fusion.
 
 ## Comment travailler
 
