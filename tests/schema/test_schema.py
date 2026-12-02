@@ -114,6 +114,68 @@ def test_un_utilisateur_lecture_ne_peut_rien_ecrire(s):
            (cid, uid))
 
 
+def test_le_resultat_d_un_rendez_vous_s_enregistre_depuis_le_cockpit_mais_pas_en_lecture(s):
+    # Même requête que le cockpit (supabase-repository.enregistrerResultat) : update résultat, note, date.
+    cid = compte(s)
+    pid = personne(s, cid, "marc@example.test")
+    s.comme("service_role")
+    rid = s.un("insert into public.rendez_vous (prospect_id, starts_at, objectif) "
+               "values (%s, now() + interval '1 day', 'Diagnostic') returning id", (pid,))
+    maj = ("update public.rendez_vous set resultat = 'bon', resultat_note = 'ok', resultat_le = now() "
+           "where id = %s returning resultat")
+    lecteur = creer_utilisateur(s, "lecture@example.test", role="lecture")
+    s.comme("authenticated", lecteur)
+    assert s.un("select count(*) from public.rendez_vous") == 1       # il voit le rendez-vous
+    assert s.ex(maj, (rid,)).fetchall() == []                         # mais la RLS ne l'écrit pas
+    refuse(s, "insert into public.rendez_vous (prospect_id) values (%s)", (pid,))
+    assert s.un("select resultat from public.rendez_vous where id = %s", (rid,)) is None
+    ecrivain = creer_utilisateur(s, "user@example.test", role="user")
+    s.comme("authenticated", ecrivain)
+    assert s.ex(maj, (rid,)).fetchall() == [("bon",)]
+    refuse(s, "update public.rendez_vous set resultat = 'excellent', resultat_le = now() where id = %s", (rid,))
+    refuse(s, "update public.rendez_vous set resultat = 'bon', resultat_le = null where id = %s", (rid,))
+
+
+def test_la_pause_des_envois_est_reservee_a_l_administrateur_et_journalisee(s):
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    simple = creer_utilisateur(s, "user@example.test", role="user")
+    s.comme("authenticated", simple)
+    refuse(s, "select public.pause_envois(true, 'x')", motif="administrateur")
+    refuse(s, "insert into public.reglages_moteur (key, value) values ('sending_paused', 'x')")
+    s.comme("anon")
+    refuse(s, "select public.pause_envois(true, 'x')")
+    s.comme("authenticated", admin)
+    s.ex("select public.pause_envois(true, 'Vérification des messages')")
+    assert s.un("select value from public.reglages_moteur where key = 'sending_paused'") == "Vérification des messages"
+    s.ex("select public.pause_envois(false)")
+    assert s.un("select value from public.reglages_moteur where key = 'sending_paused'") == ""
+    s.comme("postgres")
+    assert s.ex("select type, auteur_id::text, commentaire from public.evenements where entite = 'reglages_moteur' order by type desc").fetchall() \
+        == [("envois_repris", admin, ""), ("envois_pause", admin, "Vérification des messages")]
+
+
+def test_la_file_linkedin_se_coche_a_la_main_dix_par_jour_au_plus(s):
+    cid = compte(s)
+    pids = [personne(s, cid, f"p{i}@example.test") for i in range(11)]
+    s.comme("service_role")
+    ids = [s.un("insert into public.file_linkedin (personne_id, raison, message) values (%s, 'Recrute en paie', 'Bonjour') returning id",
+                (p,)) for p in pids[:10]]
+    refuse(s, "insert into public.file_linkedin (personne_id, raison) values (%s, 'x')", (pids[10],), motif="10 personnes")
+    refuse(s, "insert into public.file_linkedin (personne_id, raison) values (%s, '  ')", (pids[0],))
+    lecteur = creer_utilisateur(s, "lecture@example.test", role="lecture")
+    s.comme("authenticated", lecteur)
+    assert s.un("select count(*) from public.file_linkedin") == 10
+    coche = "update public.file_linkedin set fait = true, fait_le = now(), fait_par = %s where id = %s returning id"
+    assert s.ex(coche, (lecteur, ids[0])).fetchall() == []             # lecture : rien ne se coche
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("authenticated", admin)
+    assert len(s.ex(coche, (admin, ids[0])).fetchall()) == 1
+    refuse(s, "update public.file_linkedin set message = 'autre' where id = %s", (ids[1],))      # seul « fait » se modifie
+    refuse(s, "insert into public.file_linkedin (personne_id, raison) values (%s, 'x')", (pids[10],))
+    refuse(s, "update public.file_linkedin set fait = true where id = %s", (ids[1],))          # fait sans date : refusé
+    refuse(s, "delete from public.file_linkedin where id = %s", (ids[1],))
+
+
 def test_un_utilisateur_inactif_ne_lit_rien(s):
     uid = creer_utilisateur(s, "parti@example.test", actif=False)
     compte(s)

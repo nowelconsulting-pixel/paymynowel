@@ -33,7 +33,7 @@ import psycopg
 
 from sellbird import storage
 
-SCHEMA_VERSION = 19         # parametres.schema_version attendue (dernière migration Supabase)
+SCHEMA_VERSION = 21         # parametres.schema_version attendue (dernière migration Supabase)
 DEFAULT_DSN = "host=localhost port=54329 user=postgres"
 
 

@@ -244,6 +244,29 @@ GA.createSupabaseRepository = function (client) {
       const r = await q(client.from('reglages_moteur').select('value').eq('key', 'derniere_execution_reussie').maybeSingle());
       return r ? r.value : null;
     },
+    // Écran Agents : dernières exécutions du moteur et état de la pause globale des envois.
+    async executionsRecentes() {
+      return q(client.from('executions').select('id, stage, agent, status, records, error, started_at, ended_at')
+        .order('started_at', { ascending: false }).limit(30));
+    },
+    async pauseEnvois() {
+      const r = await q(client.from('reglages_moteur').select('value').eq('key', 'sending_paused').maybeSingle());
+      return r ? r.value : '';
+    },
+    // Administrateur seulement (vérifié et journalisé par la base : migration 0020).
+    async definirPauseEnvois(pause, motif) {
+      const { error } = await client.rpc('pause_envois', { p_pause: pause, p_motif: motif || '' });
+      if (error) throw new Error(message(error));
+      return true;
+    },
+    // File LinkedIn manuelle du jour : lecture et case « fait » seulement (migration 0021).
+    async fileLinkedin(jour) {
+      return q(client.from('file_linkedin').select('id, raison, message, fait, personne:personnes(first_name, last_name, company, title, linkedin_url)')
+        .eq('jour', jour).order('created_at'));
+    },
+    async cocherLinkedin(id, fait, userId) {
+      return one(await q(client.from('file_linkedin').update({ fait, fait_le: fait ? new Date().toISOString() : null, fait_par: fait ? userId : null }).eq('id', id).select()));
+    },
     async chercherComptes(texte) {
       let r = client.from('comptes').select('id, name, siren, company_size, location, etat_relation, idcc, idcc_certitude')
         .order('updated_at', { ascending: false }).limit(50);
