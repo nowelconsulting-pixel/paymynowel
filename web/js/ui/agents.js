@@ -5,7 +5,7 @@ window.GA = window.GA || {};
 GA.agents = (function () {
   const { $, esc, fmtDateTime, run, modal } = GA.ui;
   const ETAT = { completed: 'Réussie', failed: 'En erreur', running: 'En cours', stale: 'Interrompue' };
-  let exec = [], pause = '';
+  let exec = [], pause = '', dernierOkIso = null;
 
   // Pur (testable) : la dernière exécution réussie et les erreurs, de la plus récente à la plus ancienne.
   function resume(liste) {
@@ -26,9 +26,9 @@ GA.agents = (function () {
 
   function afficher() {
     const admin = GA.perm.isAdmin(GA.auth.current());
-    const { dernierOk, erreurs } = resume(exec);
+    const { erreurs } = resume(exec);
     $('#view-agents').innerHTML = `<h1>Agents</h1>
-      <p class="small" id="a-ok">${dernierOk ? 'Dernière exécution réussie : ' + esc(fmtDateTime(dernierOk.ended_at || dernierOk.started_at) || '') + ' (' + esc(dernierOk.agent || dernierOk.stage) + ')' : 'Aucune exécution réussie enregistrée.'}</p>
+      <p class="small" id="a-ok">${dernierOkIso ? 'Dernière exécution réussie : ' + esc(fmtDateTime(dernierOkIso.endsWith('Z') ? dernierOkIso : dernierOkIso + 'Z') || dernierOkIso) : 'Aucune exécution réussie enregistrée.'}</p>
       ${bandeauPause(admin)}
       <section class="card" id="a-erreurs"><h2>Erreurs récentes</h2>${erreurs.length
         ? '<ul>' + erreurs.slice(0, 5).map(e => `<li><b>${esc(e.agent || e.stage)}</b> · ${esc(fmtDateTime(e.started_at) || '')} · ${esc(e.error || 'sans détail')}</li>`).join('') + '</ul>'
@@ -43,7 +43,8 @@ GA.agents = (function () {
   function demanderMotif() {
     const m = modal('Mettre les envois en pause', `<label class="fld">Motif (journalisé) <input id="a-motif" type="text" maxlength="200"></label>
       <div class="actions"><button class="btn primary" id="a-confirmer">Mettre en pause</button><button class="btn" data-close>Annuler</button></div>`);
-    m.el.querySelector('#a-motif').focus();
+    const avant = document.activeElement; m.el.querySelector('#a-motif').focus();
+    m.el.addEventListener('click', e => { if (e.target.closest('[data-close]') && avant) avant.focus(); });
     const ok = async () => { const motif = m.el.querySelector('#a-motif').value; m.close(); await changer(true, motif); };
     m.el.querySelector('#a-confirmer').onclick = ok;
     m.el.querySelector('#a-motif').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
@@ -55,9 +56,9 @@ GA.agents = (function () {
   }
 
   async function recharger() {
-    const [e, p] = await Promise.all([run(() => GA.repo.executionsRecentes()), run(() => GA.repo.pauseEnvois())]);
+    const [e, p, d] = await Promise.all([run(() => GA.repo.executionsRecentes()), run(() => GA.repo.pauseEnvois()), run(() => GA.repo.derniereExecution())]);
     if (e === undefined && p === undefined) return false;
-    exec = e || []; pause = p || ''; afficher(); return true;
+    exec = e || []; pause = p || ''; dernierOkIso = d || null; afficher(); return true;
   }
 
   const demarrer = () => recharger();

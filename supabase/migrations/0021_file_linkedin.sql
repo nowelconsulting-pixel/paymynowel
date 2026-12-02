@@ -7,7 +7,7 @@ begin;
 
 create table if not exists public.file_linkedin (
   id           text primary key default gen_random_uuid()::text,
-  jour         date not null default current_date,
+  jour         date not null,                     -- jour de Paris, écrit par le moteur (pas la date UTC de la base)
   personne_id  text not null references public.personnes(id) on delete cascade,
   raison       text not null check (btrim(raison) <> ''),
   message      text not null default '',

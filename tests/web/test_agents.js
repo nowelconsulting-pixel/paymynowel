@@ -14,7 +14,7 @@ async function ouvrir(browser, role, execs, pauseInitiale) {
     window.appels = []; window.etat = p;
     GA.repo = {
       alertesOuvertes: async () => [], compterMessagesAValider: async () => 0, rendezVousProches: async () => [],
-      derniereExecution: async () => null,
+      derniereExecution: async () => execs.some(e => e.status === 'completed') ? '2026-12-02T06:05:00Z' : null,
       executionsRecentes: async () => execs, pauseEnvois: async () => etat,
       definirPauseEnvois: async (pause, motif) => { appels.push([pause, motif]); etat = pause ? (motif || 'pause manuelle') : ''; return true; },
     };
@@ -40,7 +40,7 @@ async function ouvrir(browser, role, execs, pauseInitiale) {
   v.executions = /Réussie/.test(txt) && /En erreur/.test(txt) && (await page.$$('#view-agents tbody tr')).length === 3;
   v.erreur = /Délai dépassé \(Adzuna\)/.test(await page.textContent('#a-erreurs'));
   const ok = await page.textContent('#a-ok');
-  v.derniere_ok = /Dernière exécution réussie/.test(ok) && /cycle/.test(ok) && /2 déc/.test(ok);
+  v.derniere_ok = /Dernière exécution réussie/.test(ok) && /2 déc/.test(ok);
   await page.click('#a-pauser');
   await page.fill('#a-motif', 'Contrôle des messages');
   await page.keyboard.press('Enter');

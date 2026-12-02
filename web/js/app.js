@@ -28,11 +28,11 @@ GA.app = (function () {
     await route();
   }
 
-  // Écrans du pilote : Maintenant, Validation, Comptes (et fiche compte), Transmission, LinkedIn, Agents, Budget.
+  // Écrans du pilote : Maintenant, Validation, Comptes (et fiche compte), Transmission, LinkedIn, Playbook, Agents, Budget.
   async function route() {
     const h = (location.hash || '#maintenant').slice(1);
     const [vue, id] = h.split('/');
-    const nom = ['maintenant', 'validation', 'comptes', 'compte', 'transmission', 'linkedin', 'agents', 'budget'].includes(vue) ? vue : 'maintenant';
+    const nom = ['maintenant', 'validation', 'comptes', 'compte', 'transmission', 'linkedin', 'playbook', 'agents', 'budget'].includes(vue) ? vue : 'maintenant';
     const cible = nom === 'compte' ? 'comptes' : nom;
     document.querySelectorAll('main.view').forEach(m => { m.hidden = m.id !== 'view-' + cible; });
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === cible));
@@ -42,6 +42,7 @@ GA.app = (function () {
     else if (nom === 'compte') await GA.fiche.ouvrir(id);
     else if (nom === 'transmission') await GA.transmission.demarrer();
     else if (nom === 'linkedin') await GA.linkedin.demarrer();
+    else if (nom === 'playbook') await GA.playbook.demarrer();
     else if (nom === 'agents') await GA.agents.demarrer();
     else if (nom === 'budget') await GA.budget.demarrer();
   }

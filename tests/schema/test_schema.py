@@ -158,10 +158,10 @@ def test_la_file_linkedin_se_coche_a_la_main_dix_par_jour_au_plus(s):
     cid = compte(s)
     pids = [personne(s, cid, f"p{i}@example.test") for i in range(11)]
     s.comme("service_role")
-    ids = [s.un("insert into public.file_linkedin (personne_id, raison, message) values (%s, 'Recrute en paie', 'Bonjour') returning id",
+    ids = [s.un("insert into public.file_linkedin (jour, personne_id, raison, message) values (current_date, %s, 'Recrute en paie', 'Bonjour') returning id",
                 (p,)) for p in pids[:10]]
-    refuse(s, "insert into public.file_linkedin (personne_id, raison) values (%s, 'x')", (pids[10],), motif="10 personnes")
-    refuse(s, "insert into public.file_linkedin (personne_id, raison) values (%s, '  ')", (pids[0],))
+    refuse(s, "insert into public.file_linkedin (jour, personne_id, raison) values (current_date, %s, 'x')", (pids[10],), motif="10 personnes")
+    refuse(s, "insert into public.file_linkedin (jour, personne_id, raison) values (current_date, %s, '  ')", (pids[0],))
     lecteur = creer_utilisateur(s, "lecture@example.test", role="lecture")
     s.comme("authenticated", lecteur)
     assert s.un("select count(*) from public.file_linkedin") == 10
@@ -171,9 +171,26 @@ def test_la_file_linkedin_se_coche_a_la_main_dix_par_jour_au_plus(s):
     s.comme("authenticated", admin)
     assert len(s.ex(coche, (admin, ids[0])).fetchall()) == 1
     refuse(s, "update public.file_linkedin set message = 'autre' where id = %s", (ids[1],))      # seul « fait » se modifie
-    refuse(s, "insert into public.file_linkedin (personne_id, raison) values (%s, 'x')", (pids[10],))
+    refuse(s, "insert into public.file_linkedin (jour, personne_id, raison) values (current_date, %s, 'x')", (pids[10],))
     refuse(s, "update public.file_linkedin set fait = true where id = %s", (ids[1],))          # fait sans date : refusé
     refuse(s, "delete from public.file_linkedin where id = %s", (ids[1],))
+
+
+def test_seul_un_administrateur_active_un_playbook_et_l_ancienne_version_se_desactive(s):
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    simple = creer_utilisateur(s, "user@example.test", role="user")
+    s.comme("service_role")
+    v1, v2 = [s.un("insert into public.playbooks (idcc, version) values ('1486', %s) returning id", (n,)) for n in (1, 2)]
+    s.comme("authenticated", simple)
+    refuse(s, "select public.activer_playbook(%s)", (v1,), motif="administrateur")
+    refuse(s, "update public.playbooks set actif = true where id = %s", (v1,), motif="administrateur")
+    s.comme("authenticated", admin)
+    s.ex("select public.activer_playbook(%s)", (v1,))
+    s.ex("select public.activer_playbook(%s)", (v2,))
+    assert s.ex("select version, actif, valide_par::text from public.playbooks order by version").fetchall() \
+        == [(1, False, admin), (2, True, admin)]
+    s.comme("postgres")
+    assert s.un("select count(*) from public.evenements where entite = 'playbooks' and type = 'playbooks_modif'") >= 3
 
 
 def test_un_utilisateur_inactif_ne_lit_rien(s):
@@ -357,7 +374,7 @@ def test_seule_une_personne_active_un_playbook(s):
          "values ('1486', 1, 'agent', %s, now())", (uid,))           # proposé : inactif, sans validation
     assert s.un("select coalesce(valide_par::text, '') || '|' || coalesce(valide_le::text, '') "
                 "from public.playbooks where version = 1") == "|"
-    refuse(s, "update public.playbooks set actif = true where version = 1", motif="Seul un utilisateur authentifié")
+    refuse(s, "update public.playbooks set actif = true where version = 1", motif="Seul un administrateur authentifié")
     s.comme("service_role", uid)
     s.ex("update public.playbooks set actif = true where version = 1")
     assert s.un("select valide_par::text from public.playbooks where version = 1") == uid

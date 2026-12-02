@@ -267,6 +267,16 @@ GA.createSupabaseRepository = function (client) {
     async cocherLinkedin(id, fait, userId) {
       return one(await q(client.from('file_linkedin').update({ fait, fait_le: fait ? new Date().toISOString() : null, fait_par: fait ? userId : null }).eq('id', id).select()));
     },
+    // Playbooks : toutes les versions ; l'activation passe par la base, réservée à l'administrateur (migration 0022).
+    async playbooks() {
+      return q(client.from('playbooks').select('id, idcc, role_cible, version, actif, axes, arguments, problematiques, questions, instructions, sequence, propose_par, justification, valide_le, created_at')
+        .order('idcc').order('role_cible').order('version', { ascending: false }));
+    },
+    async activerPlaybook(id) {
+      const { error } = await client.rpc('activer_playbook', { p_id: id });
+      if (error) throw new Error(message(error));
+      return true;
+    },
     async chercherComptes(texte) {
       let r = client.from('comptes').select('id, name, siren, company_size, location, etat_relation, idcc, idcc_certitude')
         .order('updated_at', { ascending: false }).limit(50);
