@@ -506,6 +506,11 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
                 await dossier.generer_la_veille(state)
             except Exception as e:
                 logger.warning(f"Parcours : réveils ou dossiers impossibles ({type(e).__name__}).")
+            try:
+                from sellbird.config import compliance_of
+                await state.purger_inactifs(compliance_of(config).purge_inactifs_mois)
+            except Exception as e:
+                await state.creer_alerte("aujourdhui", f"Purge des contacts inactifs en échec : {type(e).__name__}")
 
             # 7. Extensions' tick steps (sellbird.extensions). Each is
             # isolated: a failing step is logged and never stops the loop.

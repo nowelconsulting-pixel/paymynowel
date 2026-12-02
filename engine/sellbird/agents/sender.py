@@ -997,6 +997,7 @@ class Sender:
                 message_id=result.message_id, thread_ref=result.thread_ref, **note,
                 **note_inbox,
             )
+            await self.state.toucher_activite(prospect.id)   # NOWEL RH : purge des inactifs
             if prospect.status in ("new", "queued"):
                 await self.state.update_prospect_status(prospect.id, "contacted")
 

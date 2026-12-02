@@ -791,6 +791,10 @@ MIGRATIONS: list[str] = [
       valide_par TEXT, valide_le TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (idcc, role_cible, version));
     """,
+    # ── v33 (NOWEL RH) : dernière activité d'une personne (purge des inactifs), comme 0018 ──
+    """
+    ALTER TABLE personnes ADD COLUMN derniere_activite TIMESTAMP;
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -1192,6 +1196,7 @@ class StateManager:
             await db.commit()
             nouveau = cursor.rowcount == 1
         if nouveau:
+            await self.toucher_activite(prospect_id)
             # NOWEL RH (phase 7 resserrée) : toute demande entrante crée une alerte immédiate.
             qui = (name or email or phone or "inconnu").strip()
             await self.creer_alerte("immediat", f"Demande entrante ({form_name or source}) : {qui}",
@@ -3417,6 +3422,43 @@ class StateManager:
                 "                AND o.signal_code = 'PROCEDURE_COLLECTIVE') "
                 "ORDER BY p.created_at") as cur:
                 return [r[0] for r in await cur.fetchall()]
+
+    async def toucher_activite(self, personne_id: str) -> None:
+        """NOWEL RH : une réponse, un envoi ou une demande entrante est une activité."""
+        if not personne_id:
+            return
+        async with self._connect() as db:
+            await db.execute("UPDATE personnes SET derniere_activite = ? WHERE id = ?",
+                             (_utcnow().isoformat(), personne_id))
+            await db.commit()
+
+    # Données qui portent sur une personne, supprimées avec elle (la liste d'opposition n'en fait
+    # pas partie : elle est tenue par adresse et par domaine, jamais purgée).
+    _PURGE = (("outbox", "prospect_id"), ("conversations", "prospect_id"), ("demandes_entrantes", "prospect_id"),
+              ("observations", "prospect_id"), ("relations", "personne_a"), ("relations", "personne_b"),
+              ("rendez_vous", "prospect_id"), ("alertes", "personne_id"))
+
+    async def purger_inactifs(self, mois: int = 24) -> int:
+        """NOWEL RH : supprime les personnes sans activité depuis ``mois`` mois et ce qui les
+        concerne ; journalisé (nombre, seuil, identifiants), sans données personnelles."""
+        if mois < 1:
+            raise ValueError("la durée de conservation est d'au moins un mois")
+        seuil = (_utcnow() - timedelta(days=round(mois * 30.44))).isoformat()
+        async with self._connect() as db:
+            async with db.execute("SELECT id FROM personnes WHERE COALESCE(derniere_activite, created_at) < ?",
+                                  (seuil,)) as cur:
+                ids = [r[0] for r in await cur.fetchall()]
+            if not ids:
+                return 0
+            if storage.manages_schema(self.db_path):
+                await db.execute("SELECT set_config('nrh.purge', 'on', true)")
+            marques = ", ".join("?" for _ in ids)
+            for table, colonne in self._PURGE:
+                await db.execute(f"DELETE FROM {table} WHERE {colonne} IN ({marques})", ids)
+            await db.execute(f"DELETE FROM personnes WHERE id IN ({marques})", ids)
+            await db.commit()
+        await self.log_action("purge_contacts", "purge", {"nombre": len(ids), "seuil_mois": mois, "ids": ids})
+        return len(ids)
 
     async def pied_de_message(self) -> str | None:
         """NOWEL RH (0017) : le pied de message enregistré par un administrateur (Postgres),

@@ -19,11 +19,13 @@
    Do instead: `git checkout -q engine/analytics.json` avant chaque commit.
 
 ## Shell & Command Reliability
-1. **[2026-12-02] Le venv vit dans le scratchpad**
+1. **[2026-12-02] `git add -A` peut être refusé par le filtre du mode auto**
+   Do instead: `git add` avec la liste explicite des fichiers ; `git status --short` avant ; ne jamais committer `engine/analytics.json`.
+2. **[2026-12-02] Le venv vit dans le scratchpad**
    Do instead: `VENV=/tmp/claude-0/-home-user-paymynowel/d464c452-de5e-5f42-af81-90336b6862bf/scratchpad/venv` ; s'il manque, le recréer (requirements + pytest<9 + pytest-asyncio<1 + psycopg[binary]).
-2. **[2026-12-02] Le proxy de sortie coupe souvent les API publiques**
+3. **[2026-12-02] Le proxy de sortie coupe souvent les API publiques**
    Do instead: réessayer avec attente ; seuls hôtes permis : recherche-entreprises.api.gouv.fr, bodacc-datadila.opendatasoft.com (environnement « paymynowel »), Nager.Date à faire ajouter si besoin.
-3. **[2026-12-02] `gh pr` refusé**
+4. **[2026-12-02] `gh pr` refusé**
    Do instead: `gh api repos/nowelconsulting-pixel/paymynowel/pulls -f title=… -f head=… -f base=… -F body=@fichier`.
 
 ## Domain Behavior Guardrails
@@ -31,7 +33,9 @@
    Do instead: toute nouvelle voie d'envoi passe par `Sender._blocked` ; tester sur SQLite ET Postgres.
 2. **[2026-12-02] Chaque fichier Sellbird modifié : en-tête AGPL + ligne CHANGELOG**
    Do instead: `python $SCRATCH/marque.py <fichiers>` et une ligne dans `engine/CHANGELOG-NOWEL-RH.md`.
-3. **[2026-12-02] Migrations Supabase jamais modifiées une fois en revue**
+3. **[2026-12-02] Nouvelle table liée à une personne : l'ajouter à `StateManager._PURGE`**
+   Do instead: sinon la purge des inactifs laisse des données personnelles (ou échoue sur une clé étrangère) ; étendre `test_purge.py`.
+4. **[2026-12-02] Migrations Supabase jamais modifiées une fois en revue**
    Do instead: nouvelle migration numérotée + `storage_pg.SCHEMA_VERSION` + migration SQLite miroir dans `state.py`.
 
 ## User Directives

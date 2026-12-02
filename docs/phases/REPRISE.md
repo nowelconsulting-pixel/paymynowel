@@ -29,10 +29,11 @@ Session du 02/12/2026, 14 h 30 à 18 h (Paris), arrêt à 17 h 45 au plus tard. 
 - a. FAIT : PR phases 6 à 8 → main (nowelconsulting-pixel/paymynowel#10), sans conflit.
 - b. FAIT : jours fériés (Nager.Date, hôte ajouté à l'environnement « paymynowel »), tests `test_jours_feries.py`.
 - c. FAIT : supervision (moteur, workflow `if: failure()`, affichage dans « Maintenant »).
-- d. À FAIRE : dernière activité + purge des inactifs (24 mois, paramétrable), journalisée ; oppositions jamais purgées.
-- e. adaptateur Adzuna (ADZUNA_APP_ID / ADZUNA_APP_KEY), simulé.
-- f. si le temps le permet : test « journée complète » sur Postgres.
-- Fin : suites complètes, ponytail-review, PR du bloc, REPRISE.md et RESUME.md.
+- d. FAIT : dernière activité (`personnes.derniere_activite`, SQLite v33, migration 0018) + purge des inactifs à chaque cycle (`compliance.purge_inactifs_mois`, 24 mois, QA19), journalisée par identifiant seulement ; oppositions jamais purgées ; QA18 (journal inaltérable). Tests `test_purge.py`.
+- e. FAIT : adaptateur Adzuna (`sourcing_fr/adzuna.py`), prêt à brancher, simulé ; branché dans `sourcer` et `cycle-moteur`.
+- f. FAIT : `tests/test_journee_complete.py` (deux bases).
+- Suites complètes (02/12, avant la correction de la revue) : SQLite 2 859 réussis, 483 ignorés ; Postgres 2 772 réussis, 81 attendus (QA7), 489 ignorés ; schéma 62 ; cockpit 3/3. ponytail-review : 1 correction appliquée (purge isolée dans le cycle, alerte en cas d'échec).
+- PR du bloc : `exploitation` → `phase-8` (travail de l'après-midi seulement), à fusionner par Florian après la #10. Aucune fusion.
 
 ## Comment travailler
 

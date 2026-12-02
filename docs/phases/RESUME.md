@@ -91,3 +91,15 @@ Un commit de la phase 3 (`79d9b5b`) annonçait « Schéma : 35 réussis » alors
 - **Phase 8 réduite** : écrans Maintenant, Comptes et fiche (grille éditable), Budget ; tests navigateur.
 - **Parité du tableau de bord Sellbird** : `docs/phases/parite-tableau-de-bord.md` (115 routes : 8 reprises, 13 en partie, 40 à reprendre, 12 reportées, 42 abandonnées). Rien n'est supprimé.
 - **Pull requests** : phases 1 à 5 vers `main` (nowelconsulting-pixel/paymynowel#6) ; phase 6 (nowelconsulting-pixel/paymynowel#7) ; phase 7 (nowelconsulting-pixel/paymynowel#8) ; phase 8 réduite (lien dans le tableau des phases). Aucune fusion.
+
+## Session du 02/12/2026 (après-midi)
+
+Branche `exploitation` (partie de `phase-8`).
+
+- **PR phases 6 à 8 → main** : nowelconsulting-pixel/paymynowel#10, sans conflit, à fusionner après la #6.
+- **Jours fériés** : aucun envoi ni relance un jour férié français (API Nager.Date, liste annuelle gardée en base, repli sur les fériés fixes) ; les messages attendent le jour ouvré suivant.
+- **Supervision** : la dernière exécution réussie est notée et affichée en haut de « Maintenant » (signalée au-delà de 3 h) ; un cycle en échec crée une alerte, y compris s'il plante dans GitHub Actions.
+- **Purge des contacts inactifs** : chaque personne a une date de dernière activité (demande, réponse, envoi). Après 24 mois sans activité (réglable, QA19), elle est supprimée avec ses messages, conversations, demandes, faits, relations, rendez-vous et alertes. Le journal ne garde que son identifiant. La liste d'opposition n'est jamais purgée. Question QA18 : le journal inaltérable garde l'historique antérieur.
+- **Adzuna** : second capteur du signal « recrutement paie », prêt à brancher (secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`), testé avec des réponses simulées.
+- **Journée complète** : un test enchaîne sourcing, campagne, validation, envoi, réponse, alerte, rendez-vous et dossier de transmission, sur SQLite et sur Postgres.
+- **Tests** : SQLite 2 859 réussis ; Postgres 2 772 réussis (81 échecs attendus, QA7) ; schéma 62 ; cockpit 3 sur 3.
