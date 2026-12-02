@@ -38,9 +38,19 @@ GA.maintenant = (function () {
       <button class="btn" id="n-suiv">Suivant</button></div></section>`;
   }
 
+  let derniere = null;
+
+  // Pur (testable) : la ligne de supervision ; en retard au-delà de 3 h sans exécution réussie.
+  function supervision(iso, maintenant = Date.now()) {
+    if (!iso) return { retard: true, texte: 'Aucune exécution réussie du moteur enregistrée.' };
+    const heures = (maintenant - new Date(iso.endsWith('Z') ? iso : iso + 'Z')) / 3600000;
+    return { retard: heures > 3, texte: `Dernière exécution réussie du moteur : ${fmtDateTime(iso.endsWith('Z') ? iso : iso + 'Z') || iso}` };
+  }
+
   function rendre() {
     const el = $('#view-maintenant');
-    el.innerHTML = carte(file[i]);
+    const sup = supervision(derniere);
+    el.innerHTML = `<p class="sup ${sup.retard ? 'warn' : 'small'}" id="n-sup">${esc(sup.texte)}${sup.retard && derniere ? ' (plus de 3 h)' : ''}</p>` + carte(file[i]);
     const s = $('#n-suiv'); if (s) s.onclick = () => { i = (i + 1) % file.length; rendre(); };
     const ok = $('#n-ok'); if (ok) ok.onclick = async () => {
       const u = GA.auth.current();
@@ -49,12 +59,13 @@ GA.maintenant = (function () {
   }
 
   async function charger() {
-    const [a, n, r] = await Promise.all([run(() => GA.repo.alertesOuvertes()), run(() => GA.repo.compterMessagesAValider()),
-      run(() => GA.repo.rendezVousProches())]);
+    const [a, n, r, d] = await Promise.all([run(() => GA.repo.alertesOuvertes()), run(() => GA.repo.compterMessagesAValider()),
+      run(() => GA.repo.rendezVousProches()), run(() => GA.repo.derniereExecution())]);
+    derniere = d || null;
     file = ordonner(a || [], n || 0, r || []);
     if (i >= file.length) i = 0;
     rendre();
   }
 
-  return { demarrer: charger, ordonner };
+  return { demarrer: charger, ordonner, supervision };
 })();

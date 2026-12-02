@@ -5,7 +5,7 @@ import asyncio
 import logging
 import signal
 import sys
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 
 import pytz
 
@@ -512,6 +512,9 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
             await run_tick_steps(config, state)
 
             consecutive_errors = 0
+            # NOWEL RH (supervision) : dernière exécution réussie, affichée dans le cockpit.
+            await state.set_setting("derniere_execution_reussie",
+                                    datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
 
             # 8. Sleep until next heartbeat
             logger.info(
@@ -532,6 +535,11 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
                 f"Error in heartbeat (failure #{consecutive_errors}): {e}",
                 exc_info=True,
             )
+            # NOWEL RH (supervision) : un cycle en échec crée une alerte dans le cockpit.
+            try:
+                await state.creer_alerte("aujourdhui", f"Cycle du moteur en échec : {type(e).__name__}: {str(e)[:200]}")
+            except Exception:
+                logger.warning("Supervision : l'alerte d'échec n'a pas pu être enregistrée.")
             logger.info(f"Recovering... sleeping {backoff}s before retry.")
             if await dormir(backoff):
                 break

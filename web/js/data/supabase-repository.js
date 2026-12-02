@@ -231,6 +231,11 @@ GA.createSupabaseRepository = function (client) {
       return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
         .gte('starts_at', new Date().toISOString()).lte('starts_at', fin).order('starts_at'));
     },
+    // Supervision : date (ISO) de la dernière exécution réussie du moteur, ou null.
+    async derniereExecution() {
+      const r = await q(client.from('reglages_moteur').select('value').eq('key', 'derniere_execution_reussie').maybeSingle());
+      return r ? r.value : null;
+    },
     async chercherComptes(texte) {
       let r = client.from('comptes').select('id, name, siren, company_size, location, etat_relation, idcc, idcc_certitude')
         .order('updated_at', { ascending: false }).limit(50);

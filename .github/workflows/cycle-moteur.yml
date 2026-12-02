@@ -62,3 +62,7 @@ jobs:
           python -m sellbird.cli campagne-paie
       - name: Un cycle du moteur
         run: python -m sellbird.cli run --un-cycle
+      - name: Alerte si le cycle a échoué (supervision)
+        if: failure()
+        run: |
+          psql "$NRH_PG_DSN dbname=postgres" -v ON_ERROR_STOP=1 -c "insert into public.alertes (niveau, motif) values ('aujourdhui', 'Cycle du moteur en échec dans GitHub Actions (exécution ${{ github.run_id }}) : voir le journal du workflow')"
