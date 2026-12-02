@@ -148,6 +148,33 @@ def test_le_journal_est_inalterable_meme_pour_le_moteur(s):
     refuse(s, "delete from public.evenements where id = %s", (eid,), motif="inaltérable")
 
 
+def test_l_effacement_d_une_personne_purgee_retire_ses_donnees_du_journal_et_rien_d_autre(s):
+    """QA18 : par la fonction dédiée seulement, au moteur seul ; l'événement, son type et sa date restent."""
+    cid = compte(s)
+    pid = personne(s, cid, "alex@exemple.test")
+    autre = personne(s, cid, "sam@exemple.test")
+    uid = creer_utilisateur(s, "florian@example.test", role="admin")
+    s.comme("authenticated", uid)
+    refuse(s, "select public.effacer_personne_du_journal(%s)", (pid,))
+    s.comme("postgres")
+    s.ex("select set_config('nrh.effacement', 'on', true)")      # le réglage seul ne suffit pas
+    refuse(s, "update public.evenements set commentaire = 'x' where entite_id = %s", (pid,), motif="inaltérable")
+    refuse(s, "update public.evenements set apres = apres || '{\"email\": \"faux@x\"}' where entite_id = %s",
+           (pid,), motif="inaltérable")
+    s.ex("select set_config('nrh.effacement', 'off', true)")
+    avant = s.un("select created_at from public.evenements where type = 'personnes_ajout' and entite_id = %s", (pid,))
+    assert s.un("select public.effacer_personne_du_journal(%s)", (pid,)) >= 1
+    ev = s.ex("select type, created_at, apres from public.evenements where entite_id = %s order by created_at",
+              (pid,)).fetchall()
+    ajout = next(e for e in ev if e[0] == "personnes_ajout")
+    assert ajout[1] == avant and "email" not in ajout[2] and "first_name" not in ajout[2]
+    assert ajout[2]["donnees_effacees"] is True and ajout[2]["id"] == pid
+    assert any(e[0] == "personnes_effacement_journal" for e in ev)
+    assert s.un("select apres->>'email' from public.evenements where type = 'personnes_ajout' "
+                "and entite_id = %s", (autre,)) == "sam@exemple.test"          # les autres, intacts
+    refuse(s, "update public.evenements set commentaire = 'x' where entite_id = %s", (pid,), motif="inaltérable")
+
+
 def test_le_journal_ne_peut_pas_etre_alimente_par_l_api(s):
     uid = creer_utilisateur(s, "florian@example.test", role="admin")
     s.comme("authenticated", uid)

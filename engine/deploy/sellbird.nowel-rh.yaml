@@ -54,7 +54,7 @@ compliance:
   # Proposition provisoire ; texte RGPD définitif fourni par Florian avant la mise en service (QA13).
   opt_out_line: "Vos coordonnées professionnelles proviennent de sources publiques. Si vous ne souhaitez plus recevoir nos messages, répondez simplement « stop »."
   idcc_verifiee_obligatoire: true
-  purge_inactifs_mois: 24        # contacts sans activité supprimés après 24 mois (à confirmer, QA19)
+  purge_inactifs_mois: 24        # contacts sans activité supprimés après 24 mois (confirmé par Florian, QA19)
 
 inbound:
   form_senders: []              # À RENSEIGNER : adresse d'expédition des formulaires du site NOWEL RH

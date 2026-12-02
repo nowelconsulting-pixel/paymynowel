@@ -33,7 +33,9 @@ Session du 02/12/2026, 14 h 30 à 18 h (Paris), arrêt à 17 h 45 au plus tard. 
 - e. FAIT : adaptateur Adzuna (`sourcing_fr/adzuna.py`), prêt à brancher, simulé ; branché dans `sourcer` et `cycle-moteur`.
 - f. FAIT : `tests/test_journee_complete.py` (deux bases).
 - Suites complètes (02/12, avant la correction de la revue) : SQLite 2 859 réussis, 483 ignorés ; Postgres 2 772 réussis, 81 attendus (QA7), 489 ignorés ; schéma 62 ; cockpit 3/3. ponytail-review : 1 correction appliquée (purge isolée dans le cycle, alerte en cas d'échec).
-- PR du bloc : `exploitation` → `phase-8` (travail de l'après-midi seulement), à fusionner par Florian après la #10. Aucune fusion.
+- QA18 FAIT (réponse de Florian) : migration 0019, `effacer_personne_du_journal` (moteur seul, journalisée), appelée par la purge ; tests `test_purge.py` (Postgres) et schéma. QA19 confirmé (24 mois).
+- Écran Transmission du cockpit FAIT (dossier d'une page, résultat en un geste, clavier, état vide) ; `tests/web/test_transmission.js`.
+- PR du bloc : nowelconsulting-pixel/paymynowel#11, `exploitation` → `phase-8` (travail de l'après-midi seulement), à fusionner par Florian après la #10. Aucune fusion.
 
 ## Comment travailler
 

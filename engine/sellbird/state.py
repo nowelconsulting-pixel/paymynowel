@@ -3452,6 +3452,8 @@ class StateManager:
                 return 0
             if storage.manages_schema(self.db_path):
                 await db.execute("SELECT set_config('nrh.purge', 'on', true)")
+                for pid in ids:   # QA18 : données personnelles retirées du journal (0019)
+                    await db.execute("SELECT public.effacer_personne_du_journal(?)", (pid,))
             marques = ", ".join("?" for _ in ids)
             for table, colonne in self._PURGE:
                 await db.execute(f"DELETE FROM {table} WHERE {colonne} IN ({marques})", ids)

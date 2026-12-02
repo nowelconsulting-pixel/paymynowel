@@ -48,6 +48,14 @@ async def test_la_purge_supprime_les_inactifs_et_garde_l_opposition(state):  # n
             async with db.execute("SELECT avant::text FROM evenements WHERE type = 'personnes_purge'") as cur:
                 avant = [r[0] for r in await cur.fetchall()]
         assert avant == [json.dumps({"id": vieux})] or json.loads(avant[0]) == {"id": vieux}
+        # QA18 : les événements de la personne restent (type, date), sans ses données personnelles.
+        async with base_directe.connexion_async(state.db_path) as db:
+            async with db.execute("SELECT type, coalesce(avant::text, '') || coalesce(apres::text, '') "
+                                  "FROM evenements") as cur:
+                journal = await cur.fetchall()
+        assert not [t for t, d in journal if "ancien@acme.example" in d and not t.startswith("oppositions")]
+        types = {t for t, _ in journal}
+        assert {"personnes_ajout", "outbox_ajout", "personnes_effacement_journal"} <= types
 
 
 @pytest.mark.asyncio

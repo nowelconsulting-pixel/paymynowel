@@ -46,10 +46,10 @@ Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adr
    - soit de fusionner les pull requests des phases 1 à 5 dans `main` (je ne fusionne jamais) ;
    - soit de faire de `phase-5` la branche par défaut (Settings → General → Default branch).
 2. **Secrets.** Settings → Secrets and variables → Actions → *New repository secret* : les secrets du § 1.
-3. **Schéma.** Actions → `migrations-supabase` → *Run workflow*. Il joue les migrations 0001 à 0018 dans l'ordre, puis le contrôle d'intégrité.
+3. **Schéma.** Actions → `migrations-supabase` → *Run workflow*. Il joue les migrations 0001 à 0019 dans l'ordre, puis le contrôle d'intégrité.
 
    Résultat attendu :
-   - `schema_version` = 18 ;
+   - `schema_version` = 19 ;
    - tous les contrôles d'intégrité à 0.
 4. **Compte de Florian administrateur.** Dans le *SQL Editor* de Supabase :
    ```sql
