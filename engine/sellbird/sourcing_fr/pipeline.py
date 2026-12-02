@@ -1,0 +1,82 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
+# Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
+"""Sourcing d'une page d'entreprises IDCC 1486 de 10 à 49 salariés, jusqu'à la base.
+
+Pour chaque entreprise : BODACC (procédure collective → pas de prospection), compte et faits
+sourcés (IDCC vérifiée, tranche d'effectif), offre d'emploi paie (si France Travail est branché),
+personne à contacter (dirigeant ou RAF) avec son adresse si on peut l'affirmer.
+Aucun message n'est écrit ni envoyé ici.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from sellbird import parcours
+from sellbird.models.prospect import Prospect
+from sellbird.signals import seed_signal_catalog
+from sellbird.sourcing_fr import bodacc, enrichissement, recherche_entreprises
+from sellbird.sourcing_fr.france_travail import FranceTravail, rattacher
+
+
+@dataclass
+class Rapport:
+    trouvees: int = 0
+    enregistrees: int = 0
+    ecartees_procedure: list[str] = field(default_factory=list)
+    avec_offre_paie: list[str] = field(default_factory=list)
+    contacts: int = 0
+    france_travail: str = "non branché"
+
+
+async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, client_bodacc=None,
+                  france_travail: FranceTravail | None = None, verifier=None, trouver_site=None) -> Rapport:
+    await seed_signal_catalog(state)
+    rapport = Rapport()
+    entreprises = await recherche_entreprises.chercher(idcc=idcc, page=page, client=client)
+    rapport.trouvees = len(entreprises)
+    offres = []
+    ft = france_travail or FranceTravail()
+    if ft.branche:
+        offres = await ft.offres_paie()
+        rapport.france_travail = f"{len(offres)} offres paie lues"
+    for e in entreprises:
+        annonces = await bodacc.annonces(e.siren, client=client_bodacc)
+        procedure = bodacc.procedure_collective_recente(annonces)
+        cid = await state.enregistrer_entreprise_fr(
+            siren=e.siren, nom=e.nom, idcc=e.idcc, idcc_certitude="verifie", siret_siege=e.siret_siege,
+            industry=e.naf, company_size=e.effectif, location=f"{e.code_postal} {e.ville}".strip(),
+            source_url=e.lien)
+        rapport.enregistrees += 1
+        await state.noter_fait("IDCC_DECLAREE", company_id=cid, collector="recherche_entreprises",
+                               evidence_url=e.lien, certitude="verifie", value_text=",".join(e.idcc))
+        await state.noter_fait("TRANCHE_EFFECTIF", company_id=cid, collector="recherche_entreprises",
+                               evidence_url=e.lien, certitude="verifie", value_text=e.effectif)
+        if procedure:
+            await state.noter_fait("PROCEDURE_COLLECTIVE", company_id=cid, collector="bodacc",
+                                   evidence_url=procedure.lien, certitude="verifie", value_num=1,
+                                   extrait=f"Publiée le {procedure.date}")
+            rapport.ecartees_procedure.append(e.siren)
+            continue
+        siennes = rattacher(offres, e.siren, e.nom)
+        if siennes:
+            await state.noter_fait("OFFRE_EMPLOI_PAIE", company_id=cid, collector="france_travail",
+                                   evidence_url=siennes[0].lien, certitude="verifie",
+                                   value_num=len(siennes), extrait=siennes[0].intitule)
+            rapport.avec_offre_paie.append(e.siren)
+            await parcours.signal_recu(state, cid, "OFFRE_EMPLOI_PAIE")
+        domaine = (await trouver_site(e)) if trouver_site else ""
+        c = await enrichissement.contact(e, domaine=domaine, verifier=verifier)
+        if c is None:
+            continue
+        pid = await state.add_prospect(Prospect(
+            first_name=c.prenom, last_name=c.nom, title=c.fonction, company=e.nom, company_id=cid,
+            email=c.email, email_status=c.email_status, email_verified=c.email_status == "verified",
+            source="sirene"))
+        rapport.contacts += 1
+        if pid:
+            # Phase 6 : rôle d'achat déduit de la fonction publiée (RNE), relations, deux axes.
+            await parcours.qualifier_personne(state, pid)
+            await parcours.relations_depuis_faits(state, cid)
+            await parcours.recalculer(state, cid)
+    return rapport

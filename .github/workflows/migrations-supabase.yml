@@ -1,0 +1,29 @@
+# NOWEL RH — Applique les migrations supabase/migrations (dans l'ordre, rejouables) et le
+# contrôle d'intégrité sur le projet Supabase NOWEL RH. Déclenchement manuel uniquement.
+name: migrations-supabase
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NRH_PG_DSN: ${{ secrets.NRH_PG_DSN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Client PostgreSQL
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+      - name: Migrations
+        run: |
+          for f in supabase/migrations/*.sql; do
+            echo "== $f"
+            psql "$NRH_PG_DSN" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          psql "$NRH_PG_DSN" -At -c "select valeur from public.parametres where cle = 'schema_version'"
+      - name: Contrôle d'intégrité
+        run: psql "$NRH_PG_DSN" -v ON_ERROR_STOP=1 -f supabase/checks/integrite.sql

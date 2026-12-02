@@ -1,0 +1,22 @@
+[
+  {"texte": "Bonjour, combien coûte votre service pour 15 salariés ?", "intention": "question", "signaux": ["QUESTION_PRIX"]},
+  {"texte": "Pouvez-vous m'envoyer un devis pour 25 bulletins par mois ?", "intention": "interested", "signaux": ["DEMANDE_DEVIS"]},
+  {"texte": "Franchement, notre cabinet fait beaucoup d'erreurs sur les bulletins.", "intention": "interested", "signaux": ["INSATISFACTION_PRESTATAIRE"]},
+  {"texte": "Nous réfléchissons justement à externaliser la paie l'an prochain.", "intention": "interested", "signaux": ["PROJET_EXTERNALISATION"]},
+  {"texte": "Notre contrat avec le prestataire actuel se termine le 30 juin 2027.", "intention": "objection", "signaux": ["ECHEANCE_CONTRAT"]},
+  {"texte": "Merci mais nous sommes très bien équipés.", "intention": "not_interested", "signaux": []},
+  {"texte": "Merci de ne plus me contacter.", "intention": "unsubscribe", "signaux": []},
+  {"texte": "Je suis absent jusqu'au 15 janvier.", "intention": "ooo", "signaux": []},
+  {"texte": "Ce n'est pas moi qui gère la paie, voyez avec Mme Leroy, notre RAF.", "intention": "wrong_person", "signaux": []},
+  {"texte": "Pourquoi pas, on peut en parler jeudi.", "intention": "interested", "signaux": []},
+  {"texte": "Notre expert-comptable s'en occupe, je ne vois pas l'intérêt.", "intention": "objection", "signaux": []},
+  {"texte": "Votre diagnostic, il dure combien de temps et ça coûte quelque chose ?", "intention": "question", "signaux": ["QUESTION_PRIX"]},
+  {"texte": "Ceci est du démarchage abusif, je vais signaler votre adresse à la CNIL.", "intention": "escalate", "signaux": []},
+  {"texte": "Notre gestionnaire de paie part en congé maternité, ça tombe bien.", "intention": "interested", "signaux": []},
+  {"texte": "Nous sommes engagés jusqu'en mars, recontactez-moi en janvier.", "intention": "objection", "signaux": ["ECHEANCE_CONTRAT"]},
+  {"texte": "Le prestataire actuel est lent et injoignable, nous cherchons autre chose.", "intention": "interested", "signaux": ["INSATISFACTION_PRESTATAIRE", "PROJET_EXTERNALISATION"]},
+  {"texte": "Quels sont vos tarifs ?", "intention": "question", "signaux": ["QUESTION_PRIX"]},
+  {"texte": "Envoyez-moi une proposition chiffrée, nous comparons trois offres.", "intention": "interested", "signaux": ["DEMANDE_DEVIS"]},
+  {"texte": "Pas pour le moment, merci.", "intention": "not_interested", "signaux": []},
+  {"texte": "Retirez-moi de votre liste s'il vous plaît.", "intention": "unsubscribe", "signaux": []}
+]
