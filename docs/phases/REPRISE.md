@@ -24,14 +24,15 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 
 ## Prochaine étape exacte
 
-Passe de nuit (suite) du 01/12/2026 : enchaîner phase 7 (branche `phase-7` ← `phase-6`), puis phase 8 réduite (`phase-8` ← `phase-7`), puis liste de parité du tableau de bord ; une PR par phase, rien fusionné ; RESUME.md à la fin.
+Session du 02/12/2026, 14 h 30 à 18 h (Paris), arrêt à 17 h 45 au plus tard. Branche `exploitation` (← `phase-8`). Mode économe. Napkin : `.claude/napkin.md`.
 
-Phase 7 :
-1. FAIT : QA16 (maturité : bulletins ≥ 10 s'il est connu) ; transmission = rendez-vous + objectif écrit ; SQLite v32 (rendez_vous NOWEL, playbooks).
-2-5. FAIT : lecteur de réponses, playbook 1486, dossier de transmission, consignes et guides en français ; tests `tests/test_phase7.py`.
-6. FAIT : suites (SQLite 2 848 / 0, Postgres 2 761 / 0), `docs/phases/phase-7.md`, PR.
-
-Phase 8 réduite (branche `phase-8` ← `phase-7`) : FAIT écrans Maintenant, Comptes/fiche, Budget (`web/js/ui/maintenant.js`, `fiche.js`, `budget.js`), test `tests/web/test_cockpit_pilote.js`. FAIT : compte rendu `docs/phases/phase-8.md`, liste de parité, RESUME, PR. LISTE TERMINÉE : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, mesures de phase 7 avec le vrai modèle).
+- a. FAIT : PR phases 6 à 8 → main (nowelconsulting-pixel/paymynowel#10), sans conflit.
+- b. FAIT : jours fériés (Nager.Date, hôte ajouté à l'environnement « paymynowel »), tests `test_jours_feries.py`.
+- c. À FAIRE : supervision (cycle en échec → alerte ; dernière exécution réussie affichée).
+- d. dernière activité + purge des inactifs (24 mois, paramétrable), journalisée ; oppositions jamais purgées.
+- e. adaptateur Adzuna (ADZUNA_APP_ID / ADZUNA_APP_KEY), simulé.
+- f. si le temps le permet : test « journée complète » sur Postgres.
+- Fin : suites complètes, ponytail-review, PR du bloc, REPRISE.md et RESUME.md.
 
 ## Comment travailler
 
