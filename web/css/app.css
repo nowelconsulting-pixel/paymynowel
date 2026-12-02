@@ -1318,3 +1318,7 @@ tr.partie { opacity: .55; }
 .jauge i { display: block; height: 100%; background: #2eb886; }
 .budget label { display: block; margin: 8px 0; }
 @media (max-width: 760px) { table.t { font-size: 13px; } }
+.transmission{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:14px;align-items:start}
+.t-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}.t-liste .btn{width:100%;text-align:left;white-space:normal}.t-liste .btn.on{border-color:var(--brand)}
+@media (max-width:700px){.transmission{grid-template-columns:1fr}}
+.t-resultat{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}

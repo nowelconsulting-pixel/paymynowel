@@ -231,6 +231,14 @@ GA.createSupabaseRepository = function (client) {
       return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
         .gte('starts_at', new Date().toISOString()).lte('starts_at', fin).order('starts_at'));
     },
+    // Transmission : rendez-vous sans résultat (passés ou à venir), avec leur dossier.
+    async rendezVousATransmettre() {
+      return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_transmission, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
+        .is('resultat', null).order('starts_at'));
+    },
+    async enregistrerResultat(id, resultat, note) {
+      return one(await q(client.from('rendez_vous').update({ resultat, resultat_note: note || '', resultat_le: new Date().toISOString() }).eq('id', id).select()));
+    },
     // Supervision : date (ISO) de la dernière exécution réussie du moteur, ou null.
     async derniereExecution() {
       const r = await q(client.from('reglages_moteur').select('value').eq('key', 'derniere_execution_reussie').maybeSingle());
