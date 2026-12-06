@@ -13,7 +13,7 @@ GA.budget = (function () {
     const eur = b.tauxUsdEur ? usd * b.tauxUsdEur : null;
     const parAgent = {};
     for (const l of b.lignes || []) parAgent[l.agent || 'autre'] = (parAgent[l.agent || 'autre'] || 0) + Number(l.cost_usd || 0);
-    return { usd, eur, part: eur == null ? null : Math.min(1, eur / (b.budgetMoisEur || 1)), parAgent };
+    return { usd, eur, part: eur == null ? null : Math.min(1, eur / (b.budgetMoisEur || 1)), parAgent, parRdv: b.rendezVous ? (eur == null ? usd : eur) / b.rendezVous : null };
   }
 
   async function demarrer() {
@@ -27,6 +27,7 @@ GA.budget = (function () {
         ${c.eur == null ? '<small>(taux dollar-euro à renseigner : paramètre taux_usd_eur)</small>' : `<small>(${c.usd.toFixed(2)} $)</small>`}
         sur un budget de <b>${esc(String(b.budgetMoisEur))} €</b>.</p>
       ${c.part == null ? '' : `<div class="jauge"><i style="width:${Math.round(c.part * 100)}%"></i></div><p class="small">${Math.round(c.part * 100)} % du budget.</p>`}
+      <p id="b-rdv">${c.parRdv == null ? 'Aucun rendez-vous obtenu ce mois-ci : pas de coût par rendez-vous.' : `Coût par rendez-vous obtenu ce mois-ci : <b>${c.parRdv.toFixed(2)} ${c.eur == null ? '$' : '€'}</b> (${b.rendezVous} rendez-vous).`}</p>
       <h2>Par agent</h2><ul>${Object.entries(c.parAgent).map(([a, v]) => `<li>${esc(a)} : ${v.toFixed(2)} $</li>`).join('') || '<li>Aucune consommation ce mois-ci.</li>'}</ul>
       <h2>Réglages</h2>
       <label>Budget du mois (€) <input id="b-mois" type="number" min="0" step="1" value="${esc(String(b.budgetMoisEur))}" ${admin ? '' : 'disabled'}></label>

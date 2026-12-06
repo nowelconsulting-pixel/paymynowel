@@ -182,12 +182,16 @@ def test_seul_un_administrateur_active_un_playbook_et_l_ancienne_version_se_desa
     s.comme("service_role")
     v1, v2 = [s.un("insert into public.playbooks (idcc, version) values ('1486', %s) returning id", (n,)) for n in (1, 2)]
     s.comme("authenticated", simple)
+    # Restaurer une version depuis le cockpit : une copie inactive, non validée ; rien n'est activé.
+    s.ex("insert into public.playbooks (idcc, version, propose_par, justification, valide_par, valide_le) "
+         "values ('1486', 3, 'florian', 'Restauration de la version 1', %s, now())", (simple,))
+    assert s.ex("select actif, valide_par from public.playbooks where version = 3").fetchall() == [(False, None)]
     refuse(s, "select public.activer_playbook(%s)", (v1,), motif="administrateur")
     refuse(s, "update public.playbooks set actif = true where id = %s", (v1,), motif="administrateur")
     s.comme("authenticated", admin)
     s.ex("select public.activer_playbook(%s)", (v1,))
     s.ex("select public.activer_playbook(%s)", (v2,))
-    assert s.ex("select version, actif, valide_par::text from public.playbooks order by version").fetchall() \
+    assert s.ex("select version, actif, valide_par::text from public.playbooks where version < 3 order by version").fetchall() \
         == [(1, False, admin), (2, True, admin)]
     s.comme("postgres")
     assert s.un("select count(*) from public.evenements where entite = 'playbooks' and type = 'playbooks_modif'") >= 3

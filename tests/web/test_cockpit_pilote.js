@@ -37,7 +37,7 @@ const { chromium } = require('playwright');
         opportunites: [opp], journal: [{ created_at: '2026-12-01T07:00:00Z', entite: 'comptes', type: 'creation', acteur: 'moteur', commentaire: '' }],
         messages: [{ step: 1, subject: 'Votre recrutement en paie', status: 'sent', sent_at: '2026-12-01T08:00:00Z' }], rdv: [] }),
       enregistrerGrille: async (id, g) => { appels.push(['grille', id, g.circuit_decision, g.nb_bulletins]); opp = { ...opp, ...g }; return opp; },
-      budget: async () => ({ lignes: [{ cost_usd: 4, agent: 'handler' }, { cost_usd: 1, agent: 'writer' }], budgetMoisEur: 20, reconduction: true, tauxUsdEur: 0.9 }),
+      budget: async () => ({ lignes: [{ cost_usd: 4, agent: 'handler' }, { cost_usd: 1, agent: 'writer' }], budgetMoisEur: 20, reconduction: true, tauxUsdEur: 0.9, rendezVous: 3 }),
       enregistrerParametre: async (cle, v) => { appels.push(['param', cle, v]); return { cle }; },
     };
     GA.auth.current = () => ({ id: 'u-florian', nom: 'Florian', role: 'admin' });
@@ -68,6 +68,7 @@ const { chromium } = require('playwright');
   await page.evaluate(() => { location.hash = '#budget'; });
   await page.waitForSelector('#b-recharge');
   const budget = await page.textContent('#view-budget');
+  v.cout_par_rdv = /Coût par rendez-vous obtenu ce mois-ci : 1\.50 € \(3 rendez-vous\)/.test(budget.replace(/\s+/g, ' '));
   v.budget = /4\.50 €/.test(budget) && /20 €/.test(budget) && /23 %/.test(budget)
     && (await page.getAttribute('#b-recharge', 'href')) === 'https://console.anthropic.com/settings/billing';
   await page.uncheck('#b-reconduction');

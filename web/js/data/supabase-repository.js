@@ -303,6 +303,14 @@ GA.createSupabaseRepository = function (client) {
       return q(client.from('playbooks').select('id, idcc, role_cible, version, actif, axes, arguments, problematiques, questions, instructions, sequence, propose_par, justification, valide_le, created_at')
         .order('idcc').order('role_cible').order('version', { ascending: false }));
     },
+    // Restaure une ancienne version : une nouvelle version inactive ; seul un administrateur l'active.
+    async restaurerPlaybook(id) {
+      const src = one(await q(client.from('playbooks').select('*').eq('id', id)));
+      const [{ version }] = await q(client.from('playbooks').select('version').eq('idcc', src.idcc).eq('role_cible', src.role_cible).order('version', { ascending: false }).limit(1));
+      const copie = { ...src, version: version + 1, actif: false, propose_par: 'florian', justification: `Restauration de la version ${src.version}`, valide_par: null, valide_le: null };
+      delete copie.id; delete copie.created_at;
+      return one(await q(client.from('playbooks').insert(copie).select('id, version')));
+    },
     async activerPlaybook(id) {
       const { error } = await client.rpc('activer_playbook', { p_id: id });
       if (error) throw new Error(message(error));
@@ -342,13 +350,15 @@ GA.createSupabaseRepository = function (client) {
     },
     async budget() {
       const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
-      const [lignes, params] = await Promise.all([
+      const [lignes, params, rdv] = await Promise.all([
         q(client.from('consommation').select('cost_usd, agent, task, created_at').gte('created_at', debut.toISOString())),
         q(client.from('parametres').select('cle, valeur').in('cle', ['budget_mois_eur', 'budget_reconduction', 'taux_usd_eur'])),
+        client.from('rendez_vous').select('id', { count: 'exact', head: true }).gte('created_at', debut.toISOString()),
       ]);
+      if (rdv.error) throw new Error(message(rdv.error));
       const p = Object.fromEntries((params || []).map(x => [x.cle, x.valeur]));
       return { lignes: lignes || [], budgetMoisEur: Number(p.budget_mois_eur ?? 20), reconduction: p.budget_reconduction !== false,
-               tauxUsdEur: p.taux_usd_eur == null ? null : Number(p.taux_usd_eur) };
+               tauxUsdEur: p.taux_usd_eur == null ? null : Number(p.taux_usd_eur), rendezVous: rdv.count || 0 };
     },
     async enregistrerParametre(cle, valeur) {
       return one(await q(client.from('parametres').upsert({ cle, valeur }).select('cle')));

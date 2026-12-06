@@ -75,6 +75,29 @@ async def proposer_version(state, texte: str, *, idcc: str = "1486", role_cible:
     return {"id": pid, "version": version, **contenu}
 
 
+async def restaurer(state, playbook_id: str) -> dict:
+    """Restaure une ancienne version : une NOUVELLE version inactive, copie de l'ancienne. Rien ne change
+    pour les messages tant qu'une personne ne l'active pas (aucun prompt modifié sans validation)."""
+    async with state._connect() as db:
+        async with db.execute("SELECT idcc, role_cible, version FROM playbooks WHERE id = ?", (playbook_id,)) as cur:
+            src = await cur.fetchone()
+        if src is None:
+            raise ValueError(f"playbook inconnu : {playbook_id}")
+        async with db.execute("SELECT COALESCE(MAX(version), 0) FROM playbooks WHERE idcc = ? AND role_cible = ?",
+                              (src[0], src[1])) as cur:
+            version = int((await cur.fetchone())[0]) + 1
+        pid = uuid.uuid4().hex[:12]
+        await db.execute(
+            "INSERT INTO playbooks (id, idcc, role_cible, version, actif, axes, arguments, problematiques, questions, "
+            "instructions, prompt, modeles, sequence, propose_par, justification) "
+            "SELECT ?, idcc, role_cible, ?, ?, axes, arguments, problematiques, questions, instructions, prompt, "
+            "modeles, sequence, 'florian', ? FROM playbooks WHERE id = ?",
+            (pid, version, False, f"Restauration de la version {src[2]}", playbook_id))
+        await db.commit()
+    await state.log_action("playbook_restaure", "playbooks", {"id": pid, "depuis": playbook_id, "version": version})
+    return {"id": pid, "version": version}
+
+
 async def activer(state, playbook_id: str) -> None:
     """Active une version (et désactive l'autre). Sur Postgres, refusé au moteur : c'est
     l'affaire d'une personne, depuis le cockpit."""

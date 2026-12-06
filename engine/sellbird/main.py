@@ -506,6 +506,12 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
                 await dossier.generer_la_veille(state)
             except Exception as e:
                 logger.warning(f"Parcours : réveils ou dossiers impossibles ({type(e).__name__}).")
+            try:        # revue du lundi : une alerte « cette semaine », sans modèle ni appel externe
+                from sellbird import revue
+                if datetime.now(revue.PARIS).weekday() == 0:
+                    await revue.faire(state)
+            except Exception as e:
+                logger.warning(f"Revue hebdomadaire impossible ({type(e).__name__}).")
             try:        # file LinkedIn du jour : préparée seulement, jamais envoyée (Florian écrit à la main)
                 from sellbird import file_linkedin
                 await file_linkedin.preparer(state)

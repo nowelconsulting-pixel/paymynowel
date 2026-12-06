@@ -34,14 +34,22 @@ GA.playbook = (function () {
       <table class="tbl"><thead><tr><th>Version</th><th>État</th><th>Proposée par</th><th>Créée</th><th>Comparer</th><th></th></tr></thead><tbody>
       ${liste.map(v => `<tr><td>v${v.version}</td><td>${v.actif ? '<b>Active</b>' : 'Proposée'}</td><td>${esc(v.propose_par)}</td><td>${esc(fmtDate(v.created_at) || '')}</td>
         <td><label><input type="radio" name="pa" value="${esc(v.id)}"${v.id === a ? ' checked' : ''}> A</label> <label><input type="radio" name="pb" value="${esc(v.id)}"${v.id === b ? ' checked' : ''}> B</label></td>
-        <td>${admin && !v.actif ? `<button class="btn" data-act="${esc(v.id)}">Activer v${v.version}</button>` : ''}</td></tr>`).join('')}</tbody></table>
+        <td>${admin && !v.actif ? `<button class="btn" data-act="${esc(v.id)}">Activer v${v.version}</button> ` : ''}${v.version < liste[0].version ? `<button class="btn ghost" data-rest="${esc(v.id)}">Restaurer v${v.version}</button>` : ''}</td></tr>`).join('')}</tbody></table>
       <section class="card" id="p-diff" aria-live="polite">${!diff ? '<p class="muted">Choisissez deux versions (A et B) pour les comparer.</p>'
         : !diff.length ? '<p>Les deux versions sont identiques.</p>'
         : diff.map(d => `<h3>${esc(d.champ)}</h3><div class="p-cols"><pre>${esc(d.a || '—')}</pre><pre>${esc(d.b || '—')}</pre></div>`).join('')}</section>`;
     $('#p-cle').onchange = e => { idcc = e.target.value; a = b = null; afficher(); };
     el.querySelectorAll('[name=pa]').forEach(r => { r.onchange = () => { a = r.value; afficher(); }; });
     el.querySelectorAll('[name=pb]').forEach(r => { r.onchange = () => { b = r.value; afficher(); }; });
+    el.querySelectorAll('[data-rest]').forEach(btn => { btn.onclick = () => restaurer(btn.dataset.rest); });
     el.querySelectorAll('[data-act]').forEach(btn => { btn.onclick = () => activer(btn.dataset.act); });
+  }
+
+  async function restaurer(id) {
+    const v = versions.find(x => x.id === id);
+    if (!await confirmBox(`Restaurer la version ${v.version} ?`, 'Une nouvelle version, copie de celle-ci, est créée. Elle ne change rien aux messages tant qu’un administrateur ne l’active pas.', 'Restaurer')) return;
+    if (!await run(() => GA.repo.restaurerPlaybook(id), `Version ${v.version} restaurée en nouvelle version.`)) return;
+    await demarrer();
   }
 
   async function activer(id) {

@@ -16,6 +16,7 @@ async function ouvrir(browser, role, versions) {
       alertesOuvertes: async () => [], compterMessagesAValider: async () => 0, rendezVousProches: async () => [],
       derniereExecution: async () => null, comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       playbooks: async () => versions.map(v => ({ ...v })),
+      restaurerPlaybook: async id => { appels.push(['restaure', id]); return { id: 'p3', version: 3 }; },
       activerPlaybook: async id => { appels.push(id); versions.forEach(v => { if (v.idcc === '1486') v.actif = v.id === id; }); return true; },
     };
     GA.auth.current = () => ({ id: 'u1', nom: 'Test', role });
@@ -45,10 +46,16 @@ async function ouvrir(browser, role, versions) {
   await page.waitForSelector('text=Version 2 activée.');
   v.activation = JSON.stringify(await page.evaluate(() => appels)) === JSON.stringify(['p2'])
     && /Active/.test(await page.textContent('#view-playbook tbody tr:first-child')) && (await page.$('[data-act]')) !== null;
+  // Restaurer l'ancienne version : une confirmation, puis une nouvelle version (l'activation reste à part).
+  await page.click('[data-rest="p1"]');
+  await page.click('[data-ok]');
+  await page.waitForSelector('text=Version 1 restaurée');
+  v.restauration = JSON.stringify((await page.evaluate(() => appels))[1]) === JSON.stringify(['restaure', 'p1'])
+    && (await page.$('[data-rest="p2"]')) === null;                       // la dernière version n'a rien à restaurer
   // Annuler la confirmation : rien n'est activé.
   await page.click('[data-act="p1"]');
   await page.click('.modal [data-close]:has-text("Annuler")');
-  v.annulation = (await page.evaluate(() => appels)).length === 1;
+  v.annulation = (await page.evaluate(() => appels)).length === 2;
   v.sans_erreur = erreurs.length === 0;
   await page.close();
 
