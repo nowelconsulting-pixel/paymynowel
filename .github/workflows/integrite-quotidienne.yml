@@ -1,0 +1,26 @@
+# NOWEL RH — Contrôle d'intégrité des données, chaque jour (PROMPT_MAITRE § 12). Lecture seule.
+# Inactif tant que la variable de dépôt NRH_MISE_EN_SERVICE ne vaut pas « oui ». Un contrôle qui trouve
+# un problème fait échouer le workflow : GitHub prévient alors par e-mail le propriétaire du dépôt.
+name: integrite-quotidienne
+
+on:
+  schedule:
+    - cron: "17 5 * * *"          # 6 h 17 heure de Paris (hiver), tous les jours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integrite:
+    if: vars.NRH_MISE_EN_SERVICE == 'oui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NRH_PG_DSN: ${{ secrets.NRH_PG_DSN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Client PostgreSQL
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+      - name: Contrôle d'intégrité
+        run: psql "$NRH_PG_DSN" -v ON_ERROR_STOP=1 -f supabase/checks/integrite.sql
