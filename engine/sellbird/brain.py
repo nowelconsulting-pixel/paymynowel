@@ -222,6 +222,13 @@ class Brain:
         ``agent``/``task`` label the call in the usage_events ledger so the
         dashboard can attribute tokens and cost to specific work.
         """
+        # NOWEL RH (Q10) : budget du mois et plafond du jour ; seule porte vers le modèle.
+        from sellbird import budget
+        permis, raison = (True, "") if self.state is None else await budget.autoriser(self.state, agent)   # sans base, pas de registre à lire
+        if not permis:
+            logger.info(f"Appel au modèle suspendu : {raison}.")
+            return ""
+
         if self.transport is not None:
             return await self._think_transport(prompt, expect_json=expect_json,
                                                timeout=timeout, agent=agent, task=task)

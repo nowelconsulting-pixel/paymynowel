@@ -21,25 +21,17 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 | 2 | `phase-2` (part de `phase-1`) | Terminée, pull request ouverte (validation du schéma en attente) | `phase-2.md` |
 | 3 | `phase-3` (part de `phase-2`) | Terminée, pull request ouverte | `phase-3.md` |
 | 4 | `phase-4` (part de `phase-3`) | Terminée, pull request ouverte | `phase-4.md` |
+| 5 à 8 | `phase-5` à `phase-8` | Terminées, pull requests ouvertes (#6, #7, #8, #10) | `phase-5.md` à `phase-8.md` |
+| 9 et exploitation | `exploitation` (PR #11) | Fait, voir `phase-9.md` ; fusion à décider par Florian | `phase-9.md` |
 
 ## Prochaine étape exacte
 
-Session du 02/12/2026, 14 h 30 à 18 h (Paris), arrêt à 17 h 45 au plus tard. Branche `exploitation` (← `phase-8`). Mode économe. Napkin : `.claude/napkin.md`.
+Session du 06/12/2026 (fenêtre de 5 h, hors mode économe : consigne de Florian). Branche `exploitation` (PR #11). Napkin : `.claude/napkin.md`. Compte rendu : `phase-9.md`.
 
-- a. FAIT : PR phases 6 à 8 → main (nowelconsulting-pixel/paymynowel#10), sans conflit.
-- b. FAIT : jours fériés (Nager.Date, hôte ajouté à l'environnement « paymynowel »), tests `test_jours_feries.py`.
-- c. FAIT : supervision (moteur, workflow `if: failure()`, affichage dans « Maintenant »).
-- d. FAIT : dernière activité (`personnes.derniere_activite`, SQLite v33, migration 0018) + purge des inactifs à chaque cycle (`compliance.purge_inactifs_mois`, 24 mois, QA19), journalisée par identifiant seulement ; oppositions jamais purgées ; QA18 (journal inaltérable). Tests `test_purge.py`.
-- e. FAIT : adaptateur Adzuna (`sourcing_fr/adzuna.py`), prêt à brancher, simulé ; branché dans `sourcer` et `cycle-moteur`.
-- f. FAIT : `tests/test_journee_complete.py` (deux bases).
-- Suites complètes (02/12, avant la correction de la revue) : SQLite 2 859 réussis, 483 ignorés ; Postgres 2 772 réussis, 81 attendus (QA7), 489 ignorés ; schéma 62 ; cockpit 3/3. ponytail-review : 1 correction appliquée (purge isolée dans le cycle, alerte en cas d'échec).
-- QA18 FAIT (réponse de Florian) : migration 0019, `effacer_personne_du_journal` (moteur seul, journalisée), appelée par la purge ; tests `test_purge.py` (Postgres) et schéma. QA19 confirmé (24 mois).
-- Écran Transmission du cockpit FAIT (dossier d'une page, résultat en un geste, clavier, état vide) ; `tests/web/test_transmission.js`.
-- Session du 02/12/2026 (17 h) : FAIT — test Postgres du résultat de rendez-vous (utilisateur : oui ; lecture : non) ; écran Agents (exécutions, erreurs, dernière réussie, pause globale des envois réservée à l'administrateur et journalisée, migration 0020) ; file LinkedIn manuelle (migration 0021, table `file_linkedin`, 10 par jour au plus, case « fait » seule modifiable, aucune automatisation) ; écran Playbook (versions, comparaison, activation par un administrateur seulement, migration 0022). Tests navigateur : `test_agents.js`, `test_linkedin.js`, `test_playbook.js`. ponytail-review : 3 corrections appliquées (jour de Paris écrit par le moteur, dernière exécution réussie exacte, focus après annulation).
-- À FAIRE (prochaine étape exacte) : le moteur ne remplit pas encore `file_linkedin` (5 à 10 personnes par jour, `jour` en heure de Paris, raison, message préparé ; service_role) ; ajouter l'étape au cycle, avec test sur Postgres.
-- Suites complètes (02/12, 17 h) : SQLite 2 848 réussis, 483 ignorés ; Postgres 2 760 réussis, 81 attendus (QA7), 489 ignorés ; schéma 67 ; cockpit 7 tests navigateur. Échecs restants, tous hors de ce travail : 11 tests du tableau de bord Sellbird (`test_dashboard_auth.py` ×9, `test_dashboard_signals.py::test_cohort_csv_requires_authorization`, `test_outbox_review.py::test_editing_needs_the_dashboard_token`) qui reçoivent 503 au lieu de 401/403.
-- Environnement : `tests/test_dashboard_auth.py` échoue (503 au lieu de 401) y compris sur le commit de départ `caa080d` avec un venv neuf sans versions épinglées ; sans lien avec ce travail, à regarder (dépendance non épinglée ?).
-- PR du bloc : nowelconsulting-pixel/paymynowel#11, `exploitation` → `phase-8` (travail de l'après-midi seulement), à fusionner par Florian après la #10. Aucune fusion.
+- FAIT (02/12) : jours fériés, supervision, purge des inactifs, Adzuna, journée complète, QA18/QA19, écrans Transmission, Agents (pause globale), File LinkedIn, Playbook ; test Postgres du résultat de rendez-vous.
+- FAIT (06/12) : le moteur remplit la file LinkedIn chaque jour (`file_linkedin.py`, SQLite v34, jour de Paris) ; 11 tests du tableau de bord réparés (jeton `engine/data/agent-token` retiré du suivi git) ; Maintenant (À surveiller, En arrière-plan, fin de file) ; recherche `Ctrl K` ; écran Administration ; revue du lundi et coût par rendez-vous ; restauration d'une version de playbook ; contrôle d'intégrité quotidien (workflow) ; `netlify.toml` avec en-têtes de sécurité (CSP vérifiée) ; guide de mise en service à jour (migrations 0001 à 0022) ; parité du tableau de bord mise à jour (9 repris, 26 en partie, 26 à reprendre).
+- Reste (par ordre) : (1) **Florian** : fournir les éléments de `mise-en-service.md` § 1 (projet Supabase, secrets, DNS, textes QA13 et QA15), décider des fusions (#6, #7, #8, #10, #11 : aucune faite) ; (2) alertes immédiates par notification (canal à décider) ; (3) propositions d'amélioration du playbook et expériences (demandent le vrai modèle, à la mise en service) ; (4) liste de parité : 26 routes « à reprendre » (campagnes, conversations, exports CSV, demandes entrantes, pipeline, stats) avant le retrait du tableau de bord Sellbird ; (5) premiers envois réels, un par un.
+- Aucune fusion dans `main`, aucun projet Supabase distant, aucun appel externe, aucun envoi réel.
 
 ## Comment travailler
 

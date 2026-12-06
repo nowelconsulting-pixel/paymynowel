@@ -1,12 +1,12 @@
 # Parité du tableau de bord Sellbird
 
-Date : 01/12/2026 · Liste générée depuis les routes de `engine/sellbird/dashboard.py` et `engine/sellbird/inbox_routes.py`, puis classée à la main. **Rien n'est supprimé** : le tableau de bord Sellbird reste dans le dépôt jusqu'à la décision de son retrait (phase 8 complète).
+Date : 01/12/2026 (mise à jour le 06/12/2026 après les écrans Agents, Administration et Playbook) · Liste générée depuis les routes de `engine/sellbird/dashboard.py` et `engine/sellbird/inbox_routes.py`, puis classée à la main. **Rien n'est supprimé** : le tableau de bord Sellbird reste dans le dépôt jusqu'à la décision de son retrait (phase 8 complète).
 
 | Verdict | Routes |
 |---|---|
-| Repris | 8 |
-| Repris en partie | 13 |
-| À reprendre | 40 |
+| Repris | 9 |
+| Repris en partie | 26 |
+| À reprendre | 26 |
 | Reporté | 12 |
 | Abandonné | 42 |
 
@@ -28,24 +28,24 @@ Signification :
 | Repris en partie | activity | Historique dans la fiche compte (journal evenements) | 1 |
 | Repris en partie | companies | Comptes et fiche compte ; registre CSV à reprendre si utile | 3 |
 | Repris en partie | prospects | Personnes dans la fiche compte ; édition et import à reprendre | 9 |
-| À reprendre | calendar | Rendez-vous transmis : zone 2 du cockpit (rendez-vous et dossiers) | 1 |
+| Repris en partie | calendar | Maintenant (rendez-vous des 48 h) et Transmission ; pas de calendrier jour par jour | 1 |
 | À reprendre | campaigns | Suivi de la campagne « recrutement paie » (lecture seule) | 3 |
 | À reprendre | conversations | Fil des échanges dans la fiche compte (aujourd'hui : historique) | 2 |
 | À reprendre | email-records | Vérification SPF, DKIM, DMARC : procédure manuelle dans mise-en-service.md ; écran utile ensuite | 1 |
 | À reprendre | export | Exports Excel du socle (export-xlsx.js) à brancher sur comptes et personnes | 3 |
-| À reprendre | inboxes | Plusieurs boîtes d'envoi : pilote avec une seule boîte ; gestion à reprendre avant d'en ajouter | 10 |
+| Repris en partie | inboxes | Administration : plafond et pause par boîte ; connexion d'une boîte par la commande du moteur | 10 |
 | À reprendre | leads | Demandes entrantes : alertes immédiates déjà ; liste dédiée à faire | 4 |
-| À reprendre | limits | Réglages d'envoi (plafonds, fenêtres) : écran Administration, phase 8 complète | 1 |
-| À reprendre | live-status | État du moteur en direct : écran Agents, phase 8 complète | 1 |
+| Repris en partie | limits | Administration : plafond et pause par boîte ; fenêtres et règles d'envoi restent dans la configuration du moteur | 1 |
+| Repris en partie | live-status | Écran Agents et ligne « En arrière-plan » de Maintenant ; pas de progression en direct | 1 |
 | À reprendre | numbers | Idem | 1 |
 | À reprendre | pipeline | Pipeline du socle après transmission seulement (opportunites.etape), phase 8 complète | 1 |
-| À reprendre | runs | Journal des cycles : à lire dans GitHub Actions en attendant un écran Agents | 1 |
-| À reprendre | sending | Pause et reprise des envois : variable NRH_MISE_EN_SERVICE en attendant un bouton dans le cockpit | 1 |
-| À reprendre | settings | Réglages : écran Administration (parametres en base) | 2 |
+| Repris en partie | runs | Écran Agents : dernières exécutions, erreurs, dernière réussie ; coûts et produits par collecteur à voir dans Budget | 1 |
+| Repris | sending | Écran Agents : pause et reprise des envois, administrateur, journalisées (0020) | 1 |
+| Repris en partie | settings | Administration : mention d'information ; budget dans Budget ; les secrets ne passent jamais par le cockpit (voulu) | 2 |
 | À reprendre | signals | Catalogue des signaux et niveaux (écran Playbook, phase 8 complète) | 2 |
 | À reprendre | stat | Idem | 1 |
 | À reprendre | stats | Indicateurs : zone « Maintenant » enrichie ou écran dédié | 1 |
-| À reprendre | suppressions | Liste d'opposition (oppositions) : écran Administration | 3 |
+| Repris en partie | suppressions | Administration : liste, ajout, retrait par un administrateur ; export CSV non repris | 3 |
 | À reprendre | trend | Idem | 1 |
 | Reporté | mentions | Mentions de marque : fonction reportée (inventaire n° 36) | 7 |
 | Reporté | social | Publications sociales : fonction reportée (inventaire n° 36) | 5 |
@@ -94,7 +94,7 @@ Signification :
 | Repris en partie | `POST /api/prospects/{prospect_id}/sent` | The user sent this email by hand (e.g. from Gmail): record it, or undo it. |
 | Repris en partie | `GET /api/prospects/{prospect_id}/stage` | One person's stage, source and every stage change, newest first. |
 | Repris en partie | `POST /api/prospects/{prospect_id}/stage` | Move one person to a stage: {"stage": "proposal", "reason": "sent the quote"}. |
-| À reprendre | `GET /api/calendar` | What goes out, day by day, for the Calendar place. |
+| Repris en partie | `GET /api/calendar` | What goes out, day by day, for the Calendar place. |
 | À reprendre | `GET /api/campaigns` |  |
 | À reprendre | `POST /api/campaigns/{campaign_id}/inboxes` |  |
 | À reprendre | `GET /api/campaigns/{campaign_id}/report` | One campaign in numbers: people in it, emails sent and waiting, replies |
@@ -104,35 +104,35 @@ Signification :
 | À reprendre | `GET /api/export/companies.csv` | The company register: every company, why it fits, why it wasn't contacted. |
 | À reprendre | `GET /api/export/prospects.csv` | Sequencer-ready CSV download of the prospect list. |
 | À reprendre | `GET /api/export/suppressions.csv` |  |
-| À reprendre | `GET /api/inboxes` |  |
+| Repris en partie | `GET /api/inboxes` |  |
 | À reprendre | `GET /api/inboxes/connect/status` |  |
 | À reprendre | `POST /api/inboxes/connect/{kind}` |  |
 | À reprendre | `POST /api/inboxes/main/connect` | Sign the main mailbox in from the dashboard: the same browser sign-in |
-| À reprendre | `POST /api/inboxes/{mailbox_id}/cap` |  |
-| À reprendre | `POST /api/inboxes/{mailbox_id}/name` |  |
-| À reprendre | `POST /api/inboxes/{mailbox_id}/pause` |  |
+| Repris en partie | `POST /api/inboxes/{mailbox_id}/cap` |  |
+| Repris en partie | `POST /api/inboxes/{mailbox_id}/name` |  |
+| Repris en partie | `POST /api/inboxes/{mailbox_id}/pause` |  |
 | À reprendre | `POST /api/inboxes/{mailbox_id}/remove` |  |
-| À reprendre | `POST /api/inboxes/{mailbox_id}/resume` |  |
+| Repris en partie | `POST /api/inboxes/{mailbox_id}/resume` |  |
 | À reprendre | `POST /api/inboxes/{mailbox_id}/test` |  |
 | À reprendre | `GET /api/leads` | Every lead, newest first, with what they sent and how the answer |
 | À reprendre | `POST /api/leads` | Add one lead: {"email" and/or "phone", "name", "company", "title", |
 | À reprendre | `POST /api/leads/{lead_id}/answer` | Draft the first answer to a lead: {"body": ..., "subject": ...}. It |
 | À reprendre | `POST /api/leads/{lead_id}/dismiss` | Set a lead aside: no answer will be drafted for it. A draft already |
-| À reprendre | `GET /api/limits` | Every limit on what goes out and every rule that lets something send |
-| À reprendre | `GET /api/live-status` | Plain-language progress: each pipeline step, what is running, how long is left. |
+| Repris en partie | `GET /api/limits` | Every limit on what goes out and every rule that lets something send |
+| Repris en partie | `GET /api/live-status` | Plain-language progress: each pipeline step, what is running, how long is left. |
 | À reprendre | `GET /api/numbers` | The Numbers place: four daily series over one range (and the same |
 | À reprendre | `GET /api/pipeline` | People by stage and by source, the stage and source names, and how |
-| À reprendre | `GET /api/runs` | The collector run log — what ran, when, what it produced and cost. |
-| À reprendre | `POST /api/sending/{action}` |  |
-| À reprendre | `GET /api/settings` | Get current settings — presence flags only for secrets, never raw values. |
+| Repris en partie | `GET /api/runs` | The collector run log — what ran, when, what it produced and cost. |
+| Repris | `POST /api/sending/{action}` |  |
+| Repris en partie | `GET /api/settings` | Get current settings — presence flags only for secrets, never raw values. |
 | À reprendre | `POST /api/settings/env` | Save environment variables to .env file. |
 | À reprendre | `GET /api/signals` | The signal vocabulary, grouped for review, with live cohort sizes. |
 | À reprendre | `POST /api/signals/status` | Confirm or reject one signal, or a whole category at once. |
 | À reprendre | `GET /api/stat/{metric}` | One stat's page: its daily series, the period before, and the records |
 | À reprendre | `GET /api/stats` | Pipeline overview stats. |
-| À reprendre | `GET /api/suppressions` | Everyone Sellbird will never email, and why: opted out, bounced, |
-| À reprendre | `POST /api/suppressions` | Never email this address, or anyone at this domain: {"value": "..."}. |
-| À reprendre | `POST /api/suppressions/{suppression_id}/remove` | Let Sellbird email them again. Yours alone: the agent can never call this. |
+| Repris en partie | `GET /api/suppressions` | Everyone Sellbird will never email, and why: opted out, bounced, |
+| Repris en partie | `POST /api/suppressions` | Never email this address, or anyone at this domain: {"value": "..."}. |
+| Repris en partie | `POST /api/suppressions/{suppression_id}/remove` | Let Sellbird email them again. Yours alone: the agent can never call this. |
 | À reprendre | `GET /api/trend` | Daily counts for the last `days` days in the viewer's time zone |
 | Reporté | `GET /api/mentions` | What is watched, what was found, where Sellbird looks and whether each |
 | Reporté | `POST /api/mentions/check` |  |
