@@ -35,7 +35,7 @@ Session du 06/12/2026 (fenêtre de 5 h, hors mode économe : consigne de Florian
 
 ## Comment travailler
 
-- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). Fin de phase 4 : 2 817 réussis, 481 ignorés, 0 échec.
+- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). 06/12 (fin de la passe) : SQLite 2 876 réussis, 483 ignorés, 0 échec ; Postgres 2 788 réussis, 490 ignorés, 81 échecs attendus (xfail), 0 échec ; schéma 68 réussis ; 10 tests navigateur OK.
 - Banc Postgres : `cd engine && NRH_BACKEND=pg python -m pytest -q tests` (Postgres local démarré, voir `tests/README.md`) ; `NRH_QA7_STRICT=1` pour voir la vraie cause des échecs attendus du tableau de bord.
 - Test du cockpit : `node tests/web/test_chargement.js` (Playwright préinstallé ; `NODE_PATH=$(npm root -g)`).
 - Chaque fichier Sellbird modifié reçoit l'en-tête « Modifié par NOWEL RH, AAAA-MM-JJ » et une ligne dans `engine/CHANGELOG-NOWEL-RH.md`.
