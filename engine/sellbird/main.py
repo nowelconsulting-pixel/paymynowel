@@ -506,6 +506,11 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
                 await dossier.generer_la_veille(state)
             except Exception as e:
                 logger.warning(f"Parcours : réveils ou dossiers impossibles ({type(e).__name__}).")
+            try:        # file LinkedIn du jour : préparée seulement, jamais envoyée (Florian écrit à la main)
+                from sellbird import file_linkedin
+                await file_linkedin.preparer(state)
+            except Exception as e:
+                logger.warning(f"File LinkedIn impossible ({type(e).__name__}).")
             try:
                 from sellbird.config import compliance_of
                 await state.purger_inactifs(compliance_of(config).purge_inactifs_mois)

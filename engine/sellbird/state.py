@@ -795,6 +795,14 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE personnes ADD COLUMN derniere_activite TIMESTAMP;
     """,
+    # ── v34 (NOWEL RH) : file LinkedIn manuelle du jour, comme 0021 ──
+    """
+    CREATE TABLE IF NOT EXISTS file_linkedin (
+      id TEXT PRIMARY KEY, jour TEXT NOT NULL, personne_id TEXT NOT NULL REFERENCES personnes(id) ON DELETE CASCADE,
+      raison TEXT NOT NULL CHECK (trim(raison) <> ''), message TEXT NOT NULL DEFAULT '',
+      fait BOOLEAN NOT NULL DEFAULT 0, fait_le TIMESTAMP, fait_par TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (jour, personne_id));
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -3436,7 +3444,7 @@ class StateManager:
     # pas partie : elle est tenue par adresse et par domaine, jamais purgée).
     _PURGE = (("outbox", "prospect_id"), ("conversations", "prospect_id"), ("demandes_entrantes", "prospect_id"),
               ("observations", "prospect_id"), ("relations", "personne_a"), ("relations", "personne_b"),
-              ("rendez_vous", "prospect_id"), ("alertes", "personne_id"))
+              ("rendez_vous", "prospect_id"), ("alertes", "personne_id"), ("file_linkedin", "personne_id"))
 
     async def purger_inactifs(self, mois: int = 24) -> int:
         """NOWEL RH : supprime les personnes sans activité depuis ``mois`` mois et ce qui les
