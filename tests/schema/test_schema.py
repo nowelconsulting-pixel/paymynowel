@@ -193,6 +193,28 @@ def test_seul_un_administrateur_active_un_playbook_et_l_ancienne_version_se_desa
     assert s.un("select count(*) from public.evenements where entite = 'playbooks' and type = 'playbooks_modif'") >= 3
 
 
+def test_ecran_administration_les_droits_de_chaque_role(s):
+    admin = creer_utilisateur(s, "florian@example.test", role="admin")
+    simple = creer_utilisateur(s, "user@example.test", role="user")
+    lecteur = creer_utilisateur(s, "lecture@example.test", role="lecture")
+    s.comme("service_role")
+    bid = s.un("insert into public.boites_envoi (address, provider) values ('f@nowel.example', 'google') returning id")
+    ajout = "insert into public.oppositions (kind, value, reason) values ('domain', 'refus.example', 'manuel') returning id"
+    plafond = "update public.boites_envoi set cap_override = 15, paused_reason = 'test' where id = %s returning id"
+    s.comme("authenticated", lecteur)
+    refuse(s, ajout)
+    assert s.ex(plafond, (bid,)).fetchall() == []
+    s.comme("authenticated", simple)
+    oid = s.un(ajout)                                                  # tout utilisateur qui écrit enregistre une opposition…
+    assert s.ex("delete from public.oppositions where id = %s returning id", (oid,)).fetchall() == []   # …seul l'admin la retire
+    assert s.ex(plafond, (bid,)).fetchall() == []                      # boîtes et plafonds : admin seulement
+    assert s.ex("update public.profiles set role = 'admin' where id = %s", (simple,)).rowcount == 0
+    s.comme("authenticated", admin)
+    assert len(s.ex(plafond, (bid,)).fetchall()) == 1
+    assert len(s.ex("delete from public.oppositions where id = %s returning id", (oid,)).fetchall()) == 1
+    assert s.ex("update public.profiles set role = 'lecture' where id = %s returning id", (simple,)).rowcount == 1
+
+
 def test_un_utilisateur_inactif_ne_lit_rien(s):
     uid = creer_utilisateur(s, "parti@example.test", actif=False)
     compte(s)

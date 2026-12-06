@@ -260,6 +260,21 @@ GA.createSupabaseRepository = function (client) {
       const [executions, faits, messages] = await Promise.all([n('executions', 'started_at'), n('observations', 'observed_at'), n('outbox', 'created_at')]);
       return { executions, faits, messages };
     },
+    // Administration (administrateur : la base refuse les écritures des autres rôles).
+    async boitesEnvoi() {
+      return q(client.from('boites_envoi').select('id, address, display_name, provider, state, paused_reason, cap_override, warmup_started_at').order('address'));
+    },
+    async modifierBoite(id, patch) {
+      const d = {}; for (const k of ['cap_override', 'paused_reason']) if (k in patch) d[k] = patch[k];
+      return one(await q(client.from('boites_envoi').update(d).eq('id', id).select()));
+    },
+    async oppositions() { return q(client.from('oppositions').select('id, kind, value, reason, created_at').order('created_at', { ascending: false }).limit(200)); },
+    async ajouterOpposition(kind, value) {
+      return one(await q(client.from('oppositions').insert({ kind, value: String(value).trim().toLowerCase(), reason: 'manuel' }).select()));
+    },
+    async retirerOpposition(id) {
+      return one(await q(client.from('oppositions').delete().eq('id', id).select()));
+    },
     // Écran Agents : dernières exécutions du moteur et état de la pause globale des envois.
     async executionsRecentes() {
       return q(client.from('executions').select('id, stage, agent, status, records, error, started_at, ended_at')
