@@ -1,8 +1,8 @@
 # Créé par NOWEL RH, 2026-12-06 (voir CHANGELOG-NOWEL-RH.md).
 """Revue du lundi (phase 9) : une alerte « cette semaine » qui résume les sept derniers jours.
 
-Sans modèle ni appel externe : des comptages de la base. Une revue par semaine ISO, à partir du
-lundi (heure de Paris), le premier cycle qui la voit ; relancer le cycle n'en crée pas une seconde.
+Sans modèle ni appel externe : des comptages de la base. Une revue par semaine ISO, créée par le premier cycle
+du lundi (heure de Paris) ; relancer le cycle n'en crée pas une seconde.
 Elle ne modifie ni playbook ni prompt : les propositions de changement passent toujours par une
 validation de Florian (playbooks.activer, 0022).
 """

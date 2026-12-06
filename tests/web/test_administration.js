@@ -49,6 +49,8 @@ async function ouvrir(browser, role, refus) {
   await page.waitForFunction(() => appels.length === 2);
   v.plafond = JSON.stringify((await page.evaluate(() => appels))[1]) === JSON.stringify(['boite', 'b1', { cap_override: 15 }]);
   await page.locator('summary:has-text("Oppositions")').click();
+  const [telechargement] = await Promise.all([page.waitForEvent('download'), page.click('#ad-export')]);
+  v.export = /^oppositions-\d{4}-\d{2}-\d{2}\.xlsx$/.test(telechargement.suggestedFilename());
   await page.selectOption('#ad-kind', 'address');
   await page.fill('#ad-val', 'pas-une-adresse');
   await page.click('#ad-opp button');

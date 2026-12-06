@@ -53,16 +53,18 @@ async def _candidats(state) -> list[dict]:
 
 async def _signaux(state, comptes: list[str]) -> dict[str, str]:
     """Le signal le plus récent de chaque compte (libellé du code), pour la raison du jour."""
-    if not comptes:
-        return {}
-    marques = ", ".join("?" for _ in comptes)
-    async with state._connect() as db:
-        async with db.execute(
-            f"SELECT o.company_id, COALESCE(NULLIF(s.label, ''), o.signal_code) FROM observations o "
-            f"JOIN signal_codes s ON s.code = o.signal_code WHERE o.company_id IN ({marques}) "
-            f"ORDER BY o.observed_at", comptes
-        ) as cur:
-            return {cid: libelle for cid, libelle in await cur.fetchall()}     # le dernier gagne
+    trouves: dict[str, str] = {}
+    for i in range(0, len(comptes), 400):                  # par lots : SQLite limite le nombre de paramètres
+        lot = comptes[i:i + 400]
+        marques = ", ".join("?" for _ in lot)
+        async with state._connect() as db:
+            async with db.execute(
+                f"SELECT o.company_id, COALESCE(NULLIF(s.label, ''), o.signal_code) FROM observations o "
+                f"JOIN signal_codes s ON s.code = o.signal_code WHERE o.company_id IN ({marques}) "
+                f"ORDER BY o.observed_at", lot
+            ) as cur:
+                trouves.update({cid: libelle for cid, libelle in await cur.fetchall()})   # le dernier gagne
+    return trouves
 
 
 async def preparer(state, *, jour: str | None = None, taille: int = MAX) -> int:

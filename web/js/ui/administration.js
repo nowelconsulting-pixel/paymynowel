@@ -29,6 +29,7 @@ GA.administration = (function () {
       <details class="card"><summary><h2 style="display:inline">Oppositions</h2></summary>
         <form id="ad-opp" class="actions"><label class="fld">Type <select id="ad-kind"><option value="address">Adresse</option><option value="domain">Domaine</option></select></label>
           <label class="fld">Valeur <input id="ad-val" type="text" required></label><button class="btn primary">Ajouter l’opposition</button></form>
+        ${d.oppositions.length ? '<p><button class="btn" id="ad-export">Exporter les oppositions en Excel</button></p>' : ''}
         ${d.oppositions.length ? `<ul>${d.oppositions.map(o => `<li>${esc(o.value)} <small>(${o.kind === 'domain' ? 'domaine' : 'adresse'} · ${esc(o.reason)} · ${esc(fmtDate(o.created_at) || '')})</small>
           <button class="btn ghost" data-retirer="${esc(o.id)}" aria-label="Retirer l’opposition ${esc(o.value)}">Retirer</button></li>`).join('')}</ul>` : '<p class="muted">Aucune opposition enregistrée.</p>'}</details>
       <details class="card"><summary><h2 style="display:inline">Réglages</h2></summary>
@@ -41,6 +42,11 @@ GA.administration = (function () {
     el.querySelectorAll('[data-b]').forEach(c => { c.onchange = () => modifierBoite(c); });
     el.querySelectorAll('[data-retirer]').forEach(b => { b.onclick = () => retirer(b.dataset.retirer); });
     $('#ad-opp').onsubmit = ajouter;
+    const ex = $('#ad-export');
+    if (ex) ex.onclick = () => GA.xlsx.download(GA.xlsx.workbook([{ name: 'Oppositions', columns: [{ key: 'kind', label: 'Type' }, { key: 'value', label: 'Valeur', width: 36 },
+      { key: 'reason', label: 'Motif' }, { key: 'created_at', label: 'Enregistrée le', width: 20 }],
+      rows: d.oppositions.map(o => ({ kind: o.kind === 'domain' ? 'domaine' : 'adresse', value: o.value, reason: o.reason, created_at: String(o.created_at || '').slice(0, 10) })) }]),
+      `oppositions-${new Date().toISOString().slice(0, 10)}.xlsx`);
     $('#ad-pied-ok').onclick = async () => { await run(() => GA.repo.setParametre('pied_de_message', $('#ad-pied').value.trim()), 'Mention enregistrée.'); };
   }
 
