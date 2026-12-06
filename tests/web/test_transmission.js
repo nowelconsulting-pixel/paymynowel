@@ -21,7 +21,7 @@ const TEXTE = ['# Dossier de transmission — Conseil A', 'Rendez-vous le 2026-1
     window.appels = [];
     GA.repo = {
       alertesOuvertes: async () => [], compterMessagesAValider: async () => 0, rendezVousProches: async () => [],
-      derniereExecution: async () => new Date().toISOString(),
+      derniereExecution: async () => new Date().toISOString(), comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       rendezVousATransmettre: async () => [
         { id: 'r1', starts_at: '2026-12-03T10:00:00Z', objectif: 'Décider d\'un diagnostic complet', dossier_transmission: { texte: TEXTE },
           personne: { first_name: 'Marc', last_name: 'Dupont', company: 'Conseil A' } },

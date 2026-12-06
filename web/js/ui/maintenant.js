@@ -16,8 +16,31 @@ GA.maintenant = (function () {
     return items.sort((x, y) => x.rang - y.rang || String(x.date).localeCompare(String(y.date)));
   }
 
+  const MATURITE = ['inconnue', 'besoin_probable', 'besoin_exprime', 'pret'];
+  const LIBELLE = { inconnue: 'inconnue', besoin_probable: 'besoin probable', besoin_exprime: 'besoin exprimé', pret: 'prêt pour le closer' };
+  // Pur (testable) : au plus 5 comptes dont la maturité a monté, du plus avancé au moins avancé, avec la raison.
+  function surveiller(evenements) {
+    const par = new Map();
+    for (const e of evenements || []) {
+      const a = MATURITE.indexOf((e.avant || {}).maturite), b = MATURITE.indexOf((e.apres || {}).maturite);
+      if (a < 0 || b <= a || !e.compte_id) continue;
+      const x = par.get(e.compte_id) || { compte_id: e.compte_id, nom: e.nom, de: e.avant.maturite, vers: e.apres.maturite, rang: b };
+      if (b > x.rang) { x.vers = e.apres.maturite; x.rang = b; }
+      par.set(e.compte_id, x);
+    }
+    return [...par.values()].sort((x, y) => y.rang - x.rang).slice(0, 5);
+  }
+
+  function zones() {
+    const m = surveiller(montent);
+    return `<section class="card" id="n-surveiller" aria-labelledby="n-s-t"><h2 id="n-s-t">À surveiller</h2>${m.length
+      ? '<ul>' + m.map(x => `<li><a href="#compte/${esc(x.compte_id)}">${esc(x.nom || 'Compte')}</a> : maturité ${esc(LIBELLE[x.de] || x.de)} → ${esc(LIBELLE[x.vers] || x.vers)}</li>`).join('') + '</ul>'
+      : '<p class="muted">Aucun compte ne progresse en ce moment.</p>'}</section>
+      <p class="small" id="n-fond">${activite ? `<a href="#agents">En arrière-plan : ${activite.executions} exécution${activite.executions > 1 ? 's' : ''}, ${activite.faits} fait${activite.faits > 1 ? 's' : ''} relevé${activite.faits > 1 ? 's' : ''}, ${activite.messages} message${activite.messages > 1 ? 's' : ''} préparé${activite.messages > 1 ? 's' : ''} en 24 h.</a>` : ''}</p>`;
+  }
+
   function carte(it) {
-    if (!it) return '<section class="card now"><h1>Rien à faire pour l’instant</h1><p>Aucune alerte ouverte, aucun message à valider.</p></section>';
+    if (!it) return '<section class="card now"><h1>C’est tout pour aujourd’hui</h1><p>Aucune alerte ouverte, aucun message à valider.</p></section>';
     const pos = `<small>${i + 1} sur ${file.length}</small>`;
     if (it.type === 'validation') return `<section class="card now"><p class="now-k">À valider ${pos}</p>
       <h1>${it.n} message${it.n > 1 ? 's' : ''} attend${it.n > 1 ? 'ent' : ''} votre accord</h1>
@@ -38,7 +61,7 @@ GA.maintenant = (function () {
       <button class="btn" id="n-suiv">Suivant</button></div></section>`;
   }
 
-  let derniere = null;
+  let derniere = null, montent = [], activite = null;
 
   // Pur (testable) : la ligne de supervision ; en retard au-delà de 3 h sans exécution réussie.
   function supervision(iso, maintenant = Date.now()) {
@@ -50,7 +73,7 @@ GA.maintenant = (function () {
   function rendre() {
     const el = $('#view-maintenant');
     const sup = supervision(derniere);
-    el.innerHTML = `<p class="sup ${sup.retard ? 'warn' : 'small'}" id="n-sup">${esc(sup.texte)}${sup.retard && derniere ? ' (plus de 3 h)' : ''}</p>` + carte(file[i]);
+    el.innerHTML = `<p class="sup ${sup.retard ? 'warn' : 'small'}" id="n-sup">${esc(sup.texte)}${sup.retard && derniere ? ' (plus de 3 h)' : ''}</p>` + carte(file[i]) + zones();
     const s = $('#n-suiv'); if (s) s.onclick = () => { i = (i + 1) % file.length; rendre(); };
     const ok = $('#n-ok'); if (ok) ok.onclick = async () => {
       const u = GA.auth.current();
@@ -59,13 +82,14 @@ GA.maintenant = (function () {
   }
 
   async function charger() {
-    const [a, n, r, d] = await Promise.all([run(() => GA.repo.alertesOuvertes()), run(() => GA.repo.compterMessagesAValider()),
-      run(() => GA.repo.rendezVousProches()), run(() => GA.repo.derniereExecution())]);
-    derniere = d || null;
+    const [a, n, r, d, m, f] = await Promise.all([run(() => GA.repo.alertesOuvertes()), run(() => GA.repo.compterMessagesAValider()),
+      run(() => GA.repo.rendezVousProches()), run(() => GA.repo.derniereExecution()), run(() => GA.repo.comptesQuiMontent()),
+      run(() => GA.repo.activiteArrierePlan())]);
+    derniere = d || null; montent = m || []; activite = f || null;
     file = ordonner(a || [], n || 0, r || []);
     if (i >= file.length) i = 0;
     rendre();
   }
 
-  return { demarrer: charger, ordonner, supervision };
+  return { demarrer: charger, ordonner, supervision, surveiller };
 })();

@@ -14,7 +14,7 @@ async function ouvrir(browser, role, versions) {
     window.appels = []; window.versions = versions;
     GA.repo = {
       alertesOuvertes: async () => [], compterMessagesAValider: async () => 0, rendezVousProches: async () => [],
-      derniereExecution: async () => null,
+      derniereExecution: async () => null, comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       playbooks: async () => versions.map(v => ({ ...v })),
       activerPlaybook: async id => { appels.push(id); versions.forEach(v => { if (v.idcc === '1486') v.actif = v.id === id; }); return true; },
     };

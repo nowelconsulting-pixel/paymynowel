@@ -244,6 +244,22 @@ GA.createSupabaseRepository = function (client) {
       const r = await q(client.from('reglages_moteur').select('value').eq('key', 'derniere_execution_reussie').maybeSingle());
       return r ? r.value : null;
     },
+    // « À surveiller » : changements de maturité des opportunités sur 14 jours (journal), avec le nom du compte.
+    async comptesQuiMontent() {
+      const depuis = new Date(Date.now() - 14 * 86400000).toISOString();
+      const ev = await q(client.from('evenements').select('compte_id, avant, apres, created_at')
+        .eq('entite', 'opportunites').eq('type', 'opportunites_modif').gte('created_at', depuis).order('created_at', { ascending: false }).limit(200));
+      const ids = [...new Set(ev.map(e => e.compte_id).filter(Boolean))];
+      const noms = ids.length ? await q(client.from('comptes').select('id, name').in('id', ids)) : [];
+      return ev.map(e => ({ ...e, nom: (noms.find(n => n.id === e.compte_id) || {}).name || '' }));
+    },
+    // « En arrière-plan » : ce que les agents ont fait depuis 24 h (comptes seulement, aucune donnée personnelle).
+    async activiteArrierePlan() {
+      const depuis = new Date(Date.now() - 86400000).toISOString();
+      const n = async (t, col) => { const { count, error } = await client.from(t).select('id', { count: 'exact', head: true }).gte(col, depuis); if (error) throw new Error(message(error)); return count || 0; };
+      const [executions, faits, messages] = await Promise.all([n('executions', 'started_at'), n('observations', 'observed_at'), n('outbox', 'created_at')]);
+      return { executions, faits, messages };
+    },
     // Écran Agents : dernières exécutions du moteur et état de la pause globale des envois.
     async executionsRecentes() {
       return q(client.from('executions').select('id, stage, agent, status, records, error, started_at, ended_at')

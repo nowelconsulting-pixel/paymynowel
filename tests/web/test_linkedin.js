@@ -15,7 +15,7 @@ async function ouvrir(browser, liste, refus) {
     window.appels = [];
     GA.repo = {
       alertesOuvertes: async () => [], compterMessagesAValider: async () => 0, rendezVousProches: async () => [],
-      derniereExecution: async () => null,
+      derniereExecution: async () => null, comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       fileLinkedin: async jour => { appels.push(['jour', jour]); return liste; },
       cocherLinkedin: async (id, fait, uid) => { if (refus) throw new Error('Action non autorisée ou fiche introuvable.'); appels.push([id, fait, uid]); return { id }; },
     };

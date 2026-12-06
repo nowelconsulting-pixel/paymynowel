@@ -14,7 +14,7 @@ async function ouvrir(browser, role, execs, pauseInitiale) {
     window.appels = []; window.etat = p;
     GA.repo = {
       alertesOuvertes: async () => [], compterMessagesAValider: async () => 0, rendezVousProches: async () => [],
-      derniereExecution: async () => execs.some(e => e.status === 'completed') ? '2026-12-02T06:05:00Z' : null,
+      derniereExecution: async () => execs.some(e => e.status === 'completed') ? '2026-12-02T06:05:00Z' : null, comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       executionsRecentes: async () => execs, pauseEnvois: async () => etat,
       definirPauseEnvois: async (pause, motif) => { appels.push([pause, motif]); etat = pause ? (motif || 'pause manuelle') : ''; return true; },
     };

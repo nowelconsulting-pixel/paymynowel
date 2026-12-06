@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
       alertesOuvertes: async () => alertes.slice(),
       compterMessagesAValider: async () => 3,
       rendezVousProches: async () => [],
-      derniereExecution: async () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 19),
+      derniereExecution: async () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 19), comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       resoudreAlerte: async (id, uid) => { appels.push(['alerte', id, uid]); alertes = alertes.filter(a => a.id !== id); return { id }; },
       messagesAValider: async () => [], approuverMessage: async () => ({}),
       chercherComptes: async t => [{ id: 'c1', name: 'Conseil A', siren: '111111111', idcc: ['1486'], idcc_certitude: 'verifie', company_size: '10 à 19 salariés', etat_relation: 'active' }],
