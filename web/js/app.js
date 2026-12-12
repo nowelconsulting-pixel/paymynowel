@@ -23,7 +23,24 @@ GA.app = (function () {
   async function enter() {
     $('#login').hidden = true; $('#app').hidden = false;
     renderUser();
-    await GA.validation.demarrer();
+    window.removeEventListener('hashchange', route);
+    window.addEventListener('hashchange', route);
+    await route();
+  }
+
+  // Écrans du pilote : Maintenant, Validation, Comptes (et fiche compte), Budget.
+  async function route() {
+    const h = (location.hash || '#maintenant').slice(1);
+    const [vue, id] = h.split('/');
+    const nom = ['maintenant', 'validation', 'comptes', 'compte', 'budget'].includes(vue) ? vue : 'maintenant';
+    const cible = nom === 'compte' ? 'comptes' : nom;
+    document.querySelectorAll('main.view').forEach(m => { m.hidden = m.id !== 'view-' + cible; });
+    document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === cible));
+    if (nom === 'maintenant') await GA.maintenant.demarrer();
+    else if (nom === 'validation') await GA.validation.demarrer();
+    else if (nom === 'comptes') await GA.fiche.liste('');
+    else if (nom === 'compte') await GA.fiche.ouvrir(id);
+    else if (nom === 'budget') await GA.budget.demarrer();
   }
 
   function logout() {
@@ -40,7 +57,7 @@ GA.app = (function () {
     if (u) await enter(); else logout();
   }
 
-  return { start, enter, logout, renderUser };
+  return { start, enter, logout, renderUser, route };
 })();
 
 document.addEventListener('DOMContentLoaded', () => GA.app.start());
