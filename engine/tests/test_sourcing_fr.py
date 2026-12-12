@@ -1,0 +1,194 @@
+# Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
+"""Sourcing français (phase 5 resserrée), avec des réponses simulées : aucun appel réseau.
+
+Les formes des réponses reprennent celles des API réelles, vérifiées le 01/12/2026
+(Recherche d'entreprises, BODACC) ou documentées (France Travail, Reoon).
+"""
+
+import asyncio
+from datetime import date
+
+import httpx
+import pytest
+
+from sellbird.sourcing_fr import bodacc, enrichissement, recherche_entreprises
+from sellbird.sourcing_fr.france_travail import FranceTravail, rattacher
+from sellbird.sourcing_fr.limiteur import Limiteur
+from sellbird.sourcing_fr.pipeline import sourcer
+from tests.test_outbox_native import state  # noqa: F401  (fixture)
+
+
+class Sans:
+    async def attendre(self):
+        return None
+
+
+def _entreprise(siren, nom, idcc=("1486",), tranche="11", diffusion="O", dirigeants=None):
+    return {
+        "siren": siren, "nom_complet": nom, "tranche_effectif_salarie": tranche, "statut_diffusion": diffusion,
+        "activite_principale": "70.22Z", "date_creation": "2010-01-01",
+        "siege": {"adresse": "1 RUE DE LA PAIX 75002 PARIS", "code_postal": "75002",
+                  "libelle_commune": "PARIS", "siret": siren + "00011", "liste_idcc": list(idcc)},
+        "complements": {"liste_idcc": list(idcc)},
+        "dirigeants": dirigeants if dirigeants is not None else [
+            {"type_dirigeant": "personne physique", "nom": "MARTIN", "prenoms": "Claire Anne",
+             "qualite": "Président"}],
+    }
+
+
+def _transport(entreprises, annonces=None, compteur=None):
+    def repondre(request: httpx.Request):
+        if compteur is not None:
+            compteur.append(str(request.url))
+        if "recherche-entreprises" in request.url.host:
+            return httpx.Response(200, json={"results": entreprises, "total_results": len(entreprises)})
+        if "bodacc" in request.url.host:
+            siren = request.url.params["where"].split('"')[1]
+            return httpx.Response(200, json={"results": (annonces or {}).get(siren, [])})
+        raise AssertionError(f"appel inattendu : {request.url}")
+    return httpx.MockTransport(repondre)
+
+
+@pytest.mark.asyncio
+async def test_la_recherche_garde_idcc_1486_10_49_diffusibles():
+    client = httpx.AsyncClient(transport=_transport([
+        _entreprise("111111111", "Conseil A"),
+        _entreprise("222222222", "Autre IDCC", idcc=("1516",)),
+        _entreprise("333333333", "Trop grande", tranche="21"),
+        _entreprise("444444444", "Non diffusible", diffusion="P"),
+        _entreprise("555555555", "Conseil B", idcc=("9999", "1486"), tranche="12"),
+    ]))
+    trouvees = await recherche_entreprises.chercher(client=client, limiteur=Sans())
+    assert [e.siren for e in trouvees] == ["111111111", "555555555"]
+    assert trouvees[0].lien == "https://annuaire-entreprises.data.gouv.fr/entreprise/111111111"
+    assert trouvees[1].effectif == "20 à 49 salariés"
+
+
+@pytest.mark.asyncio
+async def test_la_recherche_reessaie_puis_abandonne():
+    appels = []
+
+    def toujours_503(request):
+        appels.append(1)
+        return httpx.Response(503)
+    client = httpx.AsyncClient(transport=httpx.MockTransport(toujours_503))
+    import sellbird.sourcing_fr.recherche_entreprises as mod
+    reel = mod.asyncio.sleep
+    mod.asyncio.sleep = lambda *_: reel(0)
+    try:
+        with pytest.raises(RuntimeError, match="indisponible"):
+            await recherche_entreprises.chercher(client=client, limiteur=Sans(), essais=3)
+    finally:
+        mod.asyncio.sleep = reel
+    assert len(appels) == 3
+
+
+@pytest.mark.asyncio
+async def test_le_limiteur_ne_depasse_jamais_7_appels_par_seconde():
+    t = [0.0]
+    dormi = []
+
+    async def dormir(s):
+        dormi.append(s)
+        t[0] += s
+    lim = Limiteur(7, horloge=lambda: t[0], dormir=dormir)
+    instants = []
+    for _ in range(15):
+        await lim.attendre()
+        instants.append(t[0])
+    for i in range(len(instants)):
+        assert sum(1 for x in instants if instants[i] <= x < instants[i] + 1.0) <= 7
+
+
+def test_une_procedure_collective_recente_ecarte_l_entreprise():
+    a = [bodacc.Annonce("A1", "modification", "2026-05-01", "l1"),
+         bodacc.Annonce("A2", "collective", "2025-02-06", "l2")]
+    assert bodacc.procedure_collective_recente(a, aujourd_hui=date(2026, 12, 1)).id == "A2"
+    assert bodacc.procedure_collective_recente(a, depuis_mois=12, aujourd_hui=date(2026, 12, 1)) is None
+
+
+@pytest.mark.asyncio
+async def test_bodacc_refuse_un_siren_invalide():
+    with pytest.raises(ValueError):
+        await bodacc.annonces('1" or 1=1', limiteur=Sans())
+
+
+@pytest.mark.asyncio
+async def test_france_travail_non_branche_le_dit():
+    ft = FranceTravail(client_id="", client_secret="")
+    assert not ft.branche
+    with pytest.raises(RuntimeError, match="pas branché"):
+        await ft.offres_paie()
+
+
+@pytest.mark.asyncio
+async def test_france_travail_lit_les_offres_paie_et_les_rattache():
+    vus = []
+
+    def repondre(request: httpx.Request):
+        vus.append(request.url.path)
+        if request.url.path.endswith("access_token"):
+            return httpx.Response(200, json={"access_token": "jeton-simule"})
+        assert request.headers["Authorization"] == "Bearer jeton-simule"
+        return httpx.Response(200, json={"resultats": [
+            {"id": "1A", "intitule": "Gestionnaire de paie H/F", "dateCreation": "2026-11-20",
+             "entreprise": {"nom": "CONSEIL A SAS"}},
+            {"id": "2B", "intitule": "Comptable", "entreprise": {"nom": "Conseil A"}},
+            {"id": "3C", "intitule": "Assistant RH paie", "entreprise": {"nom": "X", "siret": "55555555500012"}},
+        ]})
+    ft = FranceTravail("id", "secret", transport=httpx.MockTransport(repondre), limiteur=Sans())
+    offres = await ft.offres_paie()
+    assert sorted(o.id for o in offres) == ["1A", "3C"]
+    assert [o.id for o in rattacher(offres, "111111111", "Conseil A")] == ["1A"]
+    assert [o.id for o in rattacher(offres, "555555555", "Conseil B")] == ["3C"]
+
+
+@pytest.mark.asyncio
+async def test_le_contact_est_le_dirigeant_et_l_adresse_verifiee_par_reoon():
+    e = recherche_entreprises.lire(_entreprise("111111111", "Conseil A", dirigeants=[
+        {"type_dirigeant": "personne morale", "denomination": "HOLDING"},
+        {"type_dirigeant": "personne physique", "nom": "DUPONT", "prenoms": "Marc", "qualite": "Directeur général"},
+        {"type_dirigeant": "personne physique", "nom": "ÉLOI", "prenoms": "Zoé", "qualite": "Président"}]))
+    sans_reoon = await enrichissement.contact(e, domaine="conseil-a.fr")
+    assert (sans_reoon.prenom, sans_reoon.nom, sans_reoon.email, sans_reoon.email_status) == (
+        "Zoé", "Éloi", "zoe.eloi@conseil-a.fr", "guess")
+
+    async def reoon(adresse):
+        return {"status": "safe" if adresse == "zeloi@conseil-a.fr" else "invalid", "catch_all": False}
+    verifie = await enrichissement.contact(e, domaine="conseil-a.fr", verifier=reoon)
+    assert (verifie.email, verifie.email_status, verifie.certitude) == ("zeloi@conseil-a.fr", "verified", "verifie")
+
+
+@pytest.mark.asyncio
+async def test_le_pipeline_enregistre_comptes_faits_sources_et_contacts(state):  # noqa: F811
+    entreprises = [_entreprise("111111111", "Conseil A"), _entreprise("222222222", "En redressement")]
+    annonces = {"222222222": [{"id": "A9", "familleavis": "collective", "dateparution": date.today().isoformat(),
+                               "url_complete": "https://www.bodacc.fr/A9"}]}
+    transport = _transport(entreprises, annonces)
+    client = httpx.AsyncClient(transport=transport)
+    import sellbird.sourcing_fr.limiteur as lim
+    lim.LIMITEUR._appels.clear()
+    rapport = await sourcer(state, client=client, client_bodacc=client,
+                            france_travail=FranceTravail("", ""))
+    assert (rapport.trouvees, rapport.enregistrees, rapport.contacts) == (2, 2, 1)
+    assert rapport.ecartees_procedure == ["222222222"] and rapport.france_travail == "non branché"
+    a = await state.compte_pour_envoi((await _compte(state, "111111111")))
+    assert a["idcc"] == ["1486"] and a["idcc_certitude"] == "verifie"
+    faits = await state.get_observations(company_id=await _compte(state, "111111111"))
+    assert {f["signal_code"] for f in faits} == {"IDCC_DECLAREE", "TRANCHE_EFFECTIF"}
+    assert all(f["evidence_url"].startswith("https://annuaire-entreprises") for f in faits)
+    assert all(f["certitude"] == "verifie" for f in faits)
+    # Rejoué : pas de doublon de compte.
+    await sourcer(state, client=client, client_bodacc=client, france_travail=FranceTravail("", ""))
+    assert len(await _comptes(state)) == 2
+
+
+async def _comptes(state):
+    from tests import base_directe
+    async with base_directe.connexion_async(state.db_path) as db:
+        async with db.execute("SELECT id, siren FROM comptes") as cur:
+            return [tuple(r) for r in await cur.fetchall()]
+
+
+async def _compte(state, siren):
+    return dict((s, i) for i, s in await _comptes(state))[siren]

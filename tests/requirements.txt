@@ -1,0 +1,3 @@
+# Tests transverses de NOWEL RH (schéma, RLS, intégrité). Le moteur a les siens (engine/requirements.txt).
+pytest>=8,<9
+psycopg[binary]>=3.2,<4

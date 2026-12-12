@@ -1,0 +1,19 @@
+# Secrets et environnements locaux
+.env
+*.env
+!.env.example
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+# Données locales du moteur et bases de test
+engine/data/
+*.db
+# Postgres local de développement
+.pgdata/
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
+node_modules/

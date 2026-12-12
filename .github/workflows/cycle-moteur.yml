@@ -1,0 +1,64 @@
+# NOWEL RH — Un cycle du moteur par heure en journée (mise en service pilote, C.4).
+# Inactif tant que la variable de dépôt NRH_MISE_EN_SERVICE ne vaut pas « oui ».
+# Un verrou dans la base empêche deux cycles en même temps (pg_try_advisory_lock).
+# Aucun secret dans le dépôt : tout vient des secrets GitHub (docs/phases/mise-en-service.md).
+name: cycle-moteur
+
+on:
+  schedule:
+    - cron: "7 6-17 * * 1-5"      # chaque heure, 7 h 07 à 18 h 07 heure de Paris (hiver), en semaine
+  workflow_dispatch:
+
+concurrency:
+  group: cycle-moteur
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cycle:
+    if: vars.NRH_MISE_EN_SERVICE == 'oui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NRH_BASE: "pg:postgres"
+      NRH_PG_DSN: ${{ secrets.NRH_PG_DSN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      IMAP_HOST: ${{ secrets.IMAP_HOST }}
+      IMAP_PORT: ${{ secrets.IMAP_PORT }}
+      IMAP_USERNAME: ${{ secrets.IMAP_USERNAME }}
+      IMAP_PASSWORD: ${{ secrets.IMAP_PASSWORD }}
+      REOON_API_KEY: ${{ secrets.REOON_API_KEY }}
+      FRANCE_TRAVAIL_CLIENT_ID: ${{ secrets.FRANCE_TRAVAIL_CLIENT_ID }}
+      FRANCE_TRAVAIL_CLIENT_SECRET: ${{ secrets.FRANCE_TRAVAIL_CLIENT_SECRET }}
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Installer le moteur et le CLI du modèle
+        run: |
+          pip install .
+          npm install -g @anthropic-ai/claude-code
+      - name: Configuration (aucun secret)
+        run: |
+          cp deploy/sellbird.nowel-rh.yaml sellbird.local.yaml
+          touch .env
+      - name: Sourcing (premier cycle de la journée)
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule && startsWith(github.event.schedule, '7 6')
+        run: |
+          python -m sellbird.cli sourcing-fr --page 1
+          python -m sellbird.cli campagne-paie
+      - name: Un cycle du moteur
+        run: python -m sellbird.cli run --un-cycle

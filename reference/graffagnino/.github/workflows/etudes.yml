@@ -1,0 +1,30 @@
+# Worker des études d'implantation : exécute côté serveur les études lancées depuis l'application.
+# - Démarrage immédiat : l'application appelle /api/etudes/demarrer (fonction Netlify), qui déclenche ce workflow.
+# - Filet de sécurité : passage planifié toutes les 5 minutes (reprend aussi une étude dont le worker a été interrompu).
+# Secret requis (Settings › Secrets and variables › Actions) : SUPABASE_DB_URL = chaîne « Session pooler » de Supabase.
+name: Études d'implantation
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+concurrency:
+  group: worker-etudes
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Dépendances du worker
+        run: npm ci --prefix worker --no-audit --no-fund
+      - name: Exécuter les études en attente
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          WORKER_DUREE_MIN: '100'
+        run: node worker/etudes.mjs

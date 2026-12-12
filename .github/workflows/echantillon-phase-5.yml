@@ -1,0 +1,58 @@
+# NOWEL RH — Échantillon réel de la phase 5 (IDCC 1486, 10 à 49 salariés).
+# Déclenchement manuel uniquement. Appels réels aux seules API publiques sans clé
+# (Recherche d'entreprises, BODACC), 7 appels par seconde au plus. Aucun secret.
+# Le fichier produit est poussé sur la branche phase-5.
+#
+# GitHub n'affiche le bouton « Run workflow » que pour un workflow présent sur la branche par
+# défaut (main), où rien n'est fusionné. Deuxième déclencheur, sans fusion : créer ou modifier
+# sur phase-5 le fichier .github/echantillon-phase-5.demande (son contenu est indifférent).
+name: echantillon-phase-5
+
+on:
+  push:
+    branches: [phase-5]
+    paths: [".github/echantillon-phase-5.demande"]
+  workflow_dispatch:
+    inputs:
+      nombre:
+        description: "Nombre d'entreprises"
+        required: false
+        default: "30"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: echantillon-phase-5
+  cancel-in-progress: false
+
+jobs:
+  echantillon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: phase-5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Installer le moteur
+        run: pip install ./engine
+
+      - name: Produire l'échantillon
+        run: python -m sellbird.sourcing_fr.echantillon "${{ inputs.nombre || '30' }}" docs/phases/phase-5-echantillon.md
+
+      - name: Pousser le fichier sur phase-5
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/phases/phase-5-echantillon.md
+          if git diff --cached --quiet; then
+            echo "Aucun changement."
+            exit 0
+          fi
+          git commit -m "Phase 5 : échantillon réel (workflow echantillon-phase-5)"
+          git push origin HEAD:phase-5
