@@ -79,8 +79,11 @@ async def test_scenario_de_l_assistante_au_dirigeant(state):  # noqa: F811
     assert (op["maturite"], op["force_relation"]) == ("pret", "decideur_engage")
     assert (await state.get_prospect(dirigeant)) is not None
 
-    op = await parcours.transmettre(state, op["id"])
-    assert op["etape"] == "rendez_vous" and op["transmise_le"]
+    with pytest.raises(ValueError, match="objectif"):
+        await parcours.transmettre(state, op["id"], personne_id=dirigeant, debut="2026-12-10T10:00:00", objectif=" ")
+    op = await parcours.transmettre(state, op["id"], personne_id=dirigeant, debut="2026-12-10T10:00:00",
+                                    objectif="Faire le point sur la paie et décider d'un diagnostic complet")
+    assert op["etape"] == "rendez_vous" and op["transmise_le"] and op["rendez_vous_id"]
     op = await parcours.changer_etape(state, op["id"], "proposition")
     assert op["etape"] == "proposition"
     with pytest.raises(ValueError, match="motif"):
@@ -98,7 +101,7 @@ async def test_aucune_etape_avant_la_transmission(state):  # noqa: F811
     with pytest.raises(ValueError, match="aucune étape avant la transmission"):
         await parcours.changer_etape(state, op["id"], "rendez_vous")
     with pytest.raises(ValueError, match="pas prête"):
-        await parcours.transmettre(state, op["id"])
+        await parcours.transmettre(state, op["id"], personne_id="x", debut="2026-12-10T10:00:00", objectif="o")
     assert (await parcours.opportunite_ouverte(state, cid))["etape"] is None
 
 
@@ -156,3 +159,18 @@ async def test_scenario_de_l_interlocuteur_parti_remplace(state):  # noqa: F811
         autre = await _compte(state, "222222222", "Autre")
         x = await state.add_prospect(Prospect(first_name="X", last_name="Y", company="Autre", company_id=autre))
         await parcours.transferer(state, dirigeant, x)
+
+
+@pytest.mark.asyncio
+async def test_qa16_moins_de_10_bulletins_n_est_pas_pret_inconnu_ne_bloque_pas(state):  # noqa: F811
+    cid = await _compte(state)
+    await _personne(state, cid, "Marc", "Dupont", "Président", "marc@conseil-a.example")
+    await _repond(state, "marc@conseil-a.example", "Oui, parlons-en.", 1)
+    op = await parcours.opportunite_ouverte(state, cid)
+    op = await parcours.noter_grille(state, op["id"], douleur="Trop d'erreurs sur les bulletins.",
+                                     circuit_decision="Le président décide seul.")
+    assert op["maturite"] == "pret"                       # nombre de bulletins inconnu : ne bloque pas
+    op = await parcours.noter_grille(state, op["id"], nb_bulletins=8)
+    assert op["maturite"] == "besoin_exprime"
+    op = await parcours.noter_grille(state, op["id"], nb_bulletins=12)
+    assert op["maturite"] == "pret"

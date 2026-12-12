@@ -347,6 +347,37 @@ SIGNAL_CATALOG: list[dict] = [
         "cost_note": "free (site HTML)",
         "confidence_floor": 0.0,
     },
+    # ── NOWEL RH (phase 7) : signaux lus dans une réponse (lecteur de réponses) ──
+    {
+        "code": "DEMANDE_DEVIS", "label": "Demande de devis",
+        "description": "Le prospect demande un devis ou une proposition chiffrée. Signal immédiat : alerte.",
+        "category": "profile", "value_type": "text", "collector": "lecteur",
+        "cost_note": "Included (lecture d'une réponse par le modèle)", "confidence_floor": 0.0,
+    },
+    {
+        "code": "QUESTION_PRIX", "label": "Question de prix",
+        "description": "Le prospect demande un prix ou un tarif. Signal immédiat : alerte.",
+        "category": "profile", "value_type": "text", "collector": "lecteur",
+        "cost_note": "Included (lecture d'une réponse par le modèle)", "confidence_floor": 0.0,
+    },
+    {
+        "code": "INSATISFACTION_PRESTATAIRE", "label": "Insatisfaction envers le prestataire actuel",
+        "description": "Le prospect se plaint de son prestataire de paie ou de son cabinet. Signal immédiat : alerte.",
+        "category": "profile", "value_type": "text", "collector": "lecteur",
+        "cost_note": "Included (lecture d'une réponse par le modèle)", "confidence_floor": 0.0,
+    },
+    {
+        "code": "PROJET_EXTERNALISATION", "label": "Projet d'externalisation de la paie",
+        "description": "Le prospect envisage d'externaliser sa paie. Signal immédiat : alerte.",
+        "category": "profile", "value_type": "text", "collector": "lecteur",
+        "cost_note": "Included (lecture d'une réponse par le modèle)", "confidence_floor": 0.0,
+    },
+    {
+        "code": "ECHEANCE_CONTRAT", "label": "Échéance du contrat actuel",
+        "description": "Le prospect donne la date de fin de son engagement actuel. Signal fort : réveil 3 mois avant.",
+        "category": "profile", "value_type": "text", "collector": "lecteur",
+        "cost_note": "Included (lecture d'une réponse par le modèle)", "confidence_floor": 0.0,
+    },
     # ── NOWEL RH (phase 5) : faits du sourcing français, sourcés et datés ──
     {
         "code": "IDCC_DECLAREE",

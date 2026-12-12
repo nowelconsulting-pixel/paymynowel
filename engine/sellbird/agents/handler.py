@@ -860,6 +860,18 @@ class Handler:
         else:
             intent = await self._classify_intent(reply_text, prospect)
         logger.info(f"Handler: Intent for {lead_email}: {intent}")
+        # NOWEL RH (phase 7) : le lecteur de réponses remplit la grille et classe les signaux.
+        # Une erreur de lecture n'empêche jamais le traitement de la réponse.
+        # Jamais pour une désinscription, une menace ou une absence : celles-là ne passent pas par le modèle.
+        if (intent not in ("unsubscribe", "escalate", "ooo")
+                and getattr(getattr(self.config, "brain", None), "lecteur", True)):
+            try:
+                from sellbird import lecteur
+                await lecteur.lire(self.brain, self.state, prospect, reply_text,
+                                   source="reponse:" + (reply_uuid or (reply_meta or {}).get("provider_id")
+                                                         or (reply_meta or {}).get("message_id") or "sans-identifiant"))
+            except Exception as e:
+                logger.warning(f"Handler: lecture de la réponse impossible ({type(e).__name__}).")
         if intent not in NO_COMPANY_STOP_INTENTS:
             await self._stop_colleagues(prospect)
 
@@ -1212,6 +1224,7 @@ class Handler:
                             "thread_ref": msg.thread_ref,
                             "message_id": msg.message_id,
                             "subject": msg.subject,
+                            "provider_id": msg.provider_id,   # NOWEL RH : source d'un fait lu
                             **({"mailbox_id": mailbox_id} if mailbox_id is not None else {}),
                         },
                     )

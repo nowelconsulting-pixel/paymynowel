@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # NOWEL RH — configuration du moteur pour la mise en service pilote (circuit étroit).
 # Aucun secret ici : les mots de passe et clés sont des secrets GitHub (docs/phases/mise-en-service.md).
 # Copiée en sellbird.local.yaml par le workflow « cycle-moteur ». Les valeurs « À RENSEIGNER »
@@ -26,6 +27,10 @@ icp:
   company_size: "10-49"
   titles: ["Président", "Gérant", "Directeur administratif et financier"]
   geography: ["France"]
+
+brain:
+  langue: "fr"                  # consignes et guides en français (paie Syntec)
+  lecteur: true                 # le lecteur de réponses remplit la grille et classe les signaux
 
 channels:
   email:
