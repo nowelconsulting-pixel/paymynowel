@@ -40,3 +40,7 @@ Session du 06/12/2026 (fenêtre de 5 h, hors mode économe : consigne de Florian
 - Test du cockpit : `node tests/web/test_chargement.js` (Playwright préinstallé ; `NODE_PATH=$(npm root -g)`).
 - Chaque fichier Sellbird modifié reçoit l'en-tête « Modifié par NOWEL RH, AAAA-MM-JJ » et une ligne dans `engine/CHANGELOG-NOWEL-RH.md`.
 - Questions non bloquantes : `docs/phases/questions-en-attente.md` + décision dans `docs/decisions/`.
+
+## Boîte d'envoi (décision de Florian du 12/12/2026)
+
+La boîte d'envoi sera un **Gmail gratuit** : SMTP `smtp.gmail.com:587`, IMAP `imap.gmail.com:993`, mot de passe d'application. Pas de contrôle DNS de délivrabilité (pas de domaine propre). Plafond de départ bas, montée progressive (`warmup` dans `engine/deploy/sellbird.nowel-rh.yaml` ; `start_date` à renseigner à la mise en service). `mise-en-service.md` adapté (§ 1, § 2.8, § 3).

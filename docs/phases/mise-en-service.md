@@ -31,11 +31,10 @@ Le moteur n'approuve jamais rien : la base le refuse (migration 0016). À l'envo
 | URL du projet et clé **publishable** (jamais la clé `service_role`) | `web/js/config.js` (`supabaseUrl`, `supabaseKey`) | non |
 | Compte utilisateur de Florian (Authentication → Users → Add user) | Supabase | mot de passe : à Florian seul |
 | Clé d'API Anthropic. Fixer une limite de dépense de 20 € par mois dans la console Anthropic | secret `ANTHROPIC_API_KEY` | **oui** |
-| Boîte d'envoi dédiée : serveur, port, identifiant, mot de passe SMTP et IMAP | secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `IMAP_HOST`, `IMAP_PORT`, `IMAP_USERNAME`, `IMAP_PASSWORD` | **oui** (mots de passe) |
+| Boîte d'envoi : un Gmail gratuit (`smtp.gmail.com` port 587, `imap.gmail.com` port 993). Mot de passe : un **mot de passe d'application** (validation en deux étapes requise), pas le mot de passe du compte | secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `IMAP_HOST`, `IMAP_PORT`, `IMAP_USERNAME`, `IMAP_PASSWORD` | **oui** (mots de passe) |
 | Clé Reoon (vérification des adresses), facultative | secret `REOON_API_KEY` | **oui** |
 | Identifiants France Travail (API Offres d'emploi v2), facultatifs | secrets `FRANCE_TRAVAIL_CLIENT_ID`, `FRANCE_TRAVAIL_CLIENT_SECRET` | **oui** |
 | Identifiants Adzuna (offres d'emploi France, second capteur), facultatifs | secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | **oui** |
-| Enregistrements DNS du domaine d'envoi : SPF, DKIM, DMARC (§ 3) | DNS du domaine | non |
 | Textes (QA13, QA15) : nom et fonction de l'expéditeur, adresse postale, mention d'information RGPD définitive, relecture des 3 messages, adresse d'expédition des formulaires du site | `engine/deploy/sellbird.nowel-rh.yaml`, `engine/sellbird/sequences_fr.py` | non |
 
 Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adresses vérifiées : la campagne ne contiendra donc aucun contact. Sans France Travail ni Adzuna, aucun signal « recrutement paie » n'est trouvé, et la campagne reste vide elle aussi. **Reoon et au moins un des deux capteurs d'offres sont donc nécessaires au circuit.**
@@ -68,7 +67,7 @@ Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adr
    ```
    S'il diffère du texte du moteur, rien ne part : les messages restent « à corriger ».
 7. **Cockpit.** Renseigner `supabaseUrl` et `supabaseKey` (clé publishable) dans `web/js/config.js`, puis publier le dossier `web/` sur Netlify (dossier publié : `web`, pas de commande de build). Ouvrir le cockpit et se connecter : l'écran de validation et les alertes s'affichent.
-8. **DNS** du domaine d'envoi (§ 3). Attendre qu'ils soient en place.
+8. **Montée en charge.** Gmail gratuit : pas de domaine, donc pas de contrôle DNS de délivrabilité (§ 3). Renseigner `channels.email.warmup.start_date` (date du jour) dans `engine/deploy/sellbird.nowel-rh.yaml` : 7 jours sans envoi à froid, puis 5 envois par jour, +1 par jour, jusqu'au plafond de 20.
 9. **Premier cycle, à blanc.** Créer la variable de dépôt `NRH_MISE_EN_SERVICE` = `oui` (Settings → Secrets and variables → Actions → *Variables*). Lancer `cycle-moteur` à la main. Contrôles attendus :
    - le journal montre le sourcing et le cycle ;
    - dans le cockpit, des messages « à valider », aucun envoyé.
@@ -80,17 +79,12 @@ Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adr
 - **Pause des envois, depuis le cockpit** (écran Agents, administrateur) : « Mettre tous les envois en pause », avec un motif journalisé. Les cycles continuent (sourcing, brouillons, alertes), mais plus rien ne part. « Reprendre les envois » les relance ; chaque message garde son accord humain.
 - **Arrêt complet** : mettre `NRH_MISE_EN_SERVICE` à `non`. Aucun cycle ne démarre plus. Les messages approuvés restent en attente.
 
-## 3. DNS du domaine d'envoi
+## 3. Délivrabilité (Gmail gratuit)
 
-Valeurs exactes données par le fournisseur de la boîte d'envoi. Conseil : un domaine ou sous-domaine dédié à la prospection, pas le domaine principal.
+Pas de domaine propre : aucun enregistrement SPF, DKIM ni DMARC à poser, donc aucun contrôle DNS de délivrabilité. Gmail signe lui-même les messages.
 
-| Enregistrement | Type | Nom | Valeur (forme) |
-|---|---|---|---|
-| SPF | TXT | `@` (ou le sous-domaine) | `v=spf1 include:<serveur du fournisseur> -all` |
-| DKIM | TXT ou CNAME | `<sélecteur>._domainkey` | clé publique fournie par le fournisseur |
-| DMARC | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<adresse de rapports>` au début, puis `p=quarantine` après quelques semaines sans problème |
-
-Contrôle : envoyer un message de test à une adresse personnelle, puis vérifier dans les en-têtes `spf=pass`, `dkim=pass` et `dmarc=pass`.
+- Plafond de départ bas (5 par jour), montée de 1 par jour, plafond final de 20 (`warmup` du § 2.8). Ne pas le relever sans regarder les rebonds et les plaintes.
+- Contrôle : envoyer un message de test à une adresse personnelle, vérifier qu'il arrive en boîte de réception et non en courrier indésirable.
 
 ## 4. Ce qui reste hors du circuit
 

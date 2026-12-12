@@ -36,8 +36,13 @@ channels:
   email:
     enabled: true
     provider: "smtp"            # boîte d'envoi : SMTP_* et IMAP_* (secrets GitHub)
-    max_daily_sends: 20
+    max_daily_sends: 20         # plafond final ; le départ est bas (warmup ci-dessous)
     follow_ups: true
+    warmup:                     # Gmail gratuit : pas de DNS à contrôler, montée progressive
+      start_date: ""            # À RENSEIGNER (AAAA-MM-JJ) à la mise en service ; vide = pas de montée
+      min_days: 7
+      start_sends: 5
+      daily_increase: 1
 
 usage:
   heartbeat_interval_minutes: 60
