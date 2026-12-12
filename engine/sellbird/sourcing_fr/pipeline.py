@@ -1,3 +1,4 @@
+# Modifié par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 # Créé par NOWEL RH, 2026-12-01 (voir CHANGELOG-NOWEL-RH.md).
 """Sourcing d'une page d'entreprises IDCC 1486 de 10 à 49 salariés, jusqu'à la base.
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from sellbird import parcours
 from sellbird.models.prospect import Prospect
 from sellbird.signals import seed_signal_catalog
 from sellbird.sourcing_fr import bodacc, enrichissement, recherche_entreprises
@@ -62,13 +64,19 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
                                    evidence_url=siennes[0].lien, certitude="verifie",
                                    value_num=len(siennes), extrait=siennes[0].intitule)
             rapport.avec_offre_paie.append(e.siren)
+            await parcours.signal_recu(state, cid, "OFFRE_EMPLOI_PAIE")
         domaine = (await trouver_site(e)) if trouver_site else ""
         c = await enrichissement.contact(e, domaine=domaine, verifier=verifier)
         if c is None:
             continue
-        await state.add_prospect(Prospect(
+        pid = await state.add_prospect(Prospect(
             first_name=c.prenom, last_name=c.nom, title=c.fonction, company=e.nom, company_id=cid,
             email=c.email, email_status=c.email_status, email_verified=c.email_status == "verified",
             source="sirene"))
         rapport.contacts += 1
+        if pid:
+            # Phase 6 : rôle d'achat déduit de la fonction publiée (RNE), relations, deux axes.
+            await parcours.qualifier_personne(state, pid)
+            await parcours.relations_depuis_faits(state, cid)
+            await parcours.recalculer(state, cid)
     return rapport

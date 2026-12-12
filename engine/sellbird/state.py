@@ -746,6 +746,33 @@ MIGRATIONS: list[str] = [
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS alertes_ouvertes_idx ON alertes(niveau, created_at);
     """,
+    # ── v31 (NOWEL RH, phase 6) : modèle relationnel, comme dans Postgres (0002) : rôle d'achat,
+    # pouvoir, influence, engagement, certitude et statut des personnes ; état de la relation d'un
+    # compte ; relations entre personnes ; opportunités. ──
+    """
+    ALTER TABLE personnes ADD COLUMN role_achat TEXT;
+    ALTER TABLE personnes ADD COLUMN pouvoir INTEGER;
+    ALTER TABLE personnes ADD COLUMN influence INTEGER;
+    ALTER TABLE personnes ADD COLUMN engagement INTEGER;
+    ALTER TABLE personnes ADD COLUMN principal BOOLEAN DEFAULT 0;
+    ALTER TABLE personnes ADD COLUMN statut_poste TEXT DEFAULT 'en_poste';
+    ALTER TABLE personnes ADD COLUMN certitude TEXT DEFAULT 'hypothese';
+    ALTER TABLE comptes ADD COLUMN etat_relation TEXT DEFAULT 'active';
+    ALTER TABLE comptes ADD COLUMN date_reveil DATE;
+    CREATE TABLE IF NOT EXISTS relations (
+      id TEXT PRIMARY KEY, personne_a TEXT NOT NULL, personne_b TEXT NOT NULL, type TEXT NOT NULL,
+      certitude TEXT DEFAULT 'hypothese', source TEXT DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (personne_a, personne_b, type));
+    CREATE TABLE IF NOT EXISTS opportunites (
+      id TEXT PRIMARY KEY, compte_id TEXT NOT NULL, offre TEXT DEFAULT 'diagnostic_paie_30min',
+      maturite TEXT DEFAULT 'inconnue', force_relation TEXT DEFAULT 'aucun_contact',
+      douleur TEXT DEFAULT '', declencheur TEXT DEFAULT '', circuit_decision TEXT DEFAULT '',
+      cout_actuel TEXT DEFAULT '', echeance TEXT DEFAULT '', echeance_date DATE,
+      nb_bulletins INTEGER, prix_mensuel REAL, transmise_le TIMESTAMP, etape TEXT,
+      motif_sans_suite TEXT DEFAULT '', close_le TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS opportunites_compte_idx ON opportunites(compte_id, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.

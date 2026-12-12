@@ -814,6 +814,11 @@ class Handler:
         await self.state.creer_alerte(
             "immediat", f"Réponse de {prospect.first_name} {prospect.last_name} ({prospect.company or lead_email})".strip(),
             compte_id=getattr(prospect, "company_id", "") or "", personne_id=prospect.id)
+        # NOWEL RH (phase 6) : une réponse engage la personne ; la relation est recalculée.
+        from sellbird import parcours
+        await parcours.noter_engagement(self.state, prospect.id, 2)
+        if getattr(prospect, "company_id", ""):
+            await parcours.recalculer(self.state, prospect.company_id)
 
         # Their words, without what we sent them. The keyword checks below
         # read every line they wrote, even under or between quoted lines;
