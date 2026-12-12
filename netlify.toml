@@ -1,0 +1,14 @@
+# NOWEL RH — Cockpit publié par Netlify : le dossier web/, sans commande de build.
+# En-têtes de sécurité : le cockpit ne charge que ses propres scripts, parle seulement à Supabase
+# et ne peut pas être affiché dans le cadre d'un autre site.
+[build]
+  publish = "web"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

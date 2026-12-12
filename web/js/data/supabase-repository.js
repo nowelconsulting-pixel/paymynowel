@@ -231,6 +231,91 @@ GA.createSupabaseRepository = function (client) {
       return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
         .gte('starts_at', new Date().toISOString()).lte('starts_at', fin).order('starts_at'));
     },
+    // Transmission : rendez-vous sans résultat (passés ou à venir), avec leur dossier.
+    async rendezVousATransmettre() {
+      return q(client.from('rendez_vous').select('id, starts_at, objectif, dossier_transmission, dossier_genere_le, personne:personnes(first_name, last_name, company, company_id)')
+        .is('resultat', null).order('starts_at'));
+    },
+    async enregistrerResultat(id, resultat, note) {
+      return one(await q(client.from('rendez_vous').update({ resultat, resultat_note: note || '', resultat_le: new Date().toISOString() }).eq('id', id).select()));
+    },
+    // Supervision : date (ISO) de la dernière exécution réussie du moteur, ou null.
+    async derniereExecution() {
+      const r = await q(client.from('reglages_moteur').select('value').eq('key', 'derniere_execution_reussie').maybeSingle());
+      return r ? r.value : null;
+    },
+    // « À surveiller » : changements de maturité des opportunités sur 14 jours (journal), avec le nom du compte.
+    async comptesQuiMontent() {
+      const depuis = new Date(Date.now() - 14 * 86400000).toISOString();
+      const ev = await q(client.from('evenements').select('compte_id, avant, apres, created_at')
+        .eq('entite', 'opportunites').eq('type', 'opportunites_modif').gte('created_at', depuis).order('created_at', { ascending: false }).limit(200));
+      const ids = [...new Set(ev.map(e => e.compte_id).filter(Boolean))];
+      const noms = ids.length ? await q(client.from('comptes').select('id, name').in('id', ids)) : [];
+      return ev.map(e => ({ ...e, nom: (noms.find(n => n.id === e.compte_id) || {}).name || '' }));
+    },
+    // « En arrière-plan » : ce que les agents ont fait depuis 24 h (comptes seulement, aucune donnée personnelle).
+    async activiteArrierePlan() {
+      const depuis = new Date(Date.now() - 86400000).toISOString();
+      const n = async (t, col) => { const { count, error } = await client.from(t).select('id', { count: 'exact', head: true }).gte(col, depuis); if (error) throw new Error(message(error)); return count || 0; };
+      const [executions, faits, messages] = await Promise.all([n('executions', 'started_at'), n('observations', 'observed_at'), n('outbox', 'created_at')]);
+      return { executions, faits, messages };
+    },
+    // Administration (administrateur : la base refuse les écritures des autres rôles).
+    async boitesEnvoi() {
+      return q(client.from('boites_envoi').select('id, address, display_name, provider, state, paused_reason, cap_override, warmup_started_at').order('address'));
+    },
+    async modifierBoite(id, patch) {
+      const d = {}; for (const k of ['cap_override', 'paused_reason']) if (k in patch) d[k] = patch[k];
+      return one(await q(client.from('boites_envoi').update(d).eq('id', id).select()));
+    },
+    async oppositions() { return q(client.from('oppositions').select('id, kind, value, reason, created_at').order('created_at', { ascending: false }).limit(200)); },
+    async ajouterOpposition(kind, value) {
+      return one(await q(client.from('oppositions').insert({ kind, value: String(value).trim().toLowerCase(), reason: 'manuel' }).select()));
+    },
+    async retirerOpposition(id) {
+      return one(await q(client.from('oppositions').delete().eq('id', id).select()));
+    },
+    // Écran Agents : dernières exécutions du moteur et état de la pause globale des envois.
+    async executionsRecentes() {
+      return q(client.from('executions').select('id, stage, agent, status, records, error, started_at, ended_at')
+        .order('started_at', { ascending: false }).limit(30));
+    },
+    async pauseEnvois() {
+      const r = await q(client.from('reglages_moteur').select('value').eq('key', 'sending_paused').maybeSingle());
+      return r ? r.value : '';
+    },
+    // Administrateur seulement (vérifié et journalisé par la base : migration 0020).
+    async definirPauseEnvois(pause, motif) {
+      const { error } = await client.rpc('pause_envois', { p_pause: pause, p_motif: motif || '' });
+      if (error) throw new Error(message(error));
+      return true;
+    },
+    // File LinkedIn manuelle du jour : lecture et case « fait » seulement (migration 0021).
+    async fileLinkedin(jour) {
+      return q(client.from('file_linkedin').select('id, raison, message, fait, personne:personnes(first_name, last_name, company, title, linkedin_url)')
+        .eq('jour', jour).order('created_at'));
+    },
+    async cocherLinkedin(id, fait, userId) {
+      return one(await q(client.from('file_linkedin').update({ fait, fait_le: fait ? new Date().toISOString() : null, fait_par: fait ? userId : null }).eq('id', id).select()));
+    },
+    // Playbooks : toutes les versions ; l'activation passe par la base, réservée à l'administrateur (migration 0022).
+    async playbooks() {
+      return q(client.from('playbooks').select('id, idcc, role_cible, version, actif, axes, arguments, problematiques, questions, instructions, sequence, propose_par, justification, valide_le, created_at')
+        .order('idcc').order('role_cible').order('version', { ascending: false }));
+    },
+    // Restaure une ancienne version : une nouvelle version inactive ; seul un administrateur l'active.
+    async restaurerPlaybook(id) {
+      const src = one(await q(client.from('playbooks').select('*').eq('id', id)));
+      const [{ version }] = await q(client.from('playbooks').select('version').eq('idcc', src.idcc).eq('role_cible', src.role_cible).order('version', { ascending: false }).limit(1));
+      const copie = { ...src, version: version + 1, actif: false, propose_par: 'florian', justification: `Restauration de la version ${src.version}`, valide_par: null, valide_le: null };
+      delete copie.id; delete copie.created_at;
+      return one(await q(client.from('playbooks').insert(copie).select('id, version')));
+    },
+    async activerPlaybook(id) {
+      const { error } = await client.rpc('activer_playbook', { p_id: id });
+      if (error) throw new Error(message(error));
+      return true;
+    },
     async chercherComptes(texte) {
       let r = client.from('comptes').select('id, name, siren, company_size, location, etat_relation, idcc, idcc_certitude')
         .order('updated_at', { ascending: false }).limit(50);
@@ -265,13 +350,15 @@ GA.createSupabaseRepository = function (client) {
     },
     async budget() {
       const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
-      const [lignes, params] = await Promise.all([
+      const [lignes, params, rdv] = await Promise.all([
         q(client.from('consommation').select('cost_usd, agent, task, created_at').gte('created_at', debut.toISOString())),
         q(client.from('parametres').select('cle, valeur').in('cle', ['budget_mois_eur', 'budget_reconduction', 'taux_usd_eur'])),
+        client.from('rendez_vous').select('id', { count: 'exact', head: true }).gte('created_at', debut.toISOString()),
       ]);
+      if (rdv.error) throw new Error(message(rdv.error));
       const p = Object.fromEntries((params || []).map(x => [x.cle, x.valeur]));
       return { lignes: lignes || [], budgetMoisEur: Number(p.budget_mois_eur ?? 20), reconduction: p.budget_reconduction !== false,
-               tauxUsdEur: p.taux_usd_eur == null ? null : Number(p.taux_usd_eur) };
+               tauxUsdEur: p.taux_usd_eur == null ? null : Number(p.taux_usd_eur), rendezVous: rdv.count || 0 };
     },
     async enregistrerParametre(cle, valeur) {
       return one(await q(client.from('parametres').upsert({ cle, valeur }).select('cle')));

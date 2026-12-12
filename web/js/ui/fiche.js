@@ -24,8 +24,13 @@ GA.fiche = (function () {
       <table class="t"><thead><tr><th>Entreprise</th><th>SIREN</th><th>IDCC</th><th>Effectif</th><th>État</th></tr></thead><tbody>
       ${rows.map(c => `<tr><td><a href="#compte/${esc(c.id)}">${esc(c.name)}</a></td><td>${esc(c.siren || '')}</td>
         <td>${esc(idcc(c))} <small>${esc(CERT[c.idcc_certitude] || '')}</small></td><td>${esc(c.company_size || '')}</td><td>${esc(c.etat_relation || '')}</td></tr>`).join('')}
-      </tbody></table></section>`;
+      </tbody></table>${rows.length ? '<p><button class="btn" id="c-export">Exporter la liste en Excel</button></p>' : '<p class="muted">Aucun compte trouvé. Essayez un autre nom ou un SIREN de 9 chiffres.</p>'}</section>`;
     $('#c-q').onchange = e => liste(e.target.value);
+    const ex = $('#c-export');
+    if (ex) ex.onclick = () => GA.xlsx.download(GA.xlsx.workbook([{ name: 'Comptes', columns: [{ key: 'name', label: 'Entreprise', width: 32 }, { key: 'siren', label: 'SIREN' },
+      { key: 'idcc', label: 'IDCC' }, { key: 'certitude', label: 'Certitude' }, { key: 'effectif', label: 'Effectif' }, { key: 'etat', label: 'État' }],
+      rows: rows.map(c => ({ name: c.name, siren: c.siren || '', idcc: idcc(c), certitude: CERT[c.idcc_certitude] || '', effectif: c.company_size || '', etat: c.etat_relation || '' })) }]),
+      `comptes-${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
 
   function historique(f) {

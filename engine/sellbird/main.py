@@ -5,7 +5,7 @@ import asyncio
 import logging
 import signal
 import sys
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 
 import pytz
 
@@ -506,12 +506,31 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
                 await dossier.generer_la_veille(state)
             except Exception as e:
                 logger.warning(f"Parcours : réveils ou dossiers impossibles ({type(e).__name__}).")
+            try:        # revue du lundi : une alerte « cette semaine », sans modèle ni appel externe
+                from sellbird import revue
+                if datetime.now(revue.PARIS).weekday() == 0:
+                    await revue.faire(state)
+            except Exception as e:
+                logger.warning(f"Revue hebdomadaire impossible ({type(e).__name__}).")
+            try:        # file LinkedIn du jour : préparée seulement, jamais envoyée (Florian écrit à la main)
+                from sellbird import file_linkedin
+                await file_linkedin.preparer(state)
+            except Exception as e:
+                logger.warning(f"File LinkedIn impossible ({type(e).__name__}).")
+            try:
+                from sellbird.config import compliance_of
+                await state.purger_inactifs(compliance_of(config).purge_inactifs_mois)
+            except Exception as e:
+                await state.creer_alerte("aujourdhui", f"Purge des contacts inactifs en échec : {type(e).__name__}")
 
             # 7. Extensions' tick steps (sellbird.extensions). Each is
             # isolated: a failing step is logged and never stops the loop.
             await run_tick_steps(config, state)
 
             consecutive_errors = 0
+            # NOWEL RH (supervision) : dernière exécution réussie, affichée dans le cockpit.
+            await state.set_setting("derniere_execution_reussie",
+                                    datetime.now(timezone.utc).replace(tzinfo=None).isoformat())
 
             # 8. Sleep until next heartbeat
             logger.info(
@@ -532,6 +551,11 @@ async def heartbeat(stop_event: asyncio.Event | None = None, une_fois: bool = Fa
                 f"Error in heartbeat (failure #{consecutive_errors}): {e}",
                 exc_info=True,
             )
+            # NOWEL RH (supervision) : un cycle en échec crée une alerte dans le cockpit.
+            try:
+                await state.creer_alerte("aujourdhui", f"Cycle du moteur en échec : {type(e).__name__}: {str(e)[:200]}")
+            except Exception:
+                logger.warning("Supervision : l'alerte d'échec n'a pas pu être enregistrée.")
             logger.info(f"Recovering... sleeping {backoff}s before retry.")
             if await dormir(backoff):
                 break

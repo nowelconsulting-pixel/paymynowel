@@ -9,7 +9,7 @@ Chaque heure en journée, en semaine, GitHub Actions lance un cycle du moteur (`
 1. **Sourcing** (premier cycle de la journée) :
    - entreprises IDCC 1486 de 10 à 49 salariés ;
    - BODACC : une entreprise en procédure collective est écartée ;
-   - offres d'emploi paie (France Travail) ;
+   - offres d'emploi paie (France Travail et Adzuna) ;
    - dirigeant ou RAF, avec son adresse vérifiée (Reoon).
 2. **Campagne « recrutement paie »** pour les contacts éligibles :
    - IDCC vérifiée ;
@@ -34,10 +34,11 @@ Le moteur n'approuve jamais rien : la base le refuse (migration 0016). À l'envo
 | Boîte d'envoi dédiée : serveur, port, identifiant, mot de passe SMTP et IMAP | secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `IMAP_HOST`, `IMAP_PORT`, `IMAP_USERNAME`, `IMAP_PASSWORD` | **oui** (mots de passe) |
 | Clé Reoon (vérification des adresses), facultative | secret `REOON_API_KEY` | **oui** |
 | Identifiants France Travail (API Offres d'emploi v2), facultatifs | secrets `FRANCE_TRAVAIL_CLIENT_ID`, `FRANCE_TRAVAIL_CLIENT_SECRET` | **oui** |
+| Identifiants Adzuna (offres d'emploi France, second capteur), facultatifs | secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | **oui** |
 | Enregistrements DNS du domaine d'envoi : SPF, DKIM, DMARC (§ 3) | DNS du domaine | non |
 | Textes (QA13, QA15) : nom et fonction de l'expéditeur, adresse postale, mention d'information RGPD définitive, relecture des 3 messages, adresse d'expédition des formulaires du site | `engine/deploy/sellbird.nowel-rh.yaml`, `engine/sellbird/sequences_fr.py` | non |
 
-Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adresses vérifiées : la campagne ne contiendra donc aucun contact. Sans France Travail, aucun signal « recrutement paie » n'est trouvé, et la campagne reste vide elle aussi. **Les deux sont donc nécessaires au circuit.**
+Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adresses vérifiées : la campagne ne contiendra donc aucun contact. Sans France Travail ni Adzuna, aucun signal « recrutement paie » n'est trouvé, et la campagne reste vide elle aussi. **Reoon et au moins un des deux capteurs d'offres sont donc nécessaires au circuit.**
 
 ## 2. Procédure pas à pas
 
@@ -45,10 +46,10 @@ Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adr
    - soit de fusionner les pull requests des phases 1 à 5 dans `main` (je ne fusionne jamais) ;
    - soit de faire de `phase-5` la branche par défaut (Settings → General → Default branch).
 2. **Secrets.** Settings → Secrets and variables → Actions → *New repository secret* : les secrets du § 1.
-3. **Schéma.** Actions → `migrations-supabase` → *Run workflow*. Il joue les migrations 0001 à 0017 dans l'ordre, puis le contrôle d'intégrité.
+3. **Schéma.** Actions → `migrations-supabase` → *Run workflow*. Il joue les migrations 0001 à 0022 dans l'ordre, puis le contrôle d'intégrité.
 
    Résultat attendu :
-   - `schema_version` = 17 ;
+   - `schema_version` = 22 ;
    - tous les contrôles d'intégrité à 0.
 4. **Compte de Florian administrateur.** Dans le *SQL Editor* de Supabase :
    ```sql
@@ -74,7 +75,10 @@ Sans clé Reoon, une adresse n'est pas vérifiée. Le moteur n'écrit qu'aux adr
 10. **Premier envoi.** Approuver un seul message dans le cockpit. Il part au cycle suivant, dans la fenêtre d'envoi. Vérifier sa réception, son pied de message, et que la réponse crée une alerte.
 11. **Régime pilote.** Le planning (chaque heure, 7 h à 18 h, en semaine) s'applique dès que la branche du § 2.1 est la branche par défaut.
 
-**Arrêt d'urgence** : mettre `NRH_MISE_EN_SERVICE` à `non`. Aucun cycle ne démarre plus. Les messages approuvés restent en attente.
+**Arrêt d'urgence**, deux voies (à essayer une fois à blanc avant le premier envoi) :
+
+- **Pause des envois, depuis le cockpit** (écran Agents, administrateur) : « Mettre tous les envois en pause », avec un motif journalisé. Les cycles continuent (sourcing, brouillons, alertes), mais plus rien ne part. « Reprendre les envois » les relance ; chaque message garde son accord humain.
+- **Arrêt complet** : mettre `NRH_MISE_EN_SERVICE` à `non`. Aucun cycle ne démarre plus. Les messages approuvés restent en attente.
 
 ## 3. DNS du domaine d'envoi
 
@@ -96,5 +100,14 @@ Reportés après la mise en service, dans cet ordre :
 - phase 9.
 
 Également reportés :
-- dernière activité des personnes et purge des inactifs (A.6) ;
 - retrait des fonctions de compatibilité (QA10).
+
+
+## 4. Après la mise en service
+
+- **Contrôle quotidien** : le workflow `integrite-quotidienne` rejoue `supabase/checks/integrite.sql` chaque matin (même variable `NRH_MISE_EN_SERVICE`). En cas de problème, il échoue et GitHub prévient par e-mail.
+- **Sauvegardes Supabase** : vérifier une fois, dans le tableau de bord Supabase (Database, Backups), que les sauvegardes quotidiennes sont actives (offre Pro) ; sinon, planifier une exportation (`pg_dump` avec la chaîne `NRH_PG_DSN`) hors de GitHub. À faire par Florian : je n'ai aucun accès au projet.
+- **File LinkedIn** : chaque jour, le cycle prépare 5 à 10 personnes (écran LinkedIn). Rien ne part de là : vous écrivez à la main, puis vous cochez « fait ».
+- **Revue du lundi** : une alerte « cette semaine » résume les sept derniers jours et le coût par rendez-vous.
+- **Administration** : utilisateurs, plafond et pause de chaque boîte d'envoi, oppositions, mention d'information.
+- **Cockpit sur Netlify** : `netlify.toml` publie `web/` avec des en-têtes de sécurité (le cockpit ne parle qu'à Supabase). Si l'écran reste blanc, regarder la console du navigateur : une adresse bloquée par la politique `connect-src` s'y affiche.

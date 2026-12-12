@@ -406,7 +406,7 @@ SIGNAL_CATALOG: list[dict] = [
         "code": "OFFRE_EMPLOI_PAIE",
         "label": "Recrute en paie (offre d'emploi)",
         "description": "Offre d'emploi en cours de gestionnaire de paie, assistant RH paie ou "
-                       "responsable paie, publiée sur France Travail. Signal « recrutement paie ».",
+                       "responsable paie, publiée sur France Travail ou Adzuna. Signal « recrutement paie ».",
         "category": "profile", "value_type": "num", "collector": "france_travail",
         "cost_note": "Free (gratuit : API France Travail, identifiants requis)", "confidence_floor": 0.0,
     },

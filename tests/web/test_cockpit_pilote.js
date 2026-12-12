@@ -24,6 +24,7 @@ const { chromium } = require('playwright');
       alertesOuvertes: async () => alertes.slice(),
       compterMessagesAValider: async () => 3,
       rendezVousProches: async () => [],
+      derniereExecution: async () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 19), comptesQuiMontent: async () => [], activiteArrierePlan: async () => null,
       resoudreAlerte: async (id, uid) => { appels.push(['alerte', id, uid]); alertes = alertes.filter(a => a.id !== id); return { id }; },
       messagesAValider: async () => [], approuverMessage: async () => ({}),
       chercherComptes: async t => [{ id: 'c1', name: 'Conseil A', siren: '111111111', idcc: ['1486'], idcc_certitude: 'verifie', company_size: '10 à 19 salariés', etat_relation: 'active' }],
@@ -36,7 +37,7 @@ const { chromium } = require('playwright');
         opportunites: [opp], journal: [{ created_at: '2026-12-01T07:00:00Z', entite: 'comptes', type: 'creation', acteur: 'moteur', commentaire: '' }],
         messages: [{ step: 1, subject: 'Votre recrutement en paie', status: 'sent', sent_at: '2026-12-01T08:00:00Z' }], rdv: [] }),
       enregistrerGrille: async (id, g) => { appels.push(['grille', id, g.circuit_decision, g.nb_bulletins]); opp = { ...opp, ...g }; return opp; },
-      budget: async () => ({ lignes: [{ cost_usd: 4, agent: 'handler' }, { cost_usd: 1, agent: 'writer' }], budgetMoisEur: 20, reconduction: true, tauxUsdEur: 0.9 }),
+      budget: async () => ({ lignes: [{ cost_usd: 4, agent: 'handler' }, { cost_usd: 1, agent: 'writer' }], budgetMoisEur: 20, reconduction: true, tauxUsdEur: 0.9, rendezVous: 3 }),
       enregistrerParametre: async (cle, v) => { appels.push(['param', cle, v]); return { cle }; },
     };
     GA.auth.current = () => ({ id: 'u-florian', nom: 'Florian', role: 'admin' });
@@ -45,6 +46,8 @@ const { chromium } = require('playwright');
   const v = {};
   // Maintenant : l'alerte immédiate d'abord, puis les messages à valider, puis le réveil.
   await page.waitForSelector('#view-maintenant .now');
+  v.supervision = /Dernière exécution réussie du moteur/.test(await page.textContent('#n-sup')) && /plus de 3 h/.test(await page.textContent('#n-sup'));
+  v.supervision_vide = await page.evaluate(() => GA.maintenant.supervision(null).retard === true && GA.maintenant.supervision(new Date().toISOString()).retard === false);
   v.immediat_d_abord = /Question de prix/.test(await page.textContent('#view-maintenant')) && /1 sur 3/.test(await page.textContent('#view-maintenant'));
   await page.click('#n-suiv');
   v.puis_validation = /3 messages attendent votre accord/.test(await page.textContent('#view-maintenant'));
@@ -65,6 +68,7 @@ const { chromium } = require('playwright');
   await page.evaluate(() => { location.hash = '#budget'; });
   await page.waitForSelector('#b-recharge');
   const budget = await page.textContent('#view-budget');
+  v.cout_par_rdv = /Coût par rendez-vous obtenu ce mois-ci : 1\.50 € \(3 rendez-vous\)/.test(budget.replace(/\s+/g, ' '));
   v.budget = /4\.50 €/.test(budget) && /20 €/.test(budget) && /23 %/.test(budget)
     && (await page.getAttribute('#b-recharge', 'href')) === 'https://console.anthropic.com/settings/billing';
   await page.uncheck('#b-reconduction');

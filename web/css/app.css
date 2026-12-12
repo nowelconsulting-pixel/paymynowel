@@ -1318,3 +1318,11 @@ tr.partie { opacity: .55; }
 .jauge i { display: block; height: 100%; background: #2eb886; }
 .budget label { display: block; margin: 8px 0; }
 @media (max-width: 760px) { table.t { font-size: 13px; } }
+.transmission{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:14px;align-items:start}
+.t-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}.t-liste .btn{width:100%;text-align:left;white-space:normal}.t-liste .btn.on{border-color:var(--brand)}
+@media (max-width:700px){.transmission{grid-template-columns:1fr}}
+.t-resultat{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.li-liste{list-style:none;margin:0;padding:0;display:grid;gap:12px}.li-item.fait{opacity:.6}.li-fait{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.li-item textarea{width:100%}.card.warn{border-color:#b45309}
+.tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.p-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.p-cols pre{white-space:pre-wrap;margin:0;padding:8px;background:var(--bg);border-radius:6px}@media (max-width:700px){.p-cols{grid-template-columns:1fr}}

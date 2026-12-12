@@ -16,6 +16,7 @@ from sellbird import parcours
 from sellbird.models.prospect import Prospect
 from sellbird.signals import seed_signal_catalog
 from sellbird.sourcing_fr import bodacc, enrichissement, recherche_entreprises
+from sellbird.sourcing_fr.adzuna import Adzuna
 from sellbird.sourcing_fr.france_travail import FranceTravail, rattacher
 
 
@@ -27,10 +28,12 @@ class Rapport:
     avec_offre_paie: list[str] = field(default_factory=list)
     contacts: int = 0
     france_travail: str = "non branché"
+    adzuna: str = "non branché"
 
 
 async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, client_bodacc=None,
-                  france_travail: FranceTravail | None = None, verifier=None, trouver_site=None) -> Rapport:
+                  france_travail: FranceTravail | None = None, adzuna: Adzuna | None = None,
+                  verifier=None, trouver_site=None) -> Rapport:
     await seed_signal_catalog(state)
     rapport = Rapport()
     entreprises = await recherche_entreprises.chercher(idcc=idcc, page=page, client=client)
@@ -40,6 +43,11 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
     if ft.branche:
         offres = await ft.offres_paie()
         rapport.france_travail = f"{len(offres)} offres paie lues"
+    az = adzuna or Adzuna()
+    if az.branche:
+        lues = await az.offres_paie()
+        offres += lues
+        rapport.adzuna = f"{len(lues)} offres paie lues"
     for e in entreprises:
         annonces = await bodacc.annonces(e.siren, client=client_bodacc)
         procedure = bodacc.procedure_collective_recente(annonces)
@@ -60,7 +68,7 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
             continue
         siennes = rattacher(offres, e.siren, e.nom)
         if siennes:
-            await state.noter_fait("OFFRE_EMPLOI_PAIE", company_id=cid, collector="france_travail",
+            await state.noter_fait("OFFRE_EMPLOI_PAIE", company_id=cid, collector=siennes[0].source,
                                    evidence_url=siennes[0].lien, certitude="verifie",
                                    value_num=len(siennes), extrait=siennes[0].intitule)
             rapport.avec_offre_paie.append(e.siren)

@@ -23,10 +23,24 @@ from sellbird import claude_runtime  # noqa: E402
 FAKE_HELP = "\n".join(f"  {flag} <value>   test" for flag in claude_runtime.REQUIRED_FLAGS)
 
 
+# Jours fériés (Nager.Date) : jamais d'appel réseau en test ; la suite héritée tourne sans férié,
+# les tests marqués « jours_feries » simulent l'API.
+@pytest.fixture(autouse=True)
+def _sans_jours_feries(request, monkeypatch):
+    if not request.node.get_closest_marker("jours_feries"):
+        import sellbird.jours_feries as jf
+
+        async def aucun(*a, **k):
+            return set()
+        monkeypatch.setattr(jf, "feries", aucun)
+    yield
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_claude_cli: runs the installed Claude CLI (no stand-in)")
     config.addinivalue_line("markers", "idcc_verifiee: test de la règle QA12 (IDCC vérifiée), active")
+    config.addinivalue_line("markers", "jours_feries: test des jours fériés (API Nager.Date simulée)")
     config.addinivalue_line("markers", "pied_libre: banc Postgres, le pied de message n'est pas enregistré")
 
 

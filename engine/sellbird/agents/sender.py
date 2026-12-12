@@ -643,6 +643,14 @@ class Sender:
 
     async def _drain_due(self):
         """Send due, approved outbox items through the provider."""
+        # NOWEL RH : aucun envoi ni relance un jour férié (heure de l'opérateur) ; ce qui est dû
+        # attend dans la file et part au premier jour ouvré suivant.
+        from zoneinfo import ZoneInfo
+        from sellbird.jours_feries import est_ferie
+        aujourdhui = datetime.now(ZoneInfo(operator_timezone(self.config))).date()
+        if await est_ferie(self.state, aujourdhui):
+            logger.info(f"Sender: jour férié ({aujourdhui.isoformat()}) : aucun envoi aujourd'hui.")
+            return
         if self.precleared is None:
             # Check switched off: cold email no longer waits on it, so a
             # hold recorded while it was on must not stay on Today.
@@ -989,6 +997,7 @@ class Sender:
                 message_id=result.message_id, thread_ref=result.thread_ref, **note,
                 **note_inbox,
             )
+            await self.state.toucher_activite(prospect.id)   # NOWEL RH : purge des inactifs
             if prospect.status in ("new", "queued"):
                 await self.state.update_prospect_status(prospect.id, "contacted")
 

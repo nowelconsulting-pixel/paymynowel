@@ -36,6 +36,8 @@ jobs:
       REOON_API_KEY: ${{ secrets.REOON_API_KEY }}
       FRANCE_TRAVAIL_CLIENT_ID: ${{ secrets.FRANCE_TRAVAIL_CLIENT_ID }}
       FRANCE_TRAVAIL_CLIENT_SECRET: ${{ secrets.FRANCE_TRAVAIL_CLIENT_SECRET }}
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
     defaults:
       run:
         working-directory: engine
@@ -62,3 +64,7 @@ jobs:
           python -m sellbird.cli campagne-paie
       - name: Un cycle du moteur
         run: python -m sellbird.cli run --un-cycle
+      - name: Alerte si le cycle a échoué (supervision)
+        if: failure()
+        run: |
+          psql "$NRH_PG_DSN dbname=postgres" -v ON_ERROR_STOP=1 -c "insert into public.alertes (niveau, motif) values ('aujourdhui', 'Cycle du moteur en échec dans GitHub Actions (exécution ${{ github.run_id }}) : voir le journal du workflow')"

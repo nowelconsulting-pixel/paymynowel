@@ -21,21 +21,21 @@ Travail autonome (consignes de Florian du 30/11 et du 01/12/2026 : phases dans l
 | 2 | `phase-2` (part de `phase-1`) | Terminée, pull request ouverte (validation du schéma en attente) | `phase-2.md` |
 | 3 | `phase-3` (part de `phase-2`) | Terminée, pull request ouverte | `phase-3.md` |
 | 4 | `phase-4` (part de `phase-3`) | Terminée, pull request ouverte | `phase-4.md` |
+| 5 à 8 | `phase-5` à `phase-8` | Terminées, pull requests ouvertes (#6, #7, #8, #10) | `phase-5.md` à `phase-8.md` |
+| 9 et exploitation | `exploitation` (PR #11) | Fait, voir `phase-9.md` ; fusion à décider par Florian | `phase-9.md` |
 
 ## Prochaine étape exacte
 
-Passe de nuit (suite) du 01/12/2026 : enchaîner phase 7 (branche `phase-7` ← `phase-6`), puis phase 8 réduite (`phase-8` ← `phase-7`), puis liste de parité du tableau de bord ; une PR par phase, rien fusionné ; RESUME.md à la fin.
+Session du 06/12/2026 (fenêtre de 5 h, hors mode économe : consigne de Florian). Branche `exploitation` (PR #11). Napkin : `.claude/napkin.md`. Compte rendu : `phase-9.md`.
 
-Phase 7 :
-1. FAIT : QA16 (maturité : bulletins ≥ 10 s'il est connu) ; transmission = rendez-vous + objectif écrit ; SQLite v32 (rendez_vous NOWEL, playbooks).
-2-5. FAIT : lecteur de réponses, playbook 1486, dossier de transmission, consignes et guides en français ; tests `tests/test_phase7.py`.
-6. FAIT : suites (SQLite 2 848 / 0, Postgres 2 761 / 0), `docs/phases/phase-7.md`, PR.
-
-Phase 8 réduite (branche `phase-8` ← `phase-7`) : FAIT écrans Maintenant, Comptes/fiche, Budget (`web/js/ui/maintenant.js`, `fiche.js`, `budget.js`), test `tests/web/test_cockpit_pilote.js`. FAIT : compte rendu `docs/phases/phase-8.md`, liste de parité, RESUME, PR. LISTE TERMINÉE : attendre Florian (fusion de nowelconsulting-pixel/paymynowel#6, échantillon, mise en service, mesures de phase 7 avec le vrai modèle).
+- FAIT (02/12) : jours fériés, supervision, purge des inactifs, Adzuna, journée complète, QA18/QA19, écrans Transmission, Agents (pause globale), File LinkedIn, Playbook ; test Postgres du résultat de rendez-vous.
+- FAIT (06/12) : le moteur remplit la file LinkedIn chaque jour (`file_linkedin.py`, SQLite v34, jour de Paris) ; 11 tests du tableau de bord réparés (jeton `engine/data/agent-token` retiré du suivi git) ; Maintenant (À surveiller, En arrière-plan, fin de file) ; recherche `Ctrl K` ; écran Administration ; revue du lundi et coût par rendez-vous ; restauration d'une version de playbook ; contrôle d'intégrité quotidien (workflow) ; `netlify.toml` avec en-têtes de sécurité (CSP vérifiée) ; guide de mise en service à jour (migrations 0001 à 0022) ; parité du tableau de bord mise à jour (9 repris, 26 en partie, 26 à reprendre).
+- Reste (par ordre) : (1) **Florian** : fournir les éléments de `mise-en-service.md` § 1 (projet Supabase, secrets, DNS, textes QA13 et QA15), décider des fusions (#6, #7, #8, #10, #11 : aucune faite) ; (2) alertes immédiates par notification (canal à décider) ; (3) propositions d'amélioration du playbook et expériences (demandent le vrai modèle, à la mise en service) ; (4) liste de parité : 26 routes « à reprendre » (campagnes, conversations, exports CSV, demandes entrantes, pipeline, stats) avant le retrait du tableau de bord Sellbird ; (5) premiers envois réels, un par un.
+- Aucune fusion dans `main`, aucun projet Supabase distant, aucun appel externe, aucun envoi réel.
 
 ## Comment travailler
 
-- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). Fin de phase 4 : 2 817 réussis, 481 ignorés, 0 échec.
+- Tests du moteur : `cd engine && python -m pytest -q tests` (environnement virtuel : `requirements.txt` + `pytest<9` + `pytest-asyncio<1`). 06/12 (fin de la passe) : SQLite 2 876 réussis, 483 ignorés, 0 échec ; Postgres 2 788 réussis, 490 ignorés, 81 échecs attendus (xfail), 0 échec ; schéma 68 réussis ; 10 tests navigateur OK.
 - Banc Postgres : `cd engine && NRH_BACKEND=pg python -m pytest -q tests` (Postgres local démarré, voir `tests/README.md`) ; `NRH_QA7_STRICT=1` pour voir la vraie cause des échecs attendus du tableau de bord.
 - Test du cockpit : `node tests/web/test_chargement.js` (Playwright préinstallé ; `NODE_PATH=$(npm root -g)`).
 - Chaque fichier Sellbird modifié reçoit l'en-tête « Modifié par NOWEL RH, AAAA-MM-JJ » et une ligne dans `engine/CHANGELOG-NOWEL-RH.md`.

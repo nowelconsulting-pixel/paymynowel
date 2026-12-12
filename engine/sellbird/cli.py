@@ -149,7 +149,7 @@ def cmd_sourcing_fr(args):
         r = await sourcer(state, page=args.page, verifier=verificateur_reoon())
         print(f"\n  {r.trouvees} trouvées, {r.enregistrees} enregistrées, {r.contacts} contacts, "
               f"{len(r.ecartees_procedure)} écartées (procédure collective), "
-              f"{len(r.avec_offre_paie)} recrutent en paie ; France Travail : {r.france_travail}.\n")
+              f"{len(r.avec_offre_paie)} recrutent en paie ; France Travail : {r.france_travail} ; Adzuna : {r.adzuna}.\n")
     asyncio.run(_run())
 
 

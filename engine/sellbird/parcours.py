@@ -132,6 +132,7 @@ async def noter_engagement(state, personne_id: str, niveau: int) -> None:
         await db.execute("UPDATE personnes SET engagement = ? WHERE id = ? AND COALESCE(engagement, 0) < ?",
                          (int(niveau), personne_id, int(niveau)))
         await db.commit()
+    await state.toucher_activite(personne_id)
 
 
 # ── Relations ───────────────────────────────────────────────────────────────

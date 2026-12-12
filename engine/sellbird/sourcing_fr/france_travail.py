@@ -35,6 +35,7 @@ class Offre:
     siret: str
     date: str
     lien: str
+    source: str = "france_travail"
 
 
 def _normaliser(nom: str) -> str:

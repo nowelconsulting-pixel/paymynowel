@@ -524,6 +524,9 @@ class ComplianceConfig(BaseModel):
     # NOWEL RH (QA12, Florian le 01/12/2026) : en prospection sortante, n'écrire qu'aux comptes
     # dont la convention collective (IDCC) est vérifiée. Les réponses ne sont pas concernées.
     idcc_verifiee_obligatoire: bool = True
+    # NOWEL RH : purge des personnes sans activité depuis tant de mois (24, confirmé
+    # par Florian, QA19) ; la liste d'opposition n'est jamais purgée.
+    purge_inactifs_mois: int = 24
 
     @field_validator("postal_address", "opt_out_line", mode="before")
     @classmethod
