@@ -44,3 +44,11 @@ Session du 06/12/2026 (fenêtre de 5 h, hors mode économe : consigne de Florian
 ## Boîte d'envoi (décision de Florian du 12/12/2026)
 
 La boîte d'envoi sera un **Gmail gratuit** : SMTP `smtp.gmail.com:587`, IMAP `imap.gmail.com:993`, mot de passe d'application. Pas de contrôle DNS de délivrabilité (pas de domaine propre). Plafond de départ bas, montée progressive (`warmup` dans `engine/deploy/sellbird.nowel-rh.yaml` ; `start_date` à renseigner à la mise en service). `mise-en-service.md` adapté (§ 1, § 2.8, § 3).
+
+## Mise en service — état au 16/12/2026
+
+Liste de suivi pour Florian (page publiée) : https://claude.ai/artifact/PtMVdRsJpVD6TLq6dPfaED
+
+- FAIT : projet Supabase NOWEL RH sur un second compte gratuit (choix de Florian, risque de suspension accepté ; pas de sauvegarde quotidienne) ; cockpit configuré (PR #13 fusionnée) ; compte utilisateur de Florian ; secrets GitHub `ANTHROPIC_API_KEY` (expire le 31/01/2027 : la renouveler avant), `SMTP_*` et `IMAP_*` (Gmail `nowelrh.paie@gmail.com`), `REOON_API_KEY` (20 vérifications par jour).
+- Sur la branche `claude/quirky-johnson-muik54`, pas encore dans main : expéditeur `nowelrh.paie@gmail.com` dans `engine/deploy/sellbird.nowel-rh.yaml` ; à fusionner avec les textes de la tâche 7.
+- Reprendre à la tâche 6 : identifiants France Travail (et Adzuna, facultatif). Puis tâche 7 (textes), 8 (`NRH_PG_DSN`), 9 (`migrations-supabase`), 10 (admin + pied de message), 11 (Netlify), 12 (warmup), 13 (cycle à blanc), 14 (premier envoi).
