@@ -72,11 +72,16 @@ def lire(resultat: dict) -> Entreprise:
     )
 
 
+def outre_mer(code_postal: str) -> bool:
+    """Codes postaux 97x et 98x : départements et collectivités d'outre-mer (prospection en métropole seulement, décision de Florian)."""
+    return code_postal.strip().startswith(("97", "98"))
+
+
 async def chercher(idcc: str = "1486", tranches=("11", "12"), page: int = 1, par_page: int = 25,
                    client: httpx.AsyncClient | None = None, limiteur=LIMITEUR, essais: int = 3) -> list[Entreprise]:
     """Une page d'entreprises actives de cette IDCC et de ces tranches d'effectif.
 
-    Les entreprises non diffusibles et celles dont l'IDCC demandée n'apparaît pas sont écartées.
+    Les entreprises non diffusibles, d'outre-mer, ou dont l'IDCC demandée n'apparaît pas sont écartées.
     Reprise sur erreur : 429 et 5xx retentés ``essais`` fois, avec attente croissante.
     """
     params = {"id_convention_collective": idcc, "tranche_effectif_salarie": ",".join(tranches),
@@ -96,7 +101,8 @@ async def chercher(idcc: str = "1486", tranches=("11", "12"), page: int = 1, par
                 continue
             reponse.raise_for_status()
             trouvees = [lire(r) for r in reponse.json().get("results") or []]
-            return [e for e in trouvees if e.diffusible and idcc in e.idcc and e.tranche in tranches]
+            return [e for e in trouvees if e.diffusible and idcc in e.idcc and e.tranche in tranches
+                    and not outre_mer(e.code_postal)]
         raise RuntimeError(f"API Recherche d'entreprises indisponible après {essais} essais")
     finally:
         if propre:

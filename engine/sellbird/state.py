@@ -3418,12 +3418,13 @@ class StateManager:
 
     async def prospects_recrutement_paie(self) -> list[str]:
         """NOWEL RH : contacts à adresse vérifiée, encore jamais contactés, des comptes à IDCC
-        1486 vérifiée qui recrutent en paie (fait OFFRE_EMPLOI_PAIE) et sans procédure collective."""
+        1486 vérifiée qui recrutent en paie (fait OFFRE_EMPLOI_PAIE), sans procédure collective, en métropole."""
         async with self._connect() as db:
             async with db.execute(
                 "SELECT p.id FROM personnes p JOIN comptes c ON c.id = p.company_id "
                 "WHERE c.idcc_certitude = 'verifie' AND CAST(c.idcc AS TEXT) LIKE '%1486%' "
                 "AND p.email_status = 'verified' AND p.status = 'new' "
+                "AND c.location NOT LIKE '97%' AND c.location NOT LIKE '98%' "
                 "AND EXISTS (SELECT 1 FROM observations o WHERE o.company_id = c.id "
                 "            AND o.signal_code = 'OFFRE_EMPLOI_PAIE') "
                 "AND NOT EXISTS (SELECT 1 FROM observations o WHERE o.company_id = c.id "
@@ -3469,6 +3470,27 @@ class StateManager:
             await db.commit()
         await self.log_action("purge_contacts", "purge", {"nombre": len(ids), "seuil_mois": mois, "ids": ids})
         return len(ids)
+
+    async def page_de_sourcing(self) -> int:
+        """NOWEL RH : la page d'entreprises à lire au prochain sourcing (Postgres ; 1 sur SQLite)."""
+        if not storage.manages_schema(self.db_path):
+            return 1
+        async with self._connect() as db:
+            async with db.execute("SELECT valeur FROM parametres WHERE cle = 'sourcing_page'") as cur:
+                row = await cur.fetchone()
+        try:
+            return max(1, int(json.loads(row[0]) if isinstance(row[0], str) else row[0])) if row else 1
+        except (TypeError, ValueError):
+            return 1
+
+    async def noter_page_de_sourcing(self, page: int) -> None:
+        if not storage.manages_schema(self.db_path):
+            return
+        async with self._connect() as db:
+            await db.execute("INSERT INTO parametres (cle, valeur) VALUES ('sourcing_page', CAST(? AS jsonb)) "
+                             "ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur, updated_at = now()",
+                             (json.dumps(int(page)),))
+            await db.commit()
 
     async def pied_de_message(self) -> str | None:
         """NOWEL RH (0017) : le pied de message enregistré par un administrateur (Postgres),

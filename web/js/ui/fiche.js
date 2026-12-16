@@ -16,16 +16,20 @@ GA.fiche = (function () {
   const idcc = c => (Array.isArray(c.idcc) ? c.idcc : []).join(', ') || '—';
   const peutEcrire = () => { const u = GA.auth.current(); return u && (u.role === 'admin' || u.role === 'user'); };
 
+  const ETAT = { active: 'Active', veille: 'En veille', sommeil: 'En sommeil', close: 'Close' };
+  let attente = null;
+
   async function liste(texte) {
     const el = $('#view-comptes');
     const rows = await run(() => GA.repo.chercherComptes(texte)) || [];
-    el.innerHTML = `<section class="card"><h1>Comptes</h1>
-      <input id="c-q" placeholder="Nom ou SIREN" value="${esc(texte || '')}">
-      <table class="t"><thead><tr><th>Entreprise</th><th>SIREN</th><th>IDCC</th><th>Effectif</th><th>État</th></tr></thead><tbody>
-      ${rows.map(c => `<tr><td><a href="#compte/${esc(c.id)}">${esc(c.name)}</a></td><td>${esc(c.siren || '')}</td>
-        <td>${esc(idcc(c))} <small>${esc(CERT[c.idcc_certitude] || '')}</small></td><td>${esc(c.company_size || '')}</td><td>${esc(c.etat_relation || '')}</td></tr>`).join('')}
-      </tbody></table>${rows.length ? '<p><button class="btn" id="c-export">Exporter la liste en Excel</button></p>' : '<p class="muted">Aucun compte trouvé. Essayez un autre nom ou un SIREN de 9 chiffres.</p>'}</section>`;
-    $('#c-q').onchange = e => liste(e.target.value);
+    el.innerHTML = `<section class="card"><div class="card-h"><h1>Comptes</h1><span class="muted">${rows.length >= 50 ? '50 plus récents' : rows.length + ' compte' + (rows.length > 1 ? 's' : '')}</span></div>
+      <input id="c-q" class="search" type="search" placeholder="Rechercher un nom ou un SIREN" aria-label="Rechercher un compte" value="${esc(texte || '')}">
+      <div class="table-scroll"><table class="t"><thead><tr><th>Entreprise</th><th>Ville</th><th>SIREN</th><th>IDCC</th><th>Effectif</th><th>État</th></tr></thead><tbody>
+      ${rows.map(c => `<tr><td><a href="#compte/${esc(c.id)}">${esc(c.name)}</a></td><td>${esc((c.location || '').replace(/^\d{5}\s*/, ''))}</td><td>${esc(c.siren || '')}</td>
+        <td>${esc(idcc(c))} <small>${esc(CERT[c.idcc_certitude] || '')}</small></td><td>${esc(c.company_size || '')}</td><td><span class="tag etat-${esc(c.etat_relation || '')}">${esc(ETAT[c.etat_relation] || c.etat_relation || '')}</span></td></tr>`).join('')}
+      </tbody></table></div>${rows.length ? '<p><button class="btn" id="c-export">Exporter la liste en Excel</button></p>' : '<p class="muted">Aucun compte trouvé. Essayez un autre nom ou un SIREN de 9 chiffres.</p>'}</section>`;
+    const q = $('#c-q');
+    q.oninput = () => { clearTimeout(attente); attente = setTimeout(async () => { await liste(q.value); const n = $('#c-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
     const ex = $('#c-export');
     if (ex) ex.onclick = () => GA.xlsx.download(GA.xlsx.workbook([{ name: 'Comptes', columns: [{ key: 'name', label: 'Entreprise', width: 32 }, { key: 'siren', label: 'SIREN' },
       { key: 'idcc', label: 'IDCC' }, { key: 'certitude', label: 'Certitude' }, { key: 'effectif', label: 'Effectif' }, { key: 'etat', label: 'État' }],
