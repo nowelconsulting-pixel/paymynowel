@@ -29,6 +29,8 @@ class Rapport:
     ecartees_procedure: list[str] = field(default_factory=list)
     avec_offre_paie: list[str] = field(default_factory=list)
     contacts: int = 0
+    domaines: int = 0             # entreprises dont le site (domaine qui reçoit du courrier) a été trouvé
+    reoon: dict = field(default_factory=dict)   # verdicts de Reoon (« sans réponse » : quota atteint ou panne)
     page_lue: int = 0             # entreprises de la page de la cible (0 : la liste est parcourue)
     depuis_offres: int = 0        # entreprises de la cible retrouvées à partir d'une offre d'emploi paie
     france_travail: str = "non branché"
@@ -52,6 +54,14 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
                   verifier=None, trouver_site=None) -> Rapport:
     await seed_signal_catalog(state)
     rapport = Rapport()
+    if verifier is not None:
+        verifier_brut = verifier
+
+        async def verifier(adresse):                       # même vérificateur, verdicts comptés pour le rapport
+            v = await verifier_brut(adresse)
+            cle = (v or {}).get("status") or "sans réponse"
+            rapport.reoon[cle] = rapport.reoon.get(cle, 0) + 1
+            return v
     offres = []
     ft = france_travail or FranceTravail()
     # Une source d'offres en panne n'arrête pas le sourcing : le rapport (et le journal du cycle) dit pourquoi.
@@ -113,6 +123,7 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
             rapport.avec_offre_paie.append(e.siren)
             await parcours.signal_recu(state, cid, "OFFRE_EMPLOI_PAIE")
         domaine = (await trouver_site(e)) if trouver_site else ""
+        rapport.domaines += bool(domaine)
         c = await enrichissement.contact(e, domaine=domaine, verifier=verifier if siennes else None)
         if c is None:
             continue
