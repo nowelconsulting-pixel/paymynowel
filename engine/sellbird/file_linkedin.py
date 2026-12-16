@@ -32,7 +32,7 @@ def message(prenom: str, entreprise: str, signal: str) -> str:
     base = f"Bonjour {prenom}, " if prenom else "Bonjour, "
     fait = f"j'ai relevé chez {entreprise} un point lié à la paie ({signal}). " if signal else \
         f"je m'occupe de paie et de conventions collectives et j'ai pensé à {entreprise}. "
-    return (base + fait + "Seriez-vous ouvert à un échange de 15 minutes ? Bien cordialement")[:LIMITE_MESSAGE]
+    return (base + fait + "Seriez-vous ouvert à un échange de 15 minutes ? Cordialement")[:LIMITE_MESSAGE]
 
 
 async def _candidats(state) -> list[dict]:
