@@ -29,8 +29,13 @@ class Rapport:
     ecartees_procedure: list[str] = field(default_factory=list)
     avec_offre_paie: list[str] = field(default_factory=list)
     contacts: int = 0
+    page_lue: int = 0             # entreprises de la page de la cible (0 : la liste est parcourue)
+    depuis_offres: int = 0        # entreprises de la cible retrouvées à partir d'une offre d'emploi paie
     france_travail: str = "non branché"
     adzuna: str = "non branché"
+
+
+MAX_NOMS_PAR_CYCLE = 60    # recherches par nom d'employeur, à 7 appels par seconde au plus
 
 
 def _panne(err: Exception) -> str:
@@ -47,8 +52,6 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
                   verifier=None, trouver_site=None) -> Rapport:
     await seed_signal_catalog(state)
     rapport = Rapport()
-    entreprises = await recherche_entreprises.chercher(idcc=idcc, page=page, client=client)
-    rapport.trouvees = len(entreprises)
     offres = []
     ft = france_travail or FranceTravail()
     # Une source d'offres en panne n'arrête pas le sourcing : le rapport (et le journal du cycle) dit pourquoi.
@@ -66,6 +69,24 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
             rapport.adzuna = f"{len(lues)} offres paie lues"
         except Exception as err:
             rapport.adzuna = _panne(err)
+    # D'abord les entreprises qui recrutent en paie (retrouvées depuis les offres), puis une page de la cible :
+    # les premières passent en tête, et ce sont les seules dont l'adresse est vérifiée par Reoon (quota quotidien).
+    offres_de: dict[str, list] = {}
+    entreprises = []
+    noms = list(dict.fromkeys(o.entreprise for o in offres if o.entreprise))[:MAX_NOMS_PAR_CYCLE]
+    for nom in noms:
+        e = await recherche_entreprises.par_nom(nom, idcc=idcc, client=client)
+        if e is None:
+            continue
+        if e.siren not in offres_de:
+            entreprises.append(e)
+        offres_de.setdefault(e.siren, []).extend(o for o in offres if o.entreprise == nom)
+    rapport.depuis_offres = len(entreprises)
+    vus = set(offres_de)
+    de_la_page = await recherche_entreprises.chercher(idcc=idcc, page=page, client=client)
+    rapport.page_lue = len(de_la_page)
+    entreprises += [e for e in de_la_page if e.siren not in vus]
+    rapport.trouvees = len(entreprises)
     for e in entreprises:
         annonces = await bodacc.annonces(e.siren, client=client_bodacc)
         procedure = bodacc.procedure_collective_recente(annonces)
@@ -84,7 +105,7 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
                                    extrait=f"Publiée le {procedure.date}")
             rapport.ecartees_procedure.append(e.siren)
             continue
-        siennes = rattacher(offres, e.siren, e.nom)
+        siennes = offres_de.get(e.siren) or rattacher(offres, e.siren, e.nom)
         if siennes:
             await state.noter_fait("OFFRE_EMPLOI_PAIE", company_id=cid, collector=siennes[0].source,
                                    evidence_url=siennes[0].lien, certitude="verifie",
@@ -92,7 +113,7 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
             rapport.avec_offre_paie.append(e.siren)
             await parcours.signal_recu(state, cid, "OFFRE_EMPLOI_PAIE")
         domaine = (await trouver_site(e)) if trouver_site else ""
-        c = await enrichissement.contact(e, domaine=domaine, verifier=verifier)
+        c = await enrichissement.contact(e, domaine=domaine, verifier=verifier if siennes else None)
         if c is None:
             continue
         pid = await state.add_prospect(Prospect(

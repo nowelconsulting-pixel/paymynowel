@@ -2,8 +2,8 @@
 """Enrichissement d'une entreprise sourcée : site, personne à contacter, adresse vérifiée.
 
 - personne : dirigeant (président, gérant) ou RAF, depuis les dirigeants publiés ;
-- site : fourni par une fonction de recherche injectée (le moteur garde ses collecteurs ;
-  aucune recherche réelle tant que la mise en service n'est pas faite) ;
+- site : nom de domaine déduit du nom de l'entreprise (nom.fr, nom.com, nom-avec-tirets…),
+  retenu seulement s'il reçoit du courrier (enregistrement MX, simple requête DNS) ;
 - adresse e-mail : déduite du site (motifs prénom.nom…), puis vérifiée par Reoon. Prêt à
   brancher : sans REOON_API_KEY, l'adresse reste « à vérifier » (certitude « hypothese »),
   et rien n'est envoyé à une adresse non vérifiée (garde existante sur email_status).
@@ -40,6 +40,38 @@ def adresses_probables(prenom: str, nom: str, domaine: str) -> list[str]:
     if not (p and n and domaine):
         return []
     return [f"{p}.{n}@{domaine}", f"{p[0]}{n}@{domaine}", f"{p}@{domaine}", f"{n}@{domaine}"]
+
+
+_FORMES = re.compile(r"\b(sas|sasu|sarl|sa|eurl|sci|snc|selarl|scop|groupe|france)\b")
+
+
+def domaines_probables(nom: str) -> list[str]:
+    """Les noms de domaine qu'une entreprise de ce nom a probablement, du plus au moins probable."""
+    texte = re.sub(r"\([^)]*\)", " ", _ascii(nom))                 # « NOM (SIGLE) » : le sigle à part
+    bases = []
+    for partie in [texte] + ([texte.split(" - ")[0]] if " - " in texte else []):   # « MIIP - MADE IN IP » : aussi « miip »
+        mots = re.sub(r"[^a-z0-9]+", " ", _FORMES.sub(" ", partie)).split()
+        if mots:
+            bases += ["".join(mots), "-".join(mots)]
+    return [f"{b}.{tld}" for b in dict.fromkeys(bases) for tld in ("fr", "com")]
+
+
+def _recoit_du_courrier(domaine: str) -> bool:
+    from sellbird.deliverability import LookupFailed, _resolve
+    try:
+        return bool(_resolve(domaine, "MX"))
+    except LookupFailed:
+        return False
+
+
+async def trouver_domaine(entreprise: Entreprise, recoit=_recoit_du_courrier) -> str:
+    """Le premier domaine probable qui reçoit du courrier, ou « » : l'adresse sera ensuite vérifiée par Reoon,
+    un domaine d'une autre entreprise du même nom ne donne donc pas d'adresse vérifiée."""
+    import asyncio
+    for d in domaines_probables(entreprise.nom):
+        if await asyncio.to_thread(recoit, d):
+            return d
+    return ""
 
 
 Verificateur = Callable[[str], Awaitable[dict | None]]
