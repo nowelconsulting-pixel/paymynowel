@@ -4,7 +4,7 @@
 # Copiée en sellbird.local.yaml par le workflow « cycle-moteur ». Les valeurs « À RENSEIGNER »
 # sont à remplacer par Florian avant la mise en service.
 persona:
-  name: "Florian Habsiger"
+  name: "Florian HABSIGER"
   company: "NOWEL RH"
   role: "Business developer"
   email: "nowelrh.paie@gmail.com"
