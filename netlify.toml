@@ -3,6 +3,8 @@
 # et ne peut pas être affiché dans le cadre d'un autre site.
 [build]
   publish = "web"
+  # Ne publie que si le cockpit a changé : une fusion qui ne touche que le moteur ou la doc ne coûte pas de déploiement.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- web/ netlify.toml"
 
 [[headers]]
   for = "/*"
