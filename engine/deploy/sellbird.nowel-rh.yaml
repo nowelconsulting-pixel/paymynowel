@@ -39,7 +39,7 @@ channels:
     max_daily_sends: 20         # plafond final ; le départ est bas (warmup ci-dessous)
     follow_ups: true
     warmup:                     # Gmail gratuit : pas de DNS à contrôler, montée progressive
-      start_date: ""            # À RENSEIGNER (AAAA-MM-JJ) à la mise en service ; vide = pas de montée
+      start_date: "2026-12-16"  # début de la chauffe : 7 jours sans envoi à froid, puis 5 par jour, +1 par jour
       min_days: 7
       start_sends: 5
       daily_increase: 1

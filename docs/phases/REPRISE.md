@@ -53,4 +53,5 @@ Liste de suivi pour Florian (page publiée) : https://claude.ai/artifact/PtMVdRs
 - Configuration de l'expéditeur fusionnée (PR #14). Secret `NRH_PG_DSN` enregistré (pooler `aws-1-eu-west-1.pooler.supabase.com`, port 6543, avec `dbname=postgres`).
 - Tâche 9 faite le 16/12/2026 : `migrations-supabase` vert, `schema_version` = 22, contrôles d'intégrité à 0.
 - Tâche 10 faite : profil de Florian créé en admin (le compte existait avant les migrations, d'où l'insert), pied de message enregistré.
-- Reprendre à la tâche 11 (Netlify), 12 (warmup), 13 (cycle à blanc), 14 (premier envoi).
+- Tâche 11 faite : cockpit publié sur Netlify (adresse à noter). Tâche 12 : `warmup.start_date` = 2026-12-16 (PR à fusionner ; vide = pas de montée, donc à fusionner AVANT la tâche 13).
+- Reprendre à la tâche 13 (cycle à blanc), 14 (premier envoi).
