@@ -300,6 +300,7 @@ async def test_le_sourcing_part_des_offres_paie(state):  # noqa: F811
     assert (rapport.depuis_offres, rapport.trouvees, rapport.page_lue) == (1, 2, 1)
     assert rapport.avec_offre_paie == ["777777777"]
     assert verifiees == ["claire.martin@conseil-z.fr"]          # Reoon seulement pour l'entreprise qui recrute
+    assert rapport.reoon == {"safe": 1} and rapport.domaines == 2
     faits = await state.get_observations(company_id=await _compte(state, "777777777"))
     assert "OFFRE_EMPLOI_PAIE" in {f["signal_code"] for f in faits}
     assert len(await state.prospects_recrutement_paie()) == 1

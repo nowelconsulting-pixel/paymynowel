@@ -154,7 +154,7 @@ def cmd_sourcing_fr(args):
         print(f"\n  Page {page}.", end="")
         print(f"\n  {r.trouvees} trouvées dont {r.depuis_offres} depuis une offre paie, {r.enregistrees} enregistrées, {r.contacts} contacts, "
               f"{len(r.ecartees_procedure)} écartées (procédure collective), "
-              f"{len(r.avec_offre_paie)} recrutent en paie ; France Travail : {r.france_travail} ; Adzuna : {r.adzuna}.\n")
+              f"{len(r.avec_offre_paie)} recrutent en paie, {r.domaines} sites trouvés, Reoon : {r.reoon or 'aucune vérification'} ; France Travail : {r.france_travail} ; Adzuna : {r.adzuna}.\n")
     asyncio.run(_run())
 
 
