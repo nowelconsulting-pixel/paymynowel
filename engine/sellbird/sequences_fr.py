@@ -25,19 +25,19 @@ SEQUENCE_RECRUTEMENT_PAIE = [
         "convention. Je vous propose un diagnostic paie de 30 minutes, sans engagement : nous "
         "regardons ensemble vos bulletins et vos points de vigilance.\n\n"
         "Seriez-vous disponible la semaine prochaine ?\n\n"
-        "Bien cordialement,")),
+        "Cordialement,")),
     EmailStep(step=2, delay_days=4, subject="Re: Votre recrutement en paie", body=(
         "Bonjour {{first_name}} {{last_name}},\n\n"
         "Je me permets de revenir vers vous. Le temps de trouver la bonne personne, nous pouvons "
         "assurer la paie de {{company}}, ou simplement vérifier vos derniers bulletins pendant le "
         "diagnostic de 30 minutes.\n\n"
         "Un créneau vous conviendrait-il ?\n\n"
-        "Bien cordialement,")),
+        "Cordialement,")),
     EmailStep(step=3, delay_days=5, subject="Re: Votre recrutement en paie", body=(
         "Bonjour {{first_name}} {{last_name}},\n\n"
         "Je ne veux pas encombrer votre messagerie : c'est mon dernier message à ce sujet. Si le "
         "diagnostic paie vous intéresse plus tard, il suffit de répondre à cet e-mail.\n\n"
-        "Bien cordialement,")),
+        "Cordialement,")),
 ]
 
 
