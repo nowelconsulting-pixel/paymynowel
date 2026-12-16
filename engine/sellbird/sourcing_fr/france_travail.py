@@ -65,7 +65,8 @@ class FranceTravail:
         await self._limiteur.attendre()
         r = await client.post(JETON, data={"grant_type": "client_credentials", "client_id": self.client_id,
                                            "client_secret": self.client_secret, "scope": PORTEE})
-        r.raise_for_status()
+        if r.status_code >= 400:  # la réponse dit pourquoi (invalid_client, invalid_scope…) et ne contient aucun secret
+            raise RuntimeError(f"France Travail refuse l'accès ({r.status_code}) : {r.text[:300]}")
         return r.json()["access_token"]
 
     async def offres_paie(self, departement: str = "") -> list[Offre]:

@@ -239,3 +239,14 @@ async def test_le_pipeline_note_le_signal_recrutement_paie_trouve_par_adzuna(sta
     faits = await state.get_observations(company_id=await _compte(state, "111111111"))
     [offre] = [f for f in faits if f["signal_code"] == "OFFRE_EMPLOI_PAIE"]
     assert offre["evidence_url"] == "https://www.adzuna.fr/details/7" and offre["certitude"] == "verifie"
+
+
+@pytest.mark.asyncio
+async def test_france_travail_refuse_l_acces_le_dit_sans_arreter_le_sourcing(state):  # noqa: F811
+    refus = httpx.MockTransport(lambda req: httpx.Response(400, json={"error": "invalid_scope"}))
+    ft = FranceTravail("id", "secret", transport=refus, limiteur=Sans())
+    with pytest.raises(RuntimeError, match="invalid_scope"):
+        await ft.offres_paie()
+    vide = httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"results": [], "total_results": 0})))
+    rapport = await sourcer(state, client=vide, client_bodacc=vide, france_travail=ft, adzuna=Adzuna("", ""))
+    assert rapport.france_travail == "en erreur : France Travail refuse l'accès (400) : {\"error\":\"invalid_scope\"}"
