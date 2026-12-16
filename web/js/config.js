@@ -6,9 +6,9 @@ window.GA = window.GA || {};
 
 GA.config = {
   appName: 'NOWEL RH',
-  // À renseigner en phase 2 avec le projet Supabase NOWEL RH (clé « publishable » uniquement).
-  supabaseUrl: '',
-  supabaseKey: '',
+  // Projet Supabase NOWEL RH (clé « publishable » uniquement : publique par nature).
+  supabaseUrl: 'https://xbxrkzlqqesojutujhef.supabase.co',
+  supabaseKey: 'sb_publishable_tVJnBSXaFRqh4HYuUz4Org_bgVdEmg1',
   sessionKey: 'nrh.auth.v1',
   // API publique « Recherche d'entreprises » (data.gouv.fr) : sans clé.
   entreprisesApi: 'https://recherche-entreprises.api.gouv.fr',
