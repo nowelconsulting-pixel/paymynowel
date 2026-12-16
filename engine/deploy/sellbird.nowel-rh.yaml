@@ -4,9 +4,9 @@
 # Copiée en sellbird.local.yaml par le workflow « cycle-moteur ». Les valeurs « À RENSEIGNER »
 # sont à remplacer par Florian avant la mise en service.
 persona:
-  name: "À RENSEIGNER (prénom nom)"
+  name: "Florian Habsiger"
   company: "NOWEL RH"
-  role: "À RENSEIGNER (fonction)"
+  role: "Président"
   email: "nowelrh.paie@gmail.com"
   linkedin: ""
   tone: "professionnel, direct, vouvoiement"
@@ -55,7 +55,7 @@ compliance:
   # Adresse et mention d'information : le texte ajouté sous chaque message de prospection.
   # Il doit être IDENTIQUE au pied de message enregistré dans Supabase (parametres.pied_de_message,
   # migration 0017), sinon rien ne part.
-  postal_address: "À RENSEIGNER (raison sociale, adresse postale)"
+  postal_address: "NOWEL RH, 12 rue des Chauffours, 95000 Cergy"
   # Proposition provisoire ; texte RGPD définitif fourni par Florian avant la mise en service (QA13).
   opt_out_line: "Vos coordonnées professionnelles proviennent de sources publiques. Si vous ne souhaitez plus recevoir nos messages, répondez simplement « stop »."
   idcc_verifiee_obligatoire: true

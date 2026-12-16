@@ -49,6 +49,6 @@ La boîte d'envoi sera un **Gmail gratuit** : SMTP `smtp.gmail.com:587`, IMAP `i
 
 Liste de suivi pour Florian (page publiée) : https://claude.ai/artifact/PtMVdRsJpVD6TLq6dPfaED
 
-- FAIT : projet Supabase NOWEL RH sur un second compte gratuit (choix de Florian, risque de suspension accepté ; pas de sauvegarde quotidienne) ; cockpit configuré (PR #13 fusionnée) ; compte utilisateur de Florian ; secrets GitHub `ANTHROPIC_API_KEY` (expire le 31/01/2027 : la renouveler avant), `SMTP_*` et `IMAP_*` (Gmail `nowelrh.paie@gmail.com`), `REOON_API_KEY` (20 vérifications par jour).
-- Sur la branche `claude/quirky-johnson-muik54`, pas encore dans main : expéditeur `nowelrh.paie@gmail.com` dans `engine/deploy/sellbird.nowel-rh.yaml` ; à fusionner avec les textes de la tâche 7.
-- Reprendre à la tâche 6 : identifiants France Travail (et Adzuna, facultatif). Puis tâche 7 (textes), 8 (`NRH_PG_DSN`), 9 (`migrations-supabase`), 10 (admin + pied de message), 11 (Netlify), 12 (warmup), 13 (cycle à blanc), 14 (premier envoi).
+- FAIT : projet Supabase NOWEL RH sur un second compte gratuit (choix de Florian, risque de suspension accepté ; pas de sauvegarde quotidienne) ; cockpit configuré (PR #13 fusionnée) ; compte utilisateur de Florian ; secrets GitHub `ANTHROPIC_API_KEY` (expire le 31/01/2027 : la renouveler avant), `SMTP_*` et `IMAP_*` (Gmail `nowelrh.paie@gmail.com`), `REOON_API_KEY` (20 vérifications par jour), `FRANCE_TRAVAIL_CLIENT_ID/SECRET`, `ADZUNA_APP_ID/KEY`. Textes : les 3 messages gardés tels quels (à optimiser plus tard) ; expéditeur Florian Habsiger, Président, NOWEL RH, 12 rue des Chauffours, 95000 Cergy.
+- PR de configuration (adresse Gmail, nom, fonction, adresse postale dans `engine/deploy/sellbird.nowel-rh.yaml`) à fusionner par Florian.
+- Reprendre à la tâche 8 (`NRH_PG_DSN`), 9 (`migrations-supabase`), 10 (admin + pied de message), 11 (Netlify), 12 (warmup), 13 (cycle à blanc), 14 (premier envoi).
