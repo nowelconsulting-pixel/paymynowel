@@ -260,3 +260,55 @@ async def test_la_page_de_sourcing_avance(state):  # noqa: F811
     await state.noter_page_de_sourcing(3)
     attendu = 3 if storage.manages_schema(state.db_path) else 1     # retenue en base sur Postgres seulement
     assert await state.page_de_sourcing() == attendu
+
+
+@pytest.mark.asyncio
+async def test_le_sourcing_part_des_offres_paie(state):  # noqa: F811
+    from sellbird.sourcing_fr.france_travail import Offre
+
+    class AdzunaSimule:
+        branche = True
+
+        async def offres_paie(self):
+            return [Offre("az-1", "Gestionnaire de paie H/F", "CONSEIL Z", "", "2026-12-15", "https://adz/1", "adzuna"),
+                    Offre("az-2", "Gestionnaire paie", "Grand Groupe", "", "2026-12-15", "https://adz/2", "adzuna")]
+
+    def repondre(request: httpx.Request):
+        if "recherche-entreprises" in request.url.host:
+            q = request.url.params.get("q")
+            if q == "CONSEIL Z":
+                return httpx.Response(200, json={"results": [_entreprise("777777777", "Conseil Z SAS")]})
+            if q:                                        # hors cible (taille, IDCC) : rien de la cible
+                return httpx.Response(200, json={"results": [_entreprise("888888888", "Autre nom")]})
+            return httpx.Response(200, json={"results": [_entreprise("111111111", "Conseil A")]})
+        if "bodacc" in request.url.host:
+            return httpx.Response(200, json={"results": []})
+        raise AssertionError(f"appel inattendu : {request.url}")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(repondre))
+    verifiees = []
+
+    async def reoon(adresse):
+        verifiees.append(adresse)
+        return {"status": "safe", "catch_all": False}
+
+    async def site(e):
+        return "conseil-z.fr" if e.siren == "777777777" else "conseil-a.fr"
+    import sellbird.sourcing_fr.limiteur as lim
+    lim.LIMITEUR._appels.clear()
+    rapport = await sourcer(state, client=client, client_bodacc=client, france_travail=FranceTravail("", ""),
+                            adzuna=AdzunaSimule(), verifier=reoon, trouver_site=site)
+    assert (rapport.depuis_offres, rapport.trouvees, rapport.page_lue) == (1, 2, 1)
+    assert rapport.avec_offre_paie == ["777777777"]
+    assert verifiees == ["claire.martin@conseil-z.fr"]          # Reoon seulement pour l'entreprise qui recrute
+    faits = await state.get_observations(company_id=await _compte(state, "777777777"))
+    assert "OFFRE_EMPLOI_PAIE" in {f["signal_code"] for f in faits}
+    assert len(await state.prospects_recrutement_paie()) == 1
+
+
+@pytest.mark.asyncio
+async def test_le_domaine_probable_doit_recevoir_du_courrier():
+    assert enrichissement.domaines_probables("AXE ET CIBLE SARL") == [
+        "axeetcible.fr", "axeetcible.com", "axe-et-cible.fr", "axe-et-cible.com"]
+    e = recherche_entreprises.lire(_entreprise("111111111", "Axe et Cible"))
+    assert await enrichissement.trouver_domaine(e, recoit=lambda d: d == "axe-et-cible.fr") == "axe-et-cible.fr"
+    assert await enrichissement.trouver_domaine(e, recoit=lambda d: False) == ""

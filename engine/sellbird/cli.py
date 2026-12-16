@@ -139,7 +139,7 @@ def cmd_run(args):
 
 def cmd_sourcing_fr(args):
     """NOWEL RH : une page d'entreprises IDCC 1486 de 10 à 49 salariés, jusqu'à la base."""
-    from sellbird.sourcing_fr.enrichissement import verificateur_reoon
+    from sellbird.sourcing_fr.enrichissement import trouver_domaine, verificateur_reoon
     from sellbird.sourcing_fr.pipeline import sourcer
     from sellbird.state import StateManager
 
@@ -147,12 +147,12 @@ def cmd_sourcing_fr(args):
         state = StateManager()
         await state.init_db()
         page = args.page or await state.page_de_sourcing()   # 0 : la page suivante, retenue en base
-        r = await sourcer(state, page=page, verifier=verificateur_reoon())
+        r = await sourcer(state, page=page, verifier=verificateur_reoon(), trouver_site=trouver_domaine)
         # shortcut: une page entièrement filtrée (outre-mer, non diffusibles) compte comme vide ; improbable à 25 par page.
         if not args.page:   # page vide : la liste est parcourue, on repart du début (nouvelles entreprises, contacts à revérifier)
-            await state.noter_page_de_sourcing(page + 1 if r.trouvees else 1)
+            await state.noter_page_de_sourcing(page + 1 if r.page_lue else 1)
         print(f"\n  Page {page}.", end="")
-        print(f"\n  {r.trouvees} trouvées, {r.enregistrees} enregistrées, {r.contacts} contacts, "
+        print(f"\n  {r.trouvees} trouvées dont {r.depuis_offres} depuis une offre paie, {r.enregistrees} enregistrées, {r.contacts} contacts, "
               f"{len(r.ecartees_procedure)} écartées (procédure collective), "
               f"{len(r.avec_offre_paie)} recrutent en paie ; France Travail : {r.france_travail} ; Adzuna : {r.adzuna}.\n")
     asyncio.run(_run())

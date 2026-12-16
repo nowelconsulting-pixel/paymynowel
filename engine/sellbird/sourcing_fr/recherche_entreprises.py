@@ -109,6 +109,41 @@ async def chercher(idcc: str = "1486", tranches=("11", "12"), page: int = 1, par
             await client.aclose()
 
 
+async def par_nom(nom: str, idcc: str = "1486", tranches=("11", "12"), client: httpx.AsyncClient | None = None,
+                  limiteur=LIMITEUR) -> Entreprise | None:
+    """L'entreprise qui porte ce nom (celui d'une offre d'emploi), si elle est dans la cible :
+    cette IDCC, ces tranches d'effectif, active, diffusible, en métropole. None sinon.
+
+    Le nom doit correspondre (après normalisation) au nom officiel ou y figurer en mots entiers :
+    une recherche floue qui renverrait une autre entreprise est écartée."""
+    from sellbird.sourcing_fr.france_travail import _normaliser
+    cible = _normaliser(nom)
+    if len(cible) < 3:
+        return None
+    params = {"q": nom, "id_convention_collective": idcc, "tranche_effectif_salarie": ",".join(tranches),
+              "etat_administratif": "A", "page": 1, "per_page": 5}
+    propre = client is None
+    client = client or httpx.AsyncClient(timeout=20)
+    try:
+        await limiteur.attendre()
+        try:
+            reponse = await client.get(URL, params=params)
+        except httpx.TransportError:
+            return None
+        if reponse.status_code >= 400:
+            return None
+        for r in reponse.json().get("results") or []:
+            e = lire(r)
+            n = _normaliser(e.nom)
+            if (n == cible or f" {cible} " in f" {n} ") and e.diffusible and idcc in e.idcc \
+                    and e.tranche in tranches and not outre_mer(e.code_postal):
+                return e
+        return None
+    finally:
+        if propre:
+            await client.aclose()
+
+
 def dirigeant_cible(entreprise: Entreprise) -> Dirigeant | None:
     """Le dirigeant à qui écrire : président, gérant ou directeur administratif et financier."""
     for qualite in QUALITES_CIBLES:
