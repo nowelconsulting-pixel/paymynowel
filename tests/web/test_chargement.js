@@ -1,5 +1,5 @@
 // Test de fumée du cockpit (phase 1) : la page se charge sans erreur JavaScript
-// et annonce que le projet Supabase n'est pas encore renseigné. Aucun appel réseau.
+// et affiche soit l’écran de connexion (projet Supabase renseigné), soit l’annonce qu’il ne l’est pas encore. Aucun appel réseau.
 // Lancement : node tests/web/test_chargement.js
 const path = require('path');
 const { chromium } = require('playwright');
@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await page.waitForSelector('#login:not([hidden])');
   const texte = await page.textContent('#login');
   await browser.close();
-  const ok = erreurs.length === 0 && /pas encore renseigné/.test(texte) && /NOWEL RH/.test(texte);
+  const ok = erreurs.length === 0 && (/pas encore renseigné/.test(texte) || /Se connecter/.test(texte)) && /NOWEL RH/.test(texte);
   console.log(ok ? 'OK : cockpit chargé sans erreur' : 'ÉCHEC : ' + JSON.stringify({ erreurs, texte }));
   process.exit(ok ? 0 : 1);
 })();
