@@ -52,4 +52,5 @@ Liste de suivi pour Florian (page publiée) : https://claude.ai/artifact/PtMVdRs
 - FAIT : projet Supabase NOWEL RH sur un second compte gratuit (choix de Florian, risque de suspension accepté ; pas de sauvegarde quotidienne) ; cockpit configuré (PR #13 fusionnée) ; compte utilisateur de Florian ; secrets GitHub `ANTHROPIC_API_KEY` (expire le 31/01/2027 : la renouveler avant), `SMTP_*` et `IMAP_*` (Gmail `nowelrh.paie@gmail.com`), `REOON_API_KEY` (20 vérifications par jour), `FRANCE_TRAVAIL_CLIENT_ID/SECRET`, `ADZUNA_APP_ID/KEY`. Textes : les 3 messages gardés tels quels (à optimiser plus tard) ; expéditeur Florian HABSIGER, Business developer, NOWEL RH, 12 rue des Chauffours, 95000 Cergy.
 - Configuration de l'expéditeur fusionnée (PR #14). Secret `NRH_PG_DSN` enregistré (pooler `aws-1-eu-west-1.pooler.supabase.com`, port 6543, avec `dbname=postgres`).
 - Tâche 9 faite le 16/12/2026 : `migrations-supabase` vert, `schema_version` = 22, contrôles d'intégrité à 0.
-- Reprendre à la tâche 10 (admin + pied de message), 11 (Netlify), 12 (warmup), 13 (cycle à blanc), 14 (premier envoi).
+- Tâche 10 faite : profil de Florian créé en admin (le compte existait avant les migrations, d'où l'insert), pied de message enregistré.
+- Reprendre à la tâche 11 (Netlify), 12 (warmup), 13 (cycle à blanc), 14 (premier envoi).
