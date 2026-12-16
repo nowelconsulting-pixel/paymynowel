@@ -54,4 +54,6 @@ Liste de suivi pour Florian (page publiée) : https://claude.ai/artifact/PtMVdRs
 - Tâche 9 faite le 16/12/2026 : `migrations-supabase` vert, `schema_version` = 22, contrôles d'intégrité à 0.
 - Tâche 10 faite : profil de Florian créé en admin (le compte existait avant les migrations, d'où l'insert), pied de message enregistré.
 - Tâche 11 faite : cockpit publié sur Netlify : https://paymynowel.netlify.app, aux couleurs du site NOWEL RH (bleu marine, bleu, orange, vert). Tâche 12 : `warmup.start_date` = 2026-12-16 (PR #15 fusionnée) : aucun envoi à froid avant le 23/12. Florian veut d'ici là faire tourner le moteur pour préparer la liste de prospection.
-- Reprendre à la tâche 13 (cycle à blanc), 14 (premier envoi).
+- Tâche 13 en cours (16/12/2026 au soir) : variable `NRH_MISE_EN_SERVICE` = `oui`. Le premier `cycle-moteur` a échoué sur France Travail (HTTP 400 : l'application n'a aucune API autorisée, « Offres d'emploi v2 » absente du catalogue de Florian). PR #18 : une source d'offres en panne n'arrête plus le cycle. Second cycle lancé (exécution 49929390603) : résultat à lire.
+- PR #19 : Netlify ne republie que si `web/` ou `netlify.toml` change (crédits Netlify).
+- À faire : lire le résultat du cycle (prospects trouvés, brouillons) ; facultatif : demander au support francetravail.io l'accès à « Offres d'emploi v2 ». Puis tâche 14 (premier envoi, pas avant le 23/12).
