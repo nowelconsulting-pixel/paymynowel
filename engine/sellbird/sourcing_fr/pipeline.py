@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import httpx
+
 from sellbird import parcours
 from sellbird.models.prospect import Prospect
 from sellbird.signals import seed_signal_catalog
@@ -31,6 +33,15 @@ class Rapport:
     adzuna: str = "non branché"
 
 
+def _panne(err: Exception) -> str:
+    """La panne d'une source, sans l'adresse appelée : celle d'Adzuna porte la clé dans ses paramètres."""
+    if isinstance(err, httpx.HTTPStatusError):
+        return f"en erreur : HTTP {err.response.status_code}"
+    if isinstance(err, httpx.HTTPError):
+        return f"en erreur : {type(err).__name__}"
+    return f"en erreur : {err}"
+
+
 async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, client_bodacc=None,
                   france_travail: FranceTravail | None = None, adzuna: Adzuna | None = None,
                   verifier=None, trouver_site=None) -> Rapport:
@@ -40,14 +51,21 @@ async def sourcer(state, *, idcc: str = "1486", page: int = 1, client=None, clie
     rapport.trouvees = len(entreprises)
     offres = []
     ft = france_travail or FranceTravail()
+    # Une source d'offres en panne n'arrête pas le sourcing : le rapport (et le journal du cycle) dit pourquoi.
     if ft.branche:
-        offres = await ft.offres_paie()
-        rapport.france_travail = f"{len(offres)} offres paie lues"
+        try:
+            offres = await ft.offres_paie()
+            rapport.france_travail = f"{len(offres)} offres paie lues"
+        except Exception as err:
+            rapport.france_travail = _panne(err)
     az = adzuna or Adzuna()
     if az.branche:
-        lues = await az.offres_paie()
-        offres += lues
-        rapport.adzuna = f"{len(lues)} offres paie lues"
+        try:
+            lues = await az.offres_paie()
+            offres += lues
+            rapport.adzuna = f"{len(lues)} offres paie lues"
+        except Exception as err:
+            rapport.adzuna = _panne(err)
     for e in entreprises:
         annonces = await bodacc.annonces(e.siren, client=client_bodacc)
         procedure = bodacc.procedure_collective_recente(annonces)
