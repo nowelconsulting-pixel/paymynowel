@@ -146,7 +146,12 @@ def cmd_sourcing_fr(args):
     async def _run():
         state = StateManager()
         await state.init_db()
-        r = await sourcer(state, page=args.page, verifier=verificateur_reoon())
+        page = args.page or await state.page_de_sourcing()   # 0 : la page suivante, retenue en base
+        r = await sourcer(state, page=page, verifier=verificateur_reoon())
+        # shortcut: une page entièrement filtrée (outre-mer, non diffusibles) compte comme vide ; improbable à 25 par page.
+        if not args.page:   # page vide : la liste est parcourue, on repart du début (nouvelles entreprises, contacts à revérifier)
+            await state.noter_page_de_sourcing(page + 1 if r.trouvees else 1)
+        print(f"\n  Page {page}.", end="")
         print(f"\n  {r.trouvees} trouvées, {r.enregistrees} enregistrées, {r.contacts} contacts, "
               f"{len(r.ecartees_procedure)} écartées (procédure collective), "
               f"{len(r.avec_offre_paie)} recrutent en paie ; France Travail : {r.france_travail} ; Adzuna : {r.adzuna}.\n")
@@ -1330,7 +1335,7 @@ def main():
 
     # sellbird run
     sub = subparsers.add_parser("sourcing-fr", help="NOWEL RH : sourcer une page d'entreprises IDCC 1486 (10-49 salariés)")
-    sub.add_argument("--page", type=int, default=1)
+    sub.add_argument("--page", type=int, default=0, help="0 (défaut) : la page suivante, retenue en base")
     sub.set_defaults(func=cmd_sourcing_fr)
 
     sub = subparsers.add_parser("campagne-paie", help="NOWEL RH : créer la campagne « recrutement paie » (brouillon)")

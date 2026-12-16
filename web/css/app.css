@@ -1332,3 +1332,26 @@ tr.partie { opacity: .55; }
 .li-item textarea{width:100%}.card.warn{border-color:#b45309}
 .tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 .p-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.p-cols pre{white-space:pre-wrap;margin:0;padding:8px;background:var(--bg);border-radius:6px}@media (max-width:700px){.p-cols{grid-template-columns:1fr}}
+
+/* Formulaires, tableaux et en-têtes harmonisés (charte NOWEL RH) — :where() garde une spécificité nulle :
+   les règles propres à un écran restent prioritaires. */
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;min-height:40px;max-width:100%}
+:where(input,select,textarea):focus{border-color:var(--blue);box-shadow:0 0 0 3px #1f5fbf26;outline:none}
+input.search{width:100%;margin:6px 0 16px;padding-left:38px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b6678' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 13px center}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.table-scroll{overflow-x:auto}
+table.t th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:700;border-bottom:1px solid var(--line);padding:10px 8px}
+table.t td{padding:11px 8px;border-bottom:1px solid var(--line-2)}
+table.t tbody tr:hover{background:var(--hover)}
+table.t td a{color:#0e2f6b;font-weight:700;text-decoration:none}
+table.t td a:hover{text-decoration:underline}
+.tag.etat-active{background:#e9f7f0;color:#1a8f5c;border-color:#bfe8d6}
+.tag.etat-veille,.tag.etat-sommeil{background:#fff3e8;color:#b85a0a;border-color:#fbd3ae}
+.view>h1,.view>section>h1,.card h1{font-size:28px;margin:0 0 6px}
+/* En-tête : une seule ligne d'onglets, défilable au besoin */
+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{white-space:nowrap;padding:8px 12px;font-size:13.5px}
+@media (max-width:1280px){.top .user-box small,.top .brand small{display:none}}
+.tabs a{flex:none}
+.table-scroll>table.t{min-width:680px}

@@ -60,7 +60,7 @@ jobs:
       - name: Sourcing (premier cycle de la journée)
         if: github.event_name == 'workflow_dispatch' || github.event.schedule && startsWith(github.event.schedule, '7 6')
         run: |
-          python -m sellbird.cli sourcing-fr --page 1
+          python -m sellbird.cli sourcing-fr
           python -m sellbird.cli campagne-paie
       - name: Un cycle du moteur
         run: python -m sellbird.cli run --un-cycle

@@ -58,6 +58,7 @@ async def test_la_recherche_garde_idcc_1486_10_49_diffusibles():
         _entreprise("333333333", "Trop grande", tranche="21"),
         _entreprise("444444444", "Non diffusible", diffusion="P"),
         _entreprise("555555555", "Conseil B", idcc=("9999", "1486"), tranche="12"),
+        dict(_entreprise("666666666", "Conseil Réunion"), siege={**_entreprise("6", "x")["siege"], "code_postal": "97400"}),
     ]))
     trouvees = await recherche_entreprises.chercher(client=client, limiteur=Sans())
     assert [e.siren for e in trouvees] == ["111111111", "555555555"]
@@ -250,3 +251,12 @@ async def test_france_travail_refuse_l_acces_le_dit_sans_arreter_le_sourcing(sta
     vide = httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"results": [], "total_results": 0})))
     rapport = await sourcer(state, client=vide, client_bodacc=vide, france_travail=ft, adzuna=Adzuna("", ""))
     assert rapport.france_travail == "en erreur : France Travail refuse l'accès (400) : {\"error\":\"invalid_scope\"}"
+
+
+@pytest.mark.asyncio
+async def test_la_page_de_sourcing_avance(state):  # noqa: F811
+    from sellbird import storage
+    assert await state.page_de_sourcing() == 1
+    await state.noter_page_de_sourcing(3)
+    attendu = 3 if storage.manages_schema(state.db_path) else 1     # retenue en base sur Postgres seulement
+    assert await state.page_de_sourcing() == attendu
