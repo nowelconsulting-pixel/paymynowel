@@ -290,6 +290,26 @@ GA.createSupabaseRepository = function (client) {
       if (error) throw new Error(message(error));
       return true;
     },
+    // « À compléter » : dirigeants des comptes qui recrutent en paie, sans adresse vérifiée ni profil LinkedIn.
+    async aCompleter() {
+      const offres = await q(client.from('observations').select('company_id, extrait, evidence_url')
+        .eq('signal_code', 'OFFRE_EMPLOI_PAIE').order('observed_at', { ascending: false }));
+      const ids = [...new Set(offres.map(o => o.company_id))];
+      if (!ids.length) return [];
+      const [comptes, personnes] = await Promise.all([
+        q(client.from('comptes').select('id, name, location, domain').in('id', ids)),
+        q(client.from('personnes').select('id, company_id, first_name, last_name, title, email, email_status, linkedin_url')
+          .in('company_id', ids).eq('status', 'new').neq('email_status', 'verified'))]);
+      const compte = Object.fromEntries(comptes.map(c => [c.id, c]));
+      return personnes.filter(p => !p.linkedin_url).map(p => ({
+        personne: p, compte: compte[p.company_id] || {}, offre: offres.find(o => o.company_id === p.company_id) }));
+    },
+    async noterSite(compteId, domaine) {
+      return one(await q(client.from('comptes').update({ domain: domaine || null }).eq('id', compteId).select('id')));
+    },
+    async noterLinkedin(personneId, url) {
+      return one(await q(client.from('personnes').update({ linkedin_url: url }).eq('id', personneId).select('id')));
+    },
     // File LinkedIn manuelle du jour : lecture et case « fait » seulement (migration 0021).
     async fileLinkedin(jour) {
       return q(client.from('file_linkedin').select('id, raison, message, fait, personne:personnes(first_name, last_name, company, title, linkedin_url)')

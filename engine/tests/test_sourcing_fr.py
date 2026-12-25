@@ -337,3 +337,30 @@ async def test_par_nom_refuse_la_petite_homonyme_d_un_grand_groupe_et_les_agence
     assert await recherche_entreprises.par_nom("Talents Paie", client=client, limiteur=Sans()) is None
     client = httpx.AsyncClient(transport=_transport([petite]))
     assert (await recherche_entreprises.par_nom("Alten Sud", client=client, limiteur=Sans())).siren == "222222222"
+
+
+@pytest.mark.asyncio
+async def test_repli_sur_contact_arobase_puis_site_saisi_dans_le_cockpit(state):  # noqa: F811
+    from sellbird.models.prospect import Prospect
+    vus = []
+
+    async def reoon(adresse):
+        vus.append(adresse)
+        return {"status": "safe" if adresse == "contact@conseil-a.fr" else "invalid", "catch_all": False}
+    assert await enrichissement.adresse("Zoé", "Éloi", "conseil-a.fr", reoon) == ("contact@conseil-a.fr", "verified")
+    assert len(vus) == 5                                   # 4 nominatives, puis contact@
+
+    # Site saisi à la main : l'adresse est cherchée une seule fois par site.
+    cid = await state.enregistrer_entreprise_fr(siren="111111111", nom="Conseil A", idcc=["1486"],
+                                                idcc_certitude="verifie", source_url="https://x.test/1")
+    pid = await state.add_prospect(Prospect(first_name="Zoé", last_name="Éloi", company="Conseil A", company_id=cid,
+                                            email="", email_status="guess", source="sirene"))
+    assert await enrichissement.completer(state, reoon) == 0          # pas encore de site
+    async with state._connect() as db:
+        await db.execute("UPDATE comptes SET domain = ? WHERE id = ?", ("conseil-a.fr", cid))
+        await db.commit()
+    vus.clear()
+    assert await enrichissement.completer(state, reoon) == 1
+    p = await state.get_prospect(pid)
+    assert (p.email, p.email_status) == ("contact@conseil-a.fr", "verified")
+    assert await enrichissement.completer(state, reoon) == 0 and len(vus) == 5   # rien de revérifié

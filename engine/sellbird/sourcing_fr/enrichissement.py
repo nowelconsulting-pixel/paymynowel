@@ -77,6 +77,30 @@ async def trouver_domaine(entreprise: Entreprise, recoit=_recoit_du_courrier) ->
 Verificateur = Callable[[str], Awaitable[dict | None]]
 
 
+async def adresse(prenom: str, nom: str, domaine: str,
+                  verifier: Verificateur | None = None) -> tuple[str, str]:
+    """La meilleure adresse que l'on peut affirmer et son statut (vocabulaire du moteur).
+
+    Les adresses nominatives d'abord, puis contact@ du site : dans une entreprise de 10 à 49
+    salariés, l'adresse générale arrive souvent au dirigeant."""
+    nominatives = adresses_probables(prenom, nom, domaine)
+    if not nominatives:
+        return "", "guess"
+    if verifier is None:
+        return nominatives[0], "guess"               # Reoon non branché : adresse à vérifier
+    meilleure = (nominatives[0], "invalid")
+    for a in nominatives + [f"contact@{domaine}"]:
+        verdict = await verifier(a) or {}
+        statut = verdict.get("status", "")
+        if statut in ("safe", "valid") and not verdict.get("catch_all"):
+            return a, "verified"
+        if verdict.get("catch_all") or statut == "catch_all":
+            return a, "risky"                          # domaine qui accepte tout : inutile d'essayer la suite
+        if statut not in ("invalid", "disabled", "spamtrap"):
+            meilleure = (meilleure[0], "guess")        # sans réponse (quota, panne) : à revérifier plus tard
+    return meilleure
+
+
 async def contact(entreprise: Entreprise, domaine: str = "",
                   verifier: Verificateur | None = None) -> Contact | None:
     """La personne à contacter, avec la meilleure adresse que l'on peut affirmer."""
@@ -85,21 +109,33 @@ async def contact(entreprise: Entreprise, domaine: str = "",
         return None
     prenom = (d.prenoms or "").split()[0].title() if d.prenoms else ""
     c = Contact(prenom=prenom, nom=d.nom.title(), fonction=d.qualite)
-    candidates = adresses_probables(prenom, d.nom, domaine)
-    if not candidates:
-        return c
-    c.email = candidates[0]
-    if verifier is None:
-        return c                                   # Reoon non branché : adresse à vérifier
-    for adresse in candidates:
-        verdict = await verifier(adresse)
-        statut = (verdict or {}).get("status", "")
-        if statut in ("safe", "valid") and not (verdict or {}).get("catch_all"):
-            c.email, c.email_status, c.certitude = adresse, "verified", "verifie"
-            return c
-        if statut == "catch_all" or (verdict or {}).get("catch_all"):
-            c.email, c.email_status, c.certitude = adresse, "risky", "probable"
+    c.email, c.email_status = await adresse(prenom, d.nom, domaine, verifier)
+    c.certitude = {"verified": "verifie", "risky": "probable"}.get(c.email_status, "hypothese")
     return c
+
+
+async def completer(state, verifier: Verificateur | None) -> int:
+    """Les sites saisis à la main dans le cockpit (« À compléter ») : l'adresse de la personne y est cherchée
+    puis vérifiée, une fois par site. Rend le nombre d'adresses vérifiées."""
+    if verifier is None:
+        return 0
+    async with state._connect() as db:
+        async with db.execute(
+            "SELECT p.id, p.first_name, p.last_name, c.domain FROM personnes p JOIN comptes c ON c.id = p.company_id "
+            "WHERE c.domain IS NOT NULL AND c.domain <> '' AND p.email_status <> 'verified' AND p.status = 'new' "
+            "AND LOWER(COALESCE(p.email, '')) NOT LIKE '%@' || LOWER(c.domain)") as cur:
+            a_faire = await cur.fetchall()
+    trouvees = 0
+    for pid, prenom, nom, domaine in a_faire:
+        email, statut = await adresse(prenom or "", nom or "", domaine.strip().lower(), verifier)
+        if not email:
+            continue
+        async with state._connect() as db:
+            await db.execute("UPDATE personnes SET email = ?, email_status = ?, email_verified = ? WHERE id = ?",
+                             (email, statut, statut == "verified", pid))
+            await db.commit()
+        trouvees += statut == "verified"
+    return trouvees
 
 
 def verificateur_reoon() -> Verificateur | None:

@@ -33,7 +33,7 @@ GA.app = (function () {
   async function route() {
     const h = (location.hash || '#maintenant').slice(1);
     const [vue, id] = h.split('/');
-    const nom = ['maintenant', 'validation', 'comptes', 'compte', 'transmission', 'linkedin', 'playbook', 'agents', 'budget', 'administration'].includes(vue) ? vue : 'maintenant';
+    const nom = ['maintenant', 'validation', 'comptes', 'compte', 'completer', 'transmission', 'linkedin', 'playbook', 'agents', 'budget', 'administration'].includes(vue) ? vue : 'maintenant';
     const cible = nom === 'compte' ? 'comptes' : nom;
     document.querySelectorAll('main.view').forEach(m => { m.hidden = m.id !== 'view-' + cible; });
     document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === cible));
@@ -43,6 +43,7 @@ GA.app = (function () {
     else if (nom === 'compte') await GA.fiche.ouvrir(id);
     else if (nom === 'transmission') await GA.transmission.demarrer();
     else if (nom === 'linkedin') await GA.linkedin.demarrer();
+    else if (nom === 'completer') await GA.completer.demarrer();
     else if (nom === 'playbook') await GA.playbook.demarrer();
     else if (nom === 'agents') await GA.agents.demarrer();
     else if (nom === 'administration') await GA.administration.demarrer();
