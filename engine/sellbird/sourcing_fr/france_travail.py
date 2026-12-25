@@ -25,6 +25,18 @@ RECHERCHE = "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/sea
 PORTEE = "api_offresdemploiv2 o2dsoffre"
 MOTS_CLES = ("gestionnaire paie", "assistant paie", "assistante RH paie", "responsable paie")
 _PAIE = re.compile(r"\bpaie\b|\bpayroll\b", re.IGNORECASE)
+# Annonce passée par un cabinet de recrutement ou une agence d'intérim : l'employeur final n'est pas nommé.
+_CABINET_TEXTE = re.compile(r"notre client|pour le compte d|cabinet de recrutement|agence d.(?:emploi|int[ée]rim)|"
+                            r"mission d.int[ée]rim|en int[ée]rim", re.IGNORECASE)
+_CABINET_NOM = re.compile(r"int[ée]rim|recrutement|recruitment|recruiting|staffing|\bhays\b|robert half|expectra|"
+                          r"adecco|randstad|manpower|page personnel|michael page|robert walters|\bfed\b|\bspring\b|"
+                          r"synergie|\bcrit\b|proman|\bstart people|\bactual\b|samsic emploi|\bmenway\b", re.IGNORECASE)
+
+
+def par_un_cabinet(entreprise: str, description: str = "") -> bool:
+    """L'annonce vient d'un cabinet de recrutement ou d'une agence d'intérim (shortcut: liste de noms à compléter
+    quand un nouveau cabinet passe le filtre)."""
+    return bool(_CABINET_NOM.search(entreprise or "") or _CABINET_TEXTE.search(description or ""))
 
 
 @dataclass
@@ -91,6 +103,8 @@ class FranceTravail:
                     if not _PAIE.search(o.get("intitule") or ""):
                         continue
                     ent = o.get("entreprise") or {}
+                    if par_un_cabinet(ent.get("nom") or "", o.get("description") or ""):
+                        continue
                     offres[o["id"]] = Offre(
                         id=o["id"], intitule=o.get("intitule") or "", entreprise=ent.get("nom") or "",
                         siret=str(ent.get("siret") or o.get("siret") or ""), date=o.get("dateCreation") or "",

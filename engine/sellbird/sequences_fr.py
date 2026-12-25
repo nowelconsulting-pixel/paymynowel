@@ -6,7 +6,8 @@ sociétés de conseil, dite Syntec), de 10 à 49 salariés, à convention vérif
 collective, qui publient une offre d'emploi paie. Offre : un diagnostic paie de 30 minutes.
 
 Aucun modèle de langue : le texte est fixe, seules les variables de fusion du Sender sont
-remplies. Chaque message attend l'accord de Florian dans l'écran de validation.
+remplies. L'accroche ({{personalization}}) cite l'annonce paie de l'entreprise : une raison vraie,
+propre à chaque prospect, tirée du fait OFFRE_EMPLOI_PAIE. Chaque message attend l'accord de Florian dans l'écran de validation.
 Texte à relire par Florian avant la mise en service (questions-en-attente, QA15).
 """
 
@@ -19,7 +20,7 @@ NOM_CAMPAGNE = "Recrutement paie IDCC 1486"
 SEQUENCE_RECRUTEMENT_PAIE = [
     EmailStep(step=1, delay_days=0, subject="Votre recrutement en paie", body=(
         "Bonjour {{first_name}} {{last_name}},\n\n"
-        "J'ai vu que {{company}} recrute en paie. Pendant un recrutement, les bulletins doivent "
+        "{{personalization}} Pendant un recrutement, les bulletins doivent "
         "continuer de sortir justes et à l'heure, avec les règles propres à la convention Syntec.\n\n"
         "NOWEL RH prend en charge la paie des cabinets de 10 à 49 salariés relevant de cette "
         "convention. Je vous propose un diagnostic paie de 30 minutes, sans engagement : nous "
@@ -28,8 +29,8 @@ SEQUENCE_RECRUTEMENT_PAIE = [
         "Cordialement,")),
     EmailStep(step=2, delay_days=4, subject="Re: Votre recrutement en paie", body=(
         "Bonjour {{first_name}} {{last_name}},\n\n"
-        "Je me permets de revenir vers vous. Le temps de trouver la bonne personne, nous pouvons "
-        "assurer la paie de {{company}}, ou simplement vérifier vos derniers bulletins pendant le "
+        "Un mot de plus sur votre recrutement en paie : le temps de trouver la bonne personne, "
+        "nous pouvons assurer la paie de {{company}}, ou simplement vérifier vos derniers bulletins pendant le "
         "diagnostic de 30 minutes.\n\n"
         "Un créneau vous conviendrait-il ?\n\n"
         "Cordialement,")),
@@ -48,6 +49,27 @@ async def campagne_recrutement_paie(state) -> str | None:
     personnes = await state.prospects_recrutement_paie()
     if not personnes:
         return None
+    await _noter_accroches(state, personnes)
     campagne = Campaign(id="", name=NOM_CAMPAGNE, channel="email",
                         sequence=list(SEQUENCE_RECRUTEMENT_PAIE), prospect_ids=personnes, status="draft")
     return await state.add_campaign(campagne)
+
+
+def accroche(intitule: str) -> str:
+    """La première phrase du message : l'annonce paie de l'entreprise, sinon le simple fait qu'elle recrute."""
+    intitule = " ".join((intitule or "").split())[:90]
+    return f"J'ai vu votre annonce « {intitule} »." if intitule else "J'ai vu que vous recrutez en paie."
+
+
+async def _noter_accroches(state, personnes: list[str]) -> None:
+    """Range dans personalization_notes l'accroche tirée de la dernière offre paie du compte."""
+    async with state._connect() as db:
+        for pid in personnes:
+            async with db.execute(
+                "SELECT o.extrait FROM personnes p JOIN observations o ON o.company_id = p.company_id "
+                "WHERE p.id = ? AND o.signal_code = 'OFFRE_EMPLOI_PAIE' ORDER BY o.observed_at DESC LIMIT 1",
+                (pid,)) as cur:
+                ligne = await cur.fetchone()
+            await db.execute("UPDATE personnes SET personalization_notes = ? WHERE id = ?",
+                             (accroche(ligne[0] if ligne else ""), pid))
+        await db.commit()

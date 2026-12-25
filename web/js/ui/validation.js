@@ -19,6 +19,12 @@ GA.validation = (function () {
     if (tel.length) a.push(`Donne un numéro de téléphone : ${tel.slice(0, 2).join(', ')}`);
     if (/\b(virement|iban|rib|bitcoin|carte cadeau|western union)\b/i.test(t)) a.push('Parle d’argent à envoyer (virement, IBAN…)');
     if (/\{\{\s*\w+\s*\}\}/.test(t)) a.push('Une variable n’est pas remplie ({{…}})');
+    // Relecture : ce qui sonne creux ou trop commercial (inspiré de la relecture de Humanlinker).
+    const creux = t.match(/je me permets|n['’]h[ée]sitez pas|(?:revenir|reviens) vers vous|suite à mon (?:précédent )?(?:message|mail)|petit rappel|en espérant que ce message/gi) || [];
+    if (creux.length) a.push(`Formule toute faite : « ${[...new Set(creux.map(x => x.toLowerCase()))].join(' », « ')} »`);
+    if (/\b(gratuit|offre exceptionnelle|promotion|dernière chance|urgent)\b|!{2,}/i.test(t)) a.push('Ton trop commercial (gratuit, urgent, !!…)');
+    const mots = (m.body || '').split(/\s+/).filter(Boolean).length;
+    if (mots > 130) a.push(`Message long : ${mots} mots (viser moins de 120)`);
     return a;
   }
 
@@ -38,7 +44,7 @@ GA.validation = (function () {
           ${m ? `<article class="val-msg">
             <p class="small">À : <b>${esc(m.to_email)}</b>${m.personne && m.personne.title ? ` · ${esc(m.personne.title)}` : ''} · prévu ${esc(fmtDateTime(m.send_at) || '')}</p>
             ${m.error ? `<p class="warn">Retenu : ${esc(m.error)}</p>` : ''}
-            ${avertissements(m).map(a => `<p class="warn">⚠ ${esc(a)}</p>`).join('')}
+            ${avertissements(m).length ? avertissements(m).map(a => `<p class="warn">⚠ ${esc(a)}</p>`).join('') : '<p class="ok">✓ Relecture : rien à signaler</p>'}
             <label>Objet<input id="v-objet" value="${esc(m.subject)}"></label>
             <label>Message<textarea id="v-corps" rows="14">${esc(m.body)}</textarea></label>
             <p class="small">La mention d’information et les coordonnées sont ajoutées à l’envoi.</p>

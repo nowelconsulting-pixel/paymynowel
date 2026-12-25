@@ -72,6 +72,11 @@ def lire(resultat: dict) -> Entreprise:
     )
 
 
+def agence_d_emploi(naf: str) -> bool:
+    """NAF 78 : placement, intérim, mise à disposition de personnel. Souvent en Syntec, jamais l'employeur final."""
+    return (naf or "").startswith("78.")
+
+
 def outre_mer(code_postal: str) -> bool:
     """Codes postaux 97x et 98x : départements et collectivités d'outre-mer (prospection en métropole seulement, décision de Florian)."""
     return code_postal.strip().startswith(("97", "98"))
@@ -102,7 +107,7 @@ async def chercher(idcc: str = "1486", tranches=("11", "12"), page: int = 1, par
             reponse.raise_for_status()
             trouvees = [lire(r) for r in reponse.json().get("results") or []]
             return [e for e in trouvees if e.diffusible and idcc in e.idcc and e.tranche in tranches
-                    and not outre_mer(e.code_postal)]
+                    and not outre_mer(e.code_postal) and not agence_d_emploi(e.naf)]
         raise RuntimeError(f"API Recherche d'entreprises indisponible après {essais} essais")
     finally:
         if propre:
@@ -115,13 +120,14 @@ async def par_nom(nom: str, idcc: str = "1486", tranches=("11", "12"), client: h
     cette IDCC, ces tranches d'effectif, active, diffusible, en métropole. None sinon.
 
     Le nom doit correspondre (après normalisation) au nom officiel ou y figurer en mots entiers :
-    une recherche floue qui renverrait une autre entreprise est écartée."""
+    une recherche floue qui renverrait une autre entreprise est écartée. La recherche se fait sans filtre
+    de taille : si l'entreprise qui porte ce nom est trop grande, l'offre est la sienne, pas celle d'une
+    petite homonyme ou filiale de la cible."""
     from sellbird.sourcing_fr.france_travail import _normaliser
     cible = _normaliser(nom)
     if len(cible) < 3:
         return None
-    params = {"q": nom, "id_convention_collective": idcc, "tranche_effectif_salarie": ",".join(tranches),
-              "etat_administratif": "A", "page": 1, "per_page": 5}
+    params = {"q": nom, "id_convention_collective": idcc, "etat_administratif": "A", "page": 1, "per_page": 5}
     propre = client is None
     client = client or httpx.AsyncClient(timeout=20)
     try:
@@ -132,12 +138,13 @@ async def par_nom(nom: str, idcc: str = "1486", tranches=("11", "12"), client: h
             return None
         if reponse.status_code >= 400:
             return None
-        for r in reponse.json().get("results") or []:
-            e = lire(r)
-            n = _normaliser(e.nom)
-            if (n == cible or f" {cible} " in f" {n} ") and e.diffusible and idcc in e.idcc \
-                    and e.tranche in tranches and not outre_mer(e.code_postal):
-                return e
+        lues = [lire(r) for r in reponse.json().get("results") or []]
+        exactes = [e for e in lues if _normaliser(e.nom) == cible]
+        proches = [e for e in lues if f" {cible} " in f" {_normaliser(e.nom)} "]
+        e = (exactes or proches or [None])[0]               # celle qui porte le nom, quelle que soit sa taille
+        if e and e.diffusible and idcc in e.idcc and e.tranche in tranches \
+                and not outre_mer(e.code_postal) and not agence_d_emploi(e.naf):
+            return e
         return None
     finally:
         if propre:

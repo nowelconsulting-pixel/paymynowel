@@ -14,7 +14,7 @@ import os
 
 import httpx
 
-from sellbird.sourcing_fr.france_travail import _PAIE, MOTS_CLES, Offre
+from sellbird.sourcing_fr.france_travail import _PAIE, MOTS_CLES, Offre, par_un_cabinet
 from sellbird.sourcing_fr.limiteur import LIMITEUR
 
 RECHERCHE = "https://api.adzuna.com/v1/api/jobs/fr/search/1"
@@ -46,6 +46,8 @@ class Adzuna:
                 r.raise_for_status()
                 for o in r.json().get("results") or []:
                     if not _PAIE.search(o.get("title") or ""):
+                        continue
+                    if par_un_cabinet((o.get("company") or {}).get("display_name") or "", o.get("description") or ""):
                         continue
                     oid = f"adzuna-{o['id']}"
                     offres[oid] = Offre(

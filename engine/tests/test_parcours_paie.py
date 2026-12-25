@@ -8,7 +8,7 @@ from sellbird.email_style import style_problems
 from sellbird.gate import pre_send_check
 from sellbird.integrations.mail_provider import InboundMessage
 from sellbird.models.prospect import Prospect
-from sellbird.sequences_fr import NOM_CAMPAGNE, SEQUENCE_RECRUTEMENT_PAIE, campagne_recrutement_paie
+from sellbird.sequences_fr import NOM_CAMPAGNE, SEQUENCE_RECRUTEMENT_PAIE, accroche, campagne_recrutement_paie
 from sellbird.signals import seed_signal_catalog
 from tests.test_inbound_leads import NOTIFICATION, _form_handler
 from tests.test_outbox_native import FakeProvider, make_handler, make_sender, state  # noqa: F401
@@ -40,7 +40,8 @@ def test_le_gabarit_respecte_les_regles_d_ecriture_et_la_garde():
     noms = ("Claire", "Martin", "Conseil Exemple")
     for etape in SEQUENCE_RECRUTEMENT_PAIE:
         corps = (etape.body.replace("{{first_name}}", "Claire").replace("{{last_name}}", "Martin")
-                 .replace("{{company}}", "Conseil Exemple"))
+                 .replace("{{company}}", "Conseil Exemple")
+                 .replace("{{personalization}}", accroche("Gestionnaire de paie H/F")))
         assert style_problems(etape.subject, corps, step=etape.step, names=noms, shape=False) == []
         verdict = pre_send_check("claire@exemple.fr", etape.subject, corps)
         assert verdict.ok, verdict.reasons
@@ -70,6 +71,8 @@ async def test_la_sequence_est_mise_en_file_a_valider_et_rien_ne_part(state):  #
     assert file and {r["status"] for r in file} == {"pending_review"}
     premier = next(r for r in file if r["step"] == 1)
     assert premier["subject"] == "Votre recrutement en paie" and "Claire Martin" in premier["body"]
+    assert "J'ai vu votre annonce « Gestionnaire de paie H/F »." in premier["body"]
+    assert "me permets" not in " ".join(r["body"] for r in file)
 
 
 @pytest.mark.asyncio

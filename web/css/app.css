@@ -1291,6 +1291,7 @@ path.ex-sig-new{animation:sig-in .8s ease}
 .val-msg label { display: block; margin: 8px 0; }
 .val-msg input, .val-msg textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .val-msg .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.val-msg p.ok { color: #1e6b34; margin: 4px 0; }
 .warn { background: #fff4e5; border-left: 3px solid #f7801e; padding: 6px 8px; margin: 6px 0; }
 .alertes ul { list-style: none; padding: 0; }
 .alertes li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
