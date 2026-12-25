@@ -313,3 +313,27 @@ async def test_le_domaine_probable_doit_recevoir_du_courrier():
     e = recherche_entreprises.lire(_entreprise("111111111", "Axe et Cible"))
     assert await enrichissement.trouver_domaine(e, recoit=lambda d: d == "axe-et-cible.fr") == "axe-et-cible.fr"
     assert await enrichissement.trouver_domaine(e, recoit=lambda d: False) == ""
+
+
+@pytest.mark.asyncio
+async def test_les_annonces_de_cabinets_et_d_interim_sont_ecartees():
+    az, _ = _adzuna([
+        {"id": 1, "title": "Gestionnaire de paie", "company": {"display_name": "Hays"}},
+        {"id": 2, "title": "Gestionnaire de paie", "company": {"display_name": "Talents RH"},
+         "description": "Pour le compte de notre client, un bureau d'études…"},
+        {"id": 3, "title": "Gestionnaire de paie", "company": {"display_name": "Conseil A"},
+         "description": "Rejoignez notre bureau d'études."}])
+    assert [o.entreprise for o in await az.offres_paie()] == ["Conseil A"]
+
+
+@pytest.mark.asyncio
+async def test_par_nom_refuse_la_petite_homonyme_d_un_grand_groupe_et_les_agences():
+    grand = _entreprise("111111111", "ALTEN", tranche="53")
+    petite = _entreprise("222222222", "ALTEN SUD", tranche="11")
+    client = httpx.AsyncClient(transport=_transport([grand, petite]))
+    assert await recherche_entreprises.par_nom("Alten", client=client, limiteur=Sans()) is None
+    agence = {**_entreprise("333333333", "TALENTS PAIE"), "activite_principale": "78.10Z"}
+    client = httpx.AsyncClient(transport=_transport([agence]))
+    assert await recherche_entreprises.par_nom("Talents Paie", client=client, limiteur=Sans()) is None
+    client = httpx.AsyncClient(transport=_transport([petite]))
+    assert (await recherche_entreprises.par_nom("Alten Sud", client=client, limiteur=Sans())).siren == "222222222"

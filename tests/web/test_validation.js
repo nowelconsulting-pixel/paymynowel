@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
         subject: 'Votre recrutement en paie', body: 'Bonjour Claire Martin,\n\nUn diagnostic paie ?', error: '',
         send_at: '2026-12-02T08:00:00Z', personne: { first_name: 'Claire', last_name: 'Martin', company: 'Conseil A', title: 'Présidente' } },
       { id: 'm2', status: 'a_corriger', kind: 'sequence', step: 2, to_email: 'marc@conseil-b.fr',
-        subject: 'Re: Votre recrutement en paie', body: 'Voir https://exemple.test ou appelez le 06 12 34 56 78',
+        subject: 'Re: Votre recrutement en paie', body: 'Je me permets de revenir vers vous. Voir https://exemple.test ou appelez le 06 12 34 56 78',
         error: 'gate: unrendered merge tags', send_at: '2026-12-03T08:00:00Z', personne: { first_name: 'Marc', last_name: 'Dupont', company: 'Conseil B' } },
     ];
     let alertes = [{ id: 'al1', niveau: 'immediat', motif: 'Réponse de Claire Martin (Conseil A)', created_at: '2026-12-01T10:00:00Z' }];
@@ -39,10 +39,12 @@ const { chromium } = require('playwright');
   });
   const verifs = {};
   verifs.file = (await page.locator('.val-file li').count()) === 2;
+  verifs.relecture_ok = (await page.locator('.val-msg p.ok').count()) === 1;
   // Deuxième message : avertissements visibles, sans bloquer.
   await page.click('.val-file li[data-i="1"]');
   const warn = await page.locator('.warn').allTextContents();
-  verifs.avertissements = warn.some(t => /lien/.test(t)) && warn.some(t => /téléphone/.test(t)) && warn.some(t => /Retenu/.test(t));
+  verifs.avertissements = warn.some(t => /lien/.test(t)) && warn.some(t => /téléphone/.test(t)) && warn.some(t => /Retenu/.test(t))
+    && warn.some(t => /Formule toute faite.*je me permets/.test(t));
   // Texte modifié sans enregistrer : pas d'accord.
   await page.fill('#v-corps', 'Texte modifié');
   await page.click('#v-ok');
